@@ -508,3 +508,43 @@ export function createChibiCharacterAtlas() {
   }
   return atlas;
 }
+
+// 초고퀄리티 커스텀 픽셀 PNG(/assets/sprites_hq/{race}_{cls}.png) 자동 핫스왑 로더!
+export async function loadHQCharacterSprites(atlas) {
+  const keys = Object.keys(atlas);
+  await Promise.all(keys.map((key) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const right = makeCanvas(64, 64);
+      right.g.drawImage(img, 0, 0, 64, 64);
+      const left = flipCanvas(right.c);
+      // 걷기(살짝 기울임/바운스) & 공격(전진) 파생 프레임 생성
+      const makeTilt = (src, dx, dy) => {
+        const { c, g } = makeCanvas(64, 64);
+        g.drawImage(src, dx, dy);
+        return c;
+      };
+      atlas[key].right = {
+        idle: right.c,
+        walk1: makeTilt(right.c, 0, -2),
+        walk2: makeTilt(right.c, 1, 0),
+        attack: makeTilt(right.c, 3, -2)
+      };
+      atlas[key].left = {
+        idle: left,
+        walk1: makeTilt(left, 0, -2),
+        walk2: makeTilt(left, -1, 0),
+        attack: makeTilt(left, -3, -2)
+      };
+      atlas[key].front = atlas[key].right;
+      // 상반신 48x48 고퀄리티 초상화 자동 생성!
+      const p = makeCanvas(48, 48);
+      p.g.drawImage(right.c, 6, 2, 52, 52, 0, 0, 48, 48);
+      atlas[key].portrait = p.c.toDataURL();
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
+    img.src = `./assets/sprites_hq/${key}.png`;
+  })));
+  return atlas;
+}

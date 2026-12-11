@@ -1,6 +1,6 @@
 import { loadAllAssets } from './sprites.js';
 import { createPixelAtlas } from './pixelArt.js';
-import { createChibiCharacterAtlas } from './pixelCharacters.js';
+import { createChibiCharacterAtlas, loadHQCharacterSprites } from './pixelCharacters.js';
 import { sfx, setAudioMuffled } from './pixelAudio.js';
 import {
   MAP_ITEMS,
@@ -1583,6 +1583,7 @@ async function start() {
   try {
     pixelAtlas = createPixelAtlas();
     chibiAtlas = createChibiCharacterAtlas();
+    await loadHQCharacterSprites(chibiAtlas);
     const [chest, energyGreen, energyRed, energyBlue] = await Promise.all([
       loadCC0Image('./assets/cc0/treasure_chest.png'),
       loadCC0Image('./assets/cc0/energy_green.png'),
