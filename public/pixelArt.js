@@ -137,7 +137,7 @@ export function createPixelAtlas() {
     })
   };
 
-  // ── 2. 방별 테마 입체 벽돌 벽 (64px 고밀도!) ──
+  // ── 2. 방별 테마 입체 벽돌 벽 (64px 고밀도, 5개 섹션 컬러 밸런스!) ──
   const wallPalettes = {
     default: {
       outline: '#1a1329', top: '#7f70a6', topAlt: '#76679c', topLight: '#a99bd1',
@@ -148,13 +148,25 @@ export function createPixelAtlas() {
       outline: '#3b2106', top: '#f5c542', topAlt: '#e5b230', topLight: '#fff0a6',
       left: '#b87a14', leftDark: '#8f5b0b', leftLight: '#db9c2c',
       right: '#d99a26', rightDark: '#ab7415', rightLight: '#f7c954', edge: '#ffe680'
+    },
+    snackbar: {
+      outline: '#3d1522', top: '#f0b8c4', topAlt: '#e3a3b1', topLight: '#ffe4ea',
+      left: '#a65167', leftDark: '#823b4e', leftLight: '#c46c83',
+      right: '#c76e85', rightDark: '#a35167', rightLight: '#e38da3', edge: '#f5b3c3'
+    },
+    restroom: {
+      outline: '#0d3b38', top: '#99e6de', topAlt: '#82d9d0', topLight: '#d5faf6',
+      left: '#2b8a84', leftDark: '#1c6b66', leftLight: '#45a8a1',
+      right: '#45a8a1', rightDark: '#2b8a84', rightLight: '#6cc7c0', edge: '#a6f0e8'
     }
   };
   const walls = {
-    outer: buildSlimWall(26, wallPalettes.default),
-    inner: buildSlimWall(20, wallPalettes.default),
-    front: buildSlimWall(8, wallPalettes.default),
-    ceoInner: buildSlimWall(20, wallPalettes.ceo)
+    outer: buildSlimWall(24, wallPalettes.default),
+    inner: buildSlimWall(18, wallPalettes.default),
+    front: buildSlimWall(7, wallPalettes.default),
+    ceoInner: buildSlimWall(18, wallPalettes.ceo),
+    snackInner: buildSlimWall(18, wallPalettes.snackbar),
+    restInner: buildSlimWall(18, wallPalettes.restroom)
   };
 
   // ── 3. 100% 2:1 사선 각도 일치 아이소메트릭 픽셀 가구들! ──

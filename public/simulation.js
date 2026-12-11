@@ -666,8 +666,9 @@ function drawActorPixel(a) {
       : moving
         ? (Math.floor(time * 7) % 2 === 0 ? 'walk1' : 'walk2')
         : (busy && mode === 'peaceful' && Math.floor(time * 3) % 2 === 0 ? 'walk1' : 'idle');
+    // 네이티브 48x56 (1도트 = 1px!) 확대/믹셀 0%
     const img = dirSet[frameKey] || dirSet.idle;
-    wctx.drawImage(img, x - 24, y - 50, 48, 56);
+    wctx.drawImage(img, x - 24, y - 50);
   }
 }
 
@@ -1043,7 +1044,13 @@ function render(ts) {
         const isOuter = gx === 0 || gy === 0 || gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1;
         const isFrontEdge = gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1;
         const isCeoWall = (gx === 7 && gy <= 7) || (gy === 7 && gx <= 7);
-        const wallImg = isFrontEdge ? pixelAtlas.walls.front : isCeoWall ? pixelAtlas.walls.ceoInner : isOuter ? pixelAtlas.walls.outer : pixelAtlas.walls.inner;
+        const isRestWall = (gy === 14 && gx <= 7) || (gx === 7 && gy >= 14);
+        const isSnackWall = gx === 7 && gy > 7 && gy < 14;
+        const wallImg = isFrontEdge ? pixelAtlas.walls.front
+          : isCeoWall ? pixelAtlas.walls.ceoInner
+            : isRestWall ? pixelAtlas.walls.restInner
+              : isSnackWall ? pixelAtlas.walls.snackInner
+                : isOuter ? pixelAtlas.walls.outer : pixelAtlas.walls.inner;
         const p = toIso(gx, gy);
         drawables.push({
           depth: gx + gy + 0.1,
