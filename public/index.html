@@ -1,416 +1,118 @@
 <!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#3c335c" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Foundry God" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2316132b'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%2376B900'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%23FEF08A'/%3E%3C/svg%3E" />
-    <title>FOUNDRY GOD — Kairosoft Pixel AI World</title>
-    <!-- Self-hosted OFL fonts (Pretendard body · Galmuri11 pixel display · JetBrains Mono numerals) — zero Hangul tofu, no CDN -->
-    <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/assets/fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/fonts.css" />
-    <link rel="stylesheet" href="/tokens.css" />
-    <link rel="stylesheet" href="/styles.css" />
-  </head>
-  <body>
-    <div id="app" class="app-shell">
-      <main class="workspace">
-        <!-- KAIROSOFT GAME STAGE COLUMN -->
-        <section class="stage-column">
-          <!-- 1. KAIROSOFT TOP WOODEN & GOLD RESOURCE BAR -->
-          <header class="kairo-topbar">
-            <div class="kairo-wood-plaque" id="weather-pill">
-              <span class="live-dot" id="live-dot"></span>
-              <span id="weather-icon">☀️</span>
-              <span id="weather-text">쾌청 · 안정 가동</span>
-              <span class="kairo-roof-tag" id="roof-meter">지붕 100%</span>
-            </div>
-
-            <div class="kairo-resources">
-              <div class="kairo-gold-bar" title="자동 진화 레벨 (작업할수록 자동 업그레이드)">
-                <span class="kairo-coin">✨</span>
-                <span id="tel-gp">AUTO</span><small id="tel-auto-lv">EVOLVE</small>
-              </div>
-              <div class="kairo-gem-row">
-                <span class="kairo-gem-pill green" title="에이전트 가동률">⚡ <em id="tel-load">24%</em></span>
-                <span class="kairo-gem-pill blue" title="컨텍스트 사용량" hidden>🧠 <em id="tel-ctx"></em></span>
-                <span class="kairo-gem-pill amber hide-mobile" title="토큰 속도">🔥 <em id="tel-tok">12%</em></span>
-              </div>
-            </div>
-            <span id="agents-count" class="project-agent-count">프로젝트 0 · 에이전트 0 (서브 0)</span>
-            <!-- Minimalist Visualizer Controls (Top-Right: ONLY 5 essential controls, zero game clutter!) -->
-            <div class="stage-controls">
-              <button class="kairo-mini-btn active" id="btn-autocut" title="자동 라이브 연출 ON/OFF (1/2/3분할 · 세부 컷 자동 전환)">📡</button>
-              <button class="kairo-mini-btn profile-btn" id="btn-profile" title="AI 학습환경 · 도메인 레벨 연동">🧬</button>
-              <button class="kairo-mini-btn active hide-mobile" id="btn-chime" title="알림 사운드 ON/OFF">🔔</button>
-              <button class="kairo-mini-btn active hide-mobile" id="btn-hud" title="에이전트 패널 (H)">◫</button>
-              <button class="kairo-mini-btn hide-mobile" id="btn-full" title="전체화면 (F)">⛶</button>
-            </div>
-            <div class="brand-mark brand-top" role="img" aria-label="FOUNDRY GOD"><img class="brand-lockup" src="/assets/ui/foundry-god-logo.png" alt="" /><img class="brand-emblem" src="/assets/ui/foundry-god-emblem.png" alt="" /></div>
-          </header>
-
-          <!-- 2. FULL-BLEED PIXEL GAME CANVAS + KAIROSOFT OVERLAYS -->
-          <div class="stage-wrap">
-            <canvas id="office-canvas"></canvas>
-
-            <!-- Live Quantitative Telemetry Alert & Actionable Recovery Guide Pill (overlay inside stage-wrap — ZERO canvas resize!) -->
-            <div class="diag-guide-bar hidden" id="diag-guide-bar" role="status" aria-live="polite">
-              <span class="diag-badge" id="diag-badge">⚠️ 가이드</span>
-              <span class="diag-metric" id="diag-metric"></span>
-              <span class="diag-text" id="diag-text"></span>
-            </div>
-
-
-            <!-- Hidden power badge kept for zero-break compatibility -->
-            <div class="kairo-power-badge hidden" id="telemetry-bar">
-              <div class="kairo-power-top">
-                <span class="kairo-power-label">마력</span>
-                <span class="kairo-power-val" id="kairo-power-val">5494</span>
-                <span class="kairo-power-icon">😈</span>
-              </div>
-              <div class="kairo-rainbow-track">
-                <div class="kairo-rainbow-fill" id="kairo-power-fill" style="width: 68%"></div>
-              </div>
-            </div>
-
-            <!-- ICONIC KAIROSOFT CENTER EVENT POPUP CARD (Wood Frame + Live Diorama + Cream Parchment!) -->
-            <div class="kairo-event-backdrop hidden" id="kairo-event-popup">
-              <div class="kairo-event-card">
-                <div class="kairo-event-ribbon">
-                  <span class="ribbon-wing">❖</span>
-                  <span id="kairo-ev-title">이벤트</span>
-                  <span class="ribbon-wing">❖</span>
-                </div>
-                <div class="kairo-event-frame">
-                  <canvas id="kairo-event-canvas" width="260" height="114"></canvas>
-                  <div class="kairo-event-speech" id="kairo-ev-speech">잘 부탁해!</div>
-                </div>
-                <div class="kairo-event-parchment">
-                  <div class="kairo-event-body" id="kairo-ev-body">
-                    마왕성의 <b>마력</b>이 올라 새로운 동료가 찾아왔습니다!
-                  </div>
-                  <span class="kairo-next-tri">▼</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Floating Character Inspector (permanently hidden per user request — zero popup overlays!) -->
-            <div class="inspector hidden" id="inspector" style="display:none" aria-hidden="true">
-              <div class="inspector-head">
-                <span class="inspector-brand" id="insp-brand">GEMINI</span>
-                <span class="inspector-state" id="insp-state">열일 중</span>
-                <button class="inspector-close" id="insp-close">✕</button>
-              </div>
-              <div class="insp-preview-wrap">
-                <canvas id="insp-preview-canvas" width="224" height="96"></canvas>
-                <span class="insp-preview-tag" id="insp-preview-tag">🔴 LIVE</span>
-              </div>
-              <div class="inspector-title" id="insp-title">-</div>
-              <div class="inspector-meta" id="insp-meta">-</div>
-              <div class="inspector-action" id="insp-action">-</div>
-              <div class="insp-btn-row">
-                <button class="insp-jump-btn" id="insp-jump">🎬 세계관 입장</button>
-                <button class="insp-jump-btn secondary" id="insp-micro">🎲 세부 씬</button>
-              </div>
-            </div>
-
-            <!-- MAIN-SCREEN BOTTOM-LEFT LIVE ACTION MONITOR DOCK (watch live detail scenes right inside the main map!) -->
-            <section class="main-live-dock" id="main-live-dock" aria-label="실시간 세부 작업 라이브 모니터">
-              <div class="mld-header">
-                <span class="mld-title"><i class="mld-dot"></i> 실시간 세부 작업 모니터 <em id="mld-count">LIVE</em></span>
-                <div class="mld-actions">
-                  <button class="mld-btn" id="mld-mode-btn" title="전용 세계관 / 166종 마이크로 씬 전환">🎲 씬전환</button>
-                  <button class="mld-btn" id="mld-min-btn" title="접기/펼치기">—</button>
-                </div>
-              </div>
-              <div class="mld-cards" id="mld-cards"></div>
-            </section>
-
-            <!-- Opus §3-2: Interactive Section Identity & Work-History Inspector Card (Desktop 320px / Mobile 60% Bottom Sheet) -->
-            <aside class="zone-inspector hidden" id="zone-inspector" aria-label="구역 정체성 인스펙터">
-              <div class="zi-drag-handle" id="zi-drag-handle"></div>
-              <div class="zi-head">
-                <div class="zi-title-wrap">
-                  <span class="zi-badge" id="zi-badge">⑫</span>
-                  <span class="zi-title" id="zi-title">VFX 시사실 · PREMIERE SCREEN</span>
-                </div>
-                <button class="inspector-close" id="zi-close" title="닫기 (Esc)">✕</button>
-              </div>
-              <div class="zi-tagline" id="zi-tagline">영상 결과물을 상영하고 리뷰하는 극장</div>
-              <div class="zi-row">
-                <span class="zi-label">전담</span>
-                <div class="zi-chips" id="zi-residents"></div>
-              </div>
-              <div class="zi-row">
-                <span class="zi-label">장착</span>
-                <div class="zi-chips" id="zi-skills"></div>
-              </div>
-              <div class="zi-section-head">── 작업내역 ──</div>
-              <div class="zi-history" id="zi-history"></div>
-              <div class="zi-section-head">── 지금 여기 ──</div>
-              <div class="zi-live" id="zi-live"></div>
-              <div class="zi-footer">
-                <button class="insp-jump-btn" id="zi-focus-btn">🎯 구역 확대</button>
-                <button class="insp-jump-btn secondary" id="zi-scene-btn">🎲 구역 이벤트 씬</button>
-              </div>
-            </aside>
-
-            <!-- Collapsible Kairosoft Parchment Tray for Powers / Events / All 18 Worlds -->
-            <div class="kairo-tray hidden" id="kairo-tray">
-              <div class="kairo-tray-head">
-                <span id="kairo-tray-title">⚡ 신의 권능</span>
-                <button class="inspector-close dark" id="kairo-tray-close">✕</button>
-              </div>
-              <div class="kairo-tray-body" id="god-dock">
-                <div class="tray-group" data-tray="powers">
-                  <button class="kairo-chip tool-chip active" data-tool="hand">🖐️ 잡기</button>
-                  <button class="kairo-chip tool-chip smite" data-tool="smite">⚡ 천벌</button>
-                  <button class="kairo-chip tool-chip meteor" data-tool="meteor">☄️ 메테오</button>
-                  <button class="kairo-chip tool-chip bless" data-tool="bless">✨ 축복</button>
-                  <button class="kairo-chip tool-chip" data-tool="coffee">☕ 카페인 폭우</button>
-                  <button class="kairo-chip tool-chip" data-tool="portal">🌀 쌍둥이 포털</button>
-                  <button class="kairo-chip tool-chip" data-tool="freeze">❄️ 시간 정지</button>
-                  <button class="kairo-chip tool-chip" data-tool="treat">🦴 펫 간식</button>
-                  <button class="kairo-chip tool-chip" data-tool="lifebuoy">🛟 구조 튜브</button>
-                  <button class="kairo-chip tool-chip" data-tool="vacuum">💎 압축 청소기</button>
-                </div>
-                <div class="tray-group hidden" data-tray="events">
-                  <button class="kairo-chip weather-chip active" data-weather="live">📡 실시간 자동</button>
-                  <button class="kairo-chip weather-chip" data-weather="blackhole">🕳️ 컴팩션 블랙홀</button>
-                  <button class="kairo-chip weather-chip" data-weather="boss_battle">👾 머지 보스전</button>
-                  <button class="kairo-chip weather-chip" data-weather="blackout">🔦 429 정전</button>
-                  <button class="kairo-chip weather-chip" data-weather="ghosts">👻 환각 유령</button>
-                  <button class="kairo-chip weather-chip" data-weather="jackpot">🎰 캐시 잭팟</button>
-                  <button class="kairo-chip weather-chip" data-weather="lava">🌋 95°C 용암토스트</button>
-                  <button class="kairo-chip weather-chip" data-weather="disco">🪩 RTX 디스코</button>
-                  <button class="kairo-chip weather-chip" data-weather="flood">🌊 토큰 대홍수</button>
-                  <button class="kairo-chip weather-chip" data-weather="collapse">🚨 지붕 붕괴</button>
-                  <button class="kairo-chip weather-chip" data-weather="storm">⛈️ 폭풍 경고</button>
-                  <button class="kairo-chip weather-chip" data-weather="rebuilding">🔨 드론 재건</button>
-                  <button class="kairo-chip weather-chip" data-weather="sunny">☀️ 쾌청</button>
-                </div>
-                <div class="tray-group hidden" data-tray="worlds" id="world-ribbon">
-                  <div class="world-explorer-tabs" id="world-explorer-tabs">
-                    <input type="search" class="tray-search" id="world-explorer-search" placeholder="🔍 239종 공간·씬 검색..." />
-                    <button class="tray-tab active" data-wtab="worlds">🌐 전용 월드 (26)</button>
-                    <button class="tray-tab" data-wtab="micro">🎲 166종 마이크로 씬</button>
-                    <button class="tray-tab" data-wtab="sim">⛈️ 시뮬레이션 (13)</button>
-                    <button class="tray-tab" data-wtab="cameo">🌟 카메오 (15)</button>
-                    <button class="tray-tab" data-wtab="islands">🏝️ 천공 군도 (13)</button>
-                    <button class="tray-tab" data-wtab="splits">🎬 라이브 분할 (6)</button>
-                  </div>
-                  <div class="world-explorer-subbar hidden" id="world-explorer-subbar"></div>
-                  <div class="world-explorer-grid" id="world-explorer-static">
-                    <button class="kairo-chip world-chip active" data-world="hq">🏢 GPU 본사</button>
-                    <button class="kairo-chip world-chip" data-world="tower">🏬 3층 AI 타워</button>
-                    <button class="kairo-chip world-chip" data-world="fantasy_realm">🏰 판타지 왕국</button>
-                    <button class="kairo-chip world-chip" data-world="robot_factory">🤖 메카 로봇 공장</button>
-                    <button class="kairo-chip world-chip auto-chip" data-world="auto">🎬 오토캠</button>
-                    <button class="kairo-chip world-chip" data-world="bug_arena">👾 버그 투기장</button>
-                    <button class="kairo-chip world-chip" data-world="magic_academy">🪄 마법 학원</button>
-                    <button class="kairo-chip world-chip" data-world="higgs_cinema">🎥 시네마 극장</button>
-                    <button class="kairo-chip world-chip" data-world="memory_vault">💎 기억 수정금고</button>
-                    <button class="kairo-chip world-chip" data-world="tool_armory">📦 MCP 무기고</button>
-                    <button class="kairo-chip world-chip" data-world="night_roof">🏕️ 옥상 모닥불</button>
-                    <button class="kairo-chip world-chip" data-world="vfx_roto">🎬 VFX 로토</button>
-                    <button class="kairo-chip world-chip" data-world="python_forge">🐍 파이썬 랩</button>
-                    <button class="kairo-chip world-chip" data-world="four_dgs">✨ 4DGS 스플랫 랩</button>
-                    <button class="kairo-chip world-chip" data-world="seaside_hill">🌊 꼭대기 마을 (G)</button>
-                    <button class="kairo-chip world-chip" data-world="pencil_village">✏️ 연필 마을 (H)</button>
-                    <button class="kairo-chip world-chip" data-world="tone_grading">🎨 G·H 톤 그레이딩실</button>
-                    <button class="kairo-chip world-chip" data-world="paper_hill">🌸 종이꽃 언덕</button>
-                    <button class="kairo-chip world-chip" data-world="audio_studio">🎧 CR77 사운드</button>
-                    <button class="kairo-chip world-chip" data-world="seoul_noir">🕵️ 서울 느와르</button>
-                    <button class="kairo-chip world-chip" data-world="skill_3d">🧊 3D 스킬 포지</button>
-                    <button class="kairo-chip world-chip" data-world="first_person">👁️ 1인칭 다이브</button>
-                    <button class="kairo-chip world-chip" data-world="space">🚀 우주 탐사선</button>
-                    <button class="kairo-chip world-chip" data-world="tesla">🚗 테슬라 고속도로</button>
-                    <button class="kairo-chip world-chip" data-world="github">🐙 깃허브 도크</button>
-                  </div>
-                  <div class="world-explorer-grid hidden" id="world-explorer-dynamic"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. LIVE CAUSE TICKER + REAL PROJECT PROGRESS STRIP -->
-          <div class="kairo-ticker" id="kairo-ticker">
-            <span class="kairo-exclam">!</span>
-            <span class="kairo-horn">📣</span>
-            <span class="kairo-ticker-text" id="kairo-ticker-text">파운드리 가동 중 — 실시간 에이전트 작업과 원인을 표시합니다!</span>
-          </div>
-          <div class="project-progress-strip" id="project-progress-strip">
-            <span class="proj-strip-label">프로젝트 가동</span>
-            <div class="proj-bars-wrap" id="proj-bars-wrap"></div>
-          </div>
-
-          <!-- 4. MINIMALIST AI VISUALIZER MODE BAR -->
-          <nav class="kairo-brick-bar minimalist-bar">
-            <button class="kairo-stone-btn active" id="btn-mode-auto">🎬 자동 라이브 연출</button>
-            <button class="kairo-stone-btn" data-open-tray="worlds">🌍 공간 목록</button>
-            <button class="kairo-stone-btn copper-metal" id="btn-open-command">💬 LLM 지휘실 <small class="demo-tag">DEMO</small></button>
-            <span class="auto-evolve-note" id="auto-evolve-note">✨ 작업 시 씬·분할 스타일·군도 발전 자동 전환 중</span>
-          </nav>
-        </section>
-
-        <!-- RIGHT SIDEBAR: COZY KAIROSOFT PARCHMENT PARTY & LIVE LOG -->
-        <aside class="hud-panel" id="hud-panel">
-          <div class="brand-mark brand-side" role="img" aria-label="FOUNDRY GOD"><img class="brand-lockup" src="/assets/ui/foundry-god-logo.png" alt="" /></div>
-          <!-- LLM COMMAND DECK — DEMO MODE (scripted relay, no real LLM calls; built by commandConsole.js). Docks into this rail. -->
-          <section class="cdeck hidden" id="cmd-deck" aria-label="LLM 지휘실 데모"></section>
-          <div class="hud-stats">
-            <div class="stat-box">
-              <div class="stat-num working" id="stat-working">0</div>
-              <div class="stat-label">작업 중</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-num sub" id="stat-sub">0</div>
-              <div class="stat-label">서브</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-num ready" id="stat-ready">0</div>
-              <div class="stat-label">대기</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-num runs" id="stat-runs">0</div>
-              <div class="stat-label">실행</div>
-            </div>
-          </div>
-
-          <div class="mobile-tabs" id="mobile-tabs">
-            <button class="mobile-tab active" data-tab="agents">🤖 프로젝트</button>
-            <button class="mobile-tab" data-tab="feed">⚡ 실시간 로그</button>
-          </div>
-
-          <div class="hud-section agents-section active-mobile" id="sec-agents">
-            <div class="section-head">
-              <span>🤖 프로젝트</span>
-            </div>
-            <div class="agent-list" id="agent-list"></div>
-          </div>
-
-          <div class="hud-section feed-section" id="sec-feed">
-            <div class="section-head">
-              <span>⚡ 실시간 이벤트 로그</span>
-              <span class="section-sub" id="clock-box">--:--</span>
-            </div>
-            <div class="feed-list" id="feed-list"></div>
-          </div>
-        </aside>
-      </main>
-    </div>
-
-    <!-- Refined Studio Milestone Toast -->
-    <div class="steam-toast hidden" id="steam-toast">
-      <div class="toast-icon" id="toast-icon">◆</div>
-      <div class="toast-body">
-        <div class="toast-kicker">MILESTONE</div>
-        <div class="toast-title" id="toast-title">스튜디오 연결됨</div>
-        <div class="toast-desc" id="toast-desc">실시간 에이전트 동기화 활성화</div>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1b1824">
+  <title>FOUNDRY PIXEL CO. — 2D 픽셀 오피스 방치형 시뮬레이션</title>
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/simulation.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 픽셀 오피스 HUD -->
+    <header class="hud-top">
+      <div class="hud-left">
+        <a class="brand-badge" href="/">
+          <span class="brand-emblem">🏢</span>
+          <span class="brand-text">
+            <strong>FOUNDRY PIXEL CO.</strong>
+            <small id="company-rank">Lv.1 · 방어 0회</small>
+          </span>
+        </a>
+        <div class="gold-pill" id="gold-pill" title="회사 꾸미기 골드">🪙 <b id="gold-amount">140</b></div>
+        <div class="connection" id="connection" role="status">연결 중</div>
       </div>
-    </div>
 
-    <!-- 🏆 Kairosoft Parchment Upgrades & Achievements Modal -->
-    <div class="qr-backdrop hidden" id="rpg-modal">
-      <div class="modal-card wide kairo-modal">
-        <div class="kairo-event-ribbon modal-rib">
-          <span class="ribbon-wing">❖</span>
-          <span>신전 업그레이드 & 업적</span>
-          <button class="ribbon-close" id="rpg-close">✕</button>
+      <div class="stage-banner" id="stage-banner">
+        <div class="stage-row">
+          <div class="stage-title-wrap">
+            <span class="stage-chip" id="stage-chip">☀️ 일상 업무</span>
+            <h1 class="stage-name" id="stage-name">평화로운 픽셀 컴퍼니</h1>
+          </div>
+          <button class="stage-nav" id="trigger-invasion" title="침공 이벤트 즉시 발생">🚨 침공</button>
         </div>
-        <div class="rpg-summary-bar" id="rpg-summary-bar"></div>
-        <div class="modal-section-title">🖥️ 에이전트 책상 업그레이드 (Lv.1 → Lv.5 본사 실시간 반영!)</div>
-        <div class="desk-upgrade-grid" id="desk-upgrade-grid"></div>
-        <div class="modal-section-title">🏅 도전과제 (<span id="ach-count">0/33</span>)</div>
-        <div class="ach-grid" id="ach-grid"></div>
+        <div class="stage-progress">
+          <div class="stage-bar-track">
+            <div class="stage-bar-fill" id="stage-bar-fill"></div>
+          </div>
+          <span class="stage-hp-text" id="stage-hp-text">업무 효율 100%</span>
+        </div>
       </div>
-    </div>
 
-    <!-- 🎬 Kairosoft 166 Micro-Scenes & 15 Cameos Encyclopedia Modal -->
-    <div class="qr-backdrop hidden" id="codex-modal">
-      <div class="modal-card wide kairo-modal">
-        <div class="kairo-event-ribbon modal-rib">
-          <span class="ribbon-wing">❖</span>
-          <span>166종 마이크로 씬 & 15종 깜짝 난입 도감</span>
-          <button class="ribbon-close" id="codex-close">✕</button>
-        </div>
-        <div class="codex-tabs" id="codex-tabs">
-          <button class="kairo-chip active" data-ctab="cameos">🎲 15종 깜짝 난입</button>
-          <button class="kairo-chip" data-ctab="thinking">💭 생각 (52)</button>
-          <button class="kairo-chip" data-ctab="tool_call">🔧 호출 (32)</button>
-          <button class="kairo-chip" data-ctab="coding">✏️ 코딩 (24)</button>
-          <button class="kairo-chip" data-ctab="search">🔍 탐색 (20)</button>
-          <button class="kairo-chip" data-ctab="debug_combat">⚔️ 디버그 (22)</button>
-          <button class="kairo-chip" data-ctab="ship_deploy">🚀 배포 (16)</button>
-        </div>
-        <div class="codex-grid" id="codex-grid"></div>
+      <div class="hud-right">
+        <div class="summary-pills" id="summary" aria-live="polite"></div>
+        <button class="hud-btn build-toggle" id="build-toggle" aria-pressed="false">🛠️ 맵 꾸미기</button>
+        <button class="hud-btn" id="sources-button" aria-expanded="false" aria-controls="sources">AI 연결</button>
+        <button class="hud-btn" id="fullscreen" title="전체화면">↗</button>
       </div>
-    </div>
+    </header>
 
-    <!-- 🧬 AI Account & Domain-Proficiency RPG Level Calibration Modal -->
-    <div class="qr-backdrop hidden" id="profile-modal">
-      <div class="modal-card wide kairo-modal profile-modal-card">
-        <div class="kairo-event-ribbon modal-rib">
-          <span class="ribbon-wing">❖</span>
-          <span>🧬 내 AI 학습환경 · 도메인 레벨 연동</span>
-          <button class="ribbon-close" id="profile-close">✕</button>
+    <section id="sources" class="sources-popover" hidden aria-label="AI 연결 설정"></section>
+
+    <!-- 메인 2D 픽셀 아이소메트릭 오피스 무대 -->
+    <main class="stage-main">
+      <div class="viewport" id="viewport">
+        <canvas id="office-canvas" width="960" height="540" aria-label="대표실, 개발 사무실, 스낵바, 화장실, 로비로 나뉜 2D 픽셀 회사에서 AI들이 일하고 쉬다가 침공 이벤트를 막아내는 방치형 시뮬레이션"></canvas>
+        <div id="loading" class="loading-overlay">2D 픽셀 오피스를 불러오고 있어요…</div>
+
+        <!-- 맵 꾸미기 팔레트 -->
+        <div id="build-bar" class="build-bar" hidden>
+          <span class="build-hint">사무실·로비 사선 타일을 클릭해 시설·트랩 배치</span>
+          <div id="build-items" class="build-items"></div>
         </div>
-        <p class="profile-lead">
-          다른 사용자가 본인 <b>Claude · Codex · Gemini</b> 계정/환경으로 접속해도 <b>Lv.0부터 시작하지 않고</b>,<br />
-          기존 대화·스킬·VFX/3D/개발 숙련도에 맞춰 <b>시작 레벨과 직업 칭호</b>가 자동 보정됩니다.
-        </p>
-        <div class="modal-section-title">🔌 연결할 로컬 AI (각각 클릭해서 켜기/끄기)</div>
-        <div class="profile-env-row" id="profile-env-row"></div>
-        <div class="modal-section-title">🎯 전문 분야 프리셋 (실제 스캔 또는 맞춤 선택)</div>
-        <div class="profile-preset-grid" id="profile-preset-grid">
-          <button class="kairo-chip active" data-preset="auto">🤖 자동 스캔 (내 기록 기반)</button>
-          <button class="kairo-chip" data-preset="vfx">🎬 VFX · 색보정 감독</button>
-          <button class="kairo-chip" data-preset="threeD">🧊 3D · 4DGS 아티스트</button>
-          <button class="kairo-chip" data-preset="code">💻 풀스택 · 게임엔진</button>
-          <button class="kairo-chip" data-preset="research">🔍 기획 · 리서치 · 검수</button>
+
+        <!-- 이벤트 배너 (침공 경보 / 방어 성공) -->
+        <div id="clear-banner" class="clear-banner" hidden>
+          <span class="clear-kicker" id="clear-kicker">DEFENSE CLEAR!</span>
+          <strong id="clear-title">평화로운 업무로 복귀!</strong>
         </div>
-        <div class="modal-section-title">⚡ AI 학습 숙련도 티어 (시작 레벨 보정)</div>
-        <div class="profile-tier-grid" id="profile-tier-grid">
-          <button class="kairo-chip active" data-tier="auto">✨ 자동 측정</button>
-          <button class="kairo-chip" data-tier="rookie">🌱 입문 (Lv.5+)</button>
-          <button class="kairo-chip" data-tier="pro">🔥 실무 숙련 (Lv.15+)</button>
-          <button class="kairo-chip" data-tier="master">👑 시니어 마스터 (Lv.26+)</button>
-          <button class="kairo-chip" data-tier="god">⚡ 신화 아키텍트 (Lv.40+)</button>
+
+        <!-- 좌하단 대사 말풍선 오버레이 -->
+        <div class="dialogue-bubble" id="dialogue-bubble" hidden>
+          <img class="dialogue-avatar" id="dialogue-avatar" alt="">
+          <div class="dialogue-body">
+            <div class="dialogue-head">
+              <span class="dialogue-name" id="dialogue-name"></span>
+              <span class="dialogue-class" id="dialogue-class"></span>
+            </div>
+            <p class="dialogue-text" id="dialogue-text"></p>
+          </div>
         </div>
-        <div class="modal-section-title">📊 도메인 숙련도 스탯 & 에이전트 보정 레벨</div>
-        <div class="profile-stats-wrap" id="profile-stats-wrap"></div>
+
+        <!-- 우하단 회사 상태 카드 -->
+        <div class="mission-pill" id="mission-pill">
+          <span class="mission-icon" id="mission-icon">💼</span>
+          <div class="mission-copy">
+            <span class="mission-label" id="mission-label">회사 상태</span>
+            <strong class="mission-count" id="mission-count">평화로운 업무 중</strong>
+          </div>
+        </div>
+
+        <!-- 선택 캐릭터 상세 팝업 -->
+        <section id="detail" class="detail-popover" hidden aria-label="선택한 캐릭터 상세"></section>
       </div>
-    </div>
+    </main>
 
-    <!-- Phone QR Modal -->
-    <div class="qr-backdrop hidden" id="qr-modal">
-      <div class="qr-card kairo-modal">
-        <div class="kairo-event-ribbon modal-rib">
-          <span class="ribbon-wing">❖</span>
-          <span>📱 모바일 연결</span>
-          <button class="ribbon-close" id="qr-close">✕</button>
+    <!-- 하단 스쿼드 독 -->
+    <footer class="squad-dock" aria-label="AI 스쿼드 목록">
+      <div class="dock-head">
+        <div class="dock-title">
+          <span class="dock-eyebrow">SQUAD</span>
+          <strong id="team-count">0명</strong>
+          <span class="dock-note" id="list-note">작업 중이거나 최근 8시간 내 활동한 사원</span>
         </div>
-        <div class="qr-box" id="qr-svg-wrap"></div>
-        <div class="qr-url-row">
-          <code id="qr-url-text">http://127.0.0.1:3377</code>
-          <button class="kairo-chip active" id="qr-copy">복사</button>
+        <div class="dock-controls">
+          <div class="filters" role="group" aria-label="스쿼드 필터">
+            <button class="active" data-filter="recent" aria-pressed="true">현재 출근</button>
+            <button data-filter="all" aria-pressed="false">전체 기록</button>
+          </div>
         </div>
-        <p class="qr-hint">
-          같은 Wi-Fi에서는 QR로 바로 접속하고,<br />
-          외부에서는 전용 HTTPS 링크로 어디서든 플레이할 수 있습니다.
-        </p>
       </div>
-    </div>
+      <div id="agent-list" class="squad-strip"></div>
+    </footer>
+  </div>
 
-    <div class="hidden" id="cameo-banner"><span id="cameo-banner-icon"></span><span id="cameo-banner-text"></span></div>
-
-    <script src="/qrcode.min.js"></script>
-    <script type="module" src="/app.js"></script>
-  </body>
+  <script type="module" src="/simulation.js"></script>
+</body>
 </html>

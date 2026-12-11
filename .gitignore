@@ -23,3 +23,9 @@ ARCHIPELAGO_LAYOUT_PREVIEW.png
 Thumbs.db
 *.log
 .foundry-sources.json
+
+# Local agent skills & handoff / raw sticker scratch
+.agents/
+HANDOFF_T3.md
+backup/
+public/assets/stickers/raw/

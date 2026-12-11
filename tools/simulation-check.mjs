@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {statusOf,atDesk,rosterFrom,currentRoster,route,safeText} from '../public/simulation-state.js';
+assert.equal(statusOf({state:'waiting_user',isBusy:true}).key,'waiting');
+assert.equal(statusOf({state:'error',isBusy:true}).key,'error');
+assert.equal(atDesk({state:'celebrating',isBusy:false}),false);
+const roster=rosterFrom({agents:[{id:'a',provider:'codex',state:'working',ageSec:99999},{id:'b',provider:'claude',state:'idle',ageSec:90000},{id:'c',provider:'claude',state:'ready',ageSec:12}],subagents:[{id:'a',provider:'codex',state:'working',ageSec:99999},{id:'d',provider:'codex',state:'waiting_user'}]});
+assert.equal(roster.length,4);
+assert.deepEqual(new Set(currentRoster(roster).map(a=>a.id)),new Set(['a','c','d']));
+assert.equal(safeText('<img onerror="bad">'),'&lt;img onerror=&quot;bad&quot;&gt;');
+const map=[[0,1,0],[0,1,0],[0,0,0]],path=route(map,{x:0,y:0},{x:2,y:0});
+assert.equal(path.length,6);
+for(const p of path)assert.equal(map[p.y][p.x],0);
+assert.deepEqual(route([[0,1,0]],{x:0,y:0},{x:2,y:0}),[]);
+assert.deepEqual(route(map,{x:0,y:0},{x:1,y:0}),[]);
+console.log('PASS: state priority, recent sessions, deduplication, HTML escaping, obstacle routing');

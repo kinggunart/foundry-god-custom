@@ -1,0 +1,1287 @@
+import { loadAllAssets } from './sprites.js';
+import { createPixelAtlas } from './pixelArt.js';
+import { createChibiCharacterAtlas } from './pixelCharacters.js';
+import {
+  MAP_ITEMS,
+  INVADER_TYPES,
+  statusOf,
+  atDesk,
+  rosterFrom,
+  currentRoster,
+  route,
+  safeText
+} from './simulation-state.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('office-canvas');
+const ctx = canvas.getContext('2d');
+
+// 대형 20x20 판 + 고밀도 1280x720 네이티브 픽셀 버퍼 -> 1920x1080+ 선명 출력!
+// 가로 20 * 64 = 1280px, 세로 20 * 32 = 640px로 화면을 시원하게 가득 채움!
+const PW = 1280;
+const PH = 720;
+const DPR = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
+const W = Math.round(PW * DPR);
+const H = Math.round(PH * DPR);
+canvas.width = W;
+canvas.height = H;
+
+const worldCanvas = document.createElement('canvas');
+worldCanvas.width = PW;
+worldCanvas.height = PH;
+const wctx = worldCanvas.getContext('2d');
+wctx.imageSmoothingEnabled = false;
+
+const MAP_SIZE = 20;
+const TILE_W = 64;
+const TILE_H = 32;
+const ORIGIN_X = 640;
+const ORIGIN_Y = 44;
+const STORAGE_KEY = 'foundry_pixel_company_v6';
+const DEMO_MODE = new URLSearchParams(location.search).get('demo');
+const INVASION_INTERVAL = 38;
+const REDUCED_MOTION = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
+
+const STATUS_COLORS = {
+  working: '#4ade80',
+  waiting: '#fbbf24',
+  error: '#fb7185',
+  rest: '#94a3b8'
+};
+
+function toIso(gx, gy) {
+  return {
+    x: Math.round(ORIGIN_X + (gx - gy) * (TILE_W / 2)),
+    y: Math.round(ORIGIN_Y + (gx + gy) * (TILE_H / 2))
+  };
+}
+
+function fromIso(px, py) {
+  const dx = px - ORIGIN_X;
+  const dy = py - ORIGIN_Y;
+  const gx = (dx / (TILE_W / 2) + dy / (TILE_H / 2)) / 2;
+  const gy = (dy / (TILE_H / 2) - dx / (TILE_W / 2)) / 2;
+  return { gx: Math.round(gx), gy: Math.round(gy) };
+}
+
+// 20x20 대형 5섹션 회사 플로어 구획:
+// ceo(대표실 1..6, 1..6) / snackbar(스낵바 1..6, 8..13) / restroom(화장실 1..6, 15..18)
+// office(개발 사무실 8..14, 1..18) / lobby(회사 로비 16..18, 1..18)
+function tileType(gx, gy) {
+  if (gx < 0 || gy < 0 || gx >= MAP_SIZE || gy >= MAP_SIZE) return 'void';
+  if (gx === 0 || gy === 0 || gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1) {
+    if (gx === MAP_SIZE - 1 && (gy === 15 || gy === 16)) return 'gate';
+    return 'wall';
+  }
+  // 내부 구획 파티션 (넓은 2타일 출입문 개방)
+  if (gx === 7 && gy !== 3 && gy !== 4 && gy !== 10 && gy !== 11 && gy !== 16) return 'wall';
+  if (gy === 7 && gx >= 1 && gx <= 6 && gx !== 3 && gx !== 4) return 'wall';
+  if (gy === 14 && gx >= 1 && gx <= 6 && gx !== 3 && gx !== 4) return 'wall';
+  if (gx === 15 && gy !== 5 && gy !== 6 && gy !== 12 && gy !== 13 && gy !== 16) return 'wall';
+
+  if (gx <= 6 && gy <= 6) return 'ceo';
+  if (gx <= 6 && gy >= 8 && gy <= 13) return 'snackbar';
+  if (gx <= 6 && gy >= 15) return 'restroom';
+  if (gx >= 16) return 'lobby';
+  return 'office';
+}
+
+const NAV_GRID = Array.from({ length: MAP_SIZE }, (_, gy) =>
+  Array.from({ length: MAP_SIZE }, (_, gx) => (tileType(gx, gy) === 'wall' ? 1 : 0))
+);
+
+const INVASION_PATH = [
+  { gx: 18.8, gy: 15.5 },
+  { gx: 17.0, gy: 15.5 },
+  { gx: 17.0, gy: 12.5 },
+  { gx: 13.0, gy: 12.5 },
+  { gx: 13.0, gy: 5.5 },
+  { gx: 9.0, gy: 5.5 },
+  { gx: 9.0, gy: 3.5 },
+  { gx: 3.5, gy: 3.5 }
+];
+
+// 넓은 개발 사무실 8개 업무 책상 (여유로운 3타일 간격!)
+const OFFICE_DESKS = [
+  { gx: 9.2, gy: 2.2 },
+  { gx: 12.2, gy: 2.2 },
+  { gx: 9.2, gy: 7.2 },
+  { gx: 12.2, gy: 7.2 },
+  { gx: 9.2, gy: 11.0 },
+  { gx: 12.2, gy: 11.0 },
+  { gx: 9.2, gy: 15.2 },
+  { gx: 12.2, gy: 15.2 }
+];
+
+const DEFAULT_PLACED = [
+  { gx: 17, gy: 14, key: 'shock_trap' },
+  { gx: 17, gy: 12, key: 'plant_trap' },
+  { gx: 13, gy: 9, key: 'coffee' },
+  { gx: 11, gy: 5, key: 'desk' }
+];
+
+let assets = null;
+let pixelAtlas = null;
+let chibiAtlas = null;
+let state = {};
+let all = [];
+let residents = [];
+let filter = 'recent';
+let selected = null;
+let buildMode = false;
+let selectedBuildKey = 'shock_trap';
+let hoverCell = null;
+let stream = null;
+let frameId = 0;
+let time = 0;
+let lastTs = 0;
+let lastListMarkup = '';
+let lastSourceMarkup = '';
+let floorCache = null;
+
+// game-feel 트라우마 쉐이크 & 히트스톱 상태
+let trauma = 0;
+let hitStopTimer = 0;
+
+function addTrauma(amount) {
+  if (REDUCED_MOTION) return;
+  trauma = Math.min(1, trauma + amount);
+}
+
+function triggerHitStop(duration = 0.05) {
+  if (REDUCED_MOTION) return;
+  hitStopTimer = Math.max(hitStopTimer, duration);
+}
+
+function loadProgress() {
+  const defaults = {
+    clears: 0,
+    gold: 160,
+    placed: DEFAULT_PLACED.map((p) => ({ ...p }))
+  };
+  if (DEMO_MODE) return defaults;
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return {
+      clears: Math.max(0, Number(raw.clears) || 0),
+      gold: Number.isFinite(raw.gold) ? Math.max(0, raw.gold) : 160,
+      placed: Array.isArray(raw.placed) ? raw.placed : defaults.placed
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+const progress = loadProgress();
+let mode = 'peaceful';
+let nextInvasionIn = INVASION_INTERVAL;
+let eventNumber = 0;
+let eventTitle = '';
+let coreHp = 100;
+const coreMaxHp = 100;
+let waveTotal = 0;
+let waveSpawned = 0;
+let waveKilled = 0;
+let waveBreached = 0;
+let spawnTimer = 0;
+let bannerHideAt = 0;
+
+const actors = new Map();
+const invaders = [];
+const projectiles = [];
+const particles = [];
+const floaters = [];
+const trapCooldowns = new Map();
+
+const pets = [
+  { id: 'claudio', gx: 3.5, gy: 10.5, tgx: 5.0, tgy: 11.2, dir: 'right', wait: 2 },
+  { id: 'gitcat', gx: 10.8, gy: 8.5, tgx: 11.8, tgy: 9.8, dir: 'left', wait: 3 }
+];
+
+function saveProgress() {
+  if (DEMO_MODE) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      clears: progress.clears,
+      gold: Math.floor(progress.gold),
+      placed: progress.placed
+    }));
+  } catch {}
+}
+
+function hash(s) {
+  let h = 7;
+  for (const ch of String(s || '')) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+function setActorGoal(a, gx, gy) {
+  a.tgx = gx;
+  a.tgy = gy;
+  const start = { x: Math.max(1, Math.min(MAP_SIZE - 2, Math.round(a.gx))), y: Math.max(1, Math.min(MAP_SIZE - 2, Math.round(a.gy))) };
+  const goal = { x: Math.max(1, Math.min(MAP_SIZE - 2, Math.round(gx))), y: Math.max(1, Math.min(MAP_SIZE - 2, Math.round(gy))) };
+  a.path = route(NAV_GRID, start, goal);
+}
+
+function zoneNameAt(gx, gy) {
+  const t = tileType(Math.round(gx), Math.round(gy));
+  if (t === 'restroom') return '화장실';
+  if (t === 'snackbar') return '스낵바';
+  if (t === 'lobby') return '로비';
+  if (t === 'ceo') return '대표실';
+  return '사무실';
+}
+
+function portraitFor(agent) {
+  return chibiAtlas?.[agent.profile.stickerKey]?.portrait || '';
+}
+
+function restSpotFor(id, salt = 0) {
+  const spots = [
+    { gx: 2.5, gy: 10.2, mood: '커피 휴식' },
+    { gx: 4.5, gy: 11.0, mood: '간식 타임' },
+    { gx: 3.0, gy: 12.2, mood: '회복 중' },
+    { gx: 3.5, gy: 16.5, mood: '손 씻는 중' },
+    { gx: 5.0, gy: 17.2, mood: '화장실' },
+    { gx: 17.0, gy: 6.5, mood: '로비 산책' },
+    { gx: 17.0, gy: 10.0, mood: '대기 중' }
+  ];
+  return spots[hash(`${id}:${salt}`) % spots.length];
+}
+
+function showEventBanner(kicker, title, duration = 2.4) {
+  $('clear-kicker').textContent = kicker;
+  $('clear-title').textContent = title;
+  $('clear-banner').hidden = false;
+  bannerHideAt = time + duration;
+}
+
+function startInvasionEvent() {
+  if (mode === 'invasion') return;
+  mode = 'invasion';
+  eventNumber += 1;
+  const isBossEvent = eventNumber % 3 === 0;
+  eventTitle = isBossEvent ? '🔥 마감 대용사 보스 침공!' : '🚨 버그 & QA 침공단 습격!';
+  invaders.length = 0;
+  projectiles.length = 0;
+  waveTotal = isBossEvent ? 5 : 4 + Math.min(4, eventNumber);
+  waveSpawned = 0;
+  waveKilled = 0;
+  waveBreached = 0;
+  coreHp = coreMaxHp;
+  spawnTimer = 0.4;
+  addTrauma(0.45);
+  showEventBanner(isBossEvent ? 'BOSS INVASION!' : 'INVASION ALERT!', eventTitle, 2.2);
+  updateHUD();
+  renderDialogue();
+}
+
+function endInvasionEvent(defended) {
+  mode = 'peaceful';
+  invaders.length = 0;
+  projectiles.length = 0;
+  nextInvasionIn = INVASION_INTERVAL;
+  if (defended) {
+    progress.clears += 1;
+    progress.gold += 45;
+    saveProgress();
+    for (const a of actors.values()) a.cheerUntil = time + 2.4;
+    showEventBanner('DEFENSE CLEAR!', '침공 격퇴 완료! +45G · 일상 업무 복귀', 2.4);
+  } else {
+    showEventBanner('RECOVERED', '대표실 복구 완료 · 다시 일상 업무로!', 2.2);
+  }
+  updateHUD();
+  renderDialogue();
+}
+
+function spawnInvader() {
+  waveSpawned += 1;
+  const isBossEvent = eventNumber % 3 === 0;
+  const isBossUnit = isBossEvent && waveSpawned === waveTotal;
+  const pool = INVADER_TYPES.filter((t) => !t.isBoss);
+  const spec = isBossUnit
+    ? INVADER_TYPES.find((t) => t.isBoss)
+    : pool[(waveSpawned + eventNumber) % pool.length];
+
+  const scaleHp = 1 + Math.min(1.5, eventNumber * 0.14);
+  const maxHp = Math.round(spec.hp * scaleHp);
+  invaders.push({
+    id: `inv-${Date.now()}-${waveSpawned}`,
+    spec,
+    gx: INVASION_PATH[0].gx,
+    gy: INVASION_PATH[0].gy + (Math.random() - 0.5) * 0.3,
+    wp: 1,
+    hp: maxHp,
+    maxHp,
+    slowUntil: 0,
+    hitFlash: 0,
+    dir: 'left'
+  });
+}
+
+function synchronizeActors() {
+  const wanted = new Set(residents.map((a) => a.id));
+  for (const [id] of actors) {
+    if (!wanted.has(id)) actors.delete(id);
+  }
+
+  residents.filter(atDesk).forEach((data, idx) => {
+    const desk = OFFICE_DESKS[idx % OFFICE_DESKS.length];
+    let a = actors.get(data.id);
+    if (!a) {
+      a = {
+        data,
+        gx: desk.gx,
+        gy: desk.gy + 0.85,
+        tgx: desk.gx,
+        tgy: desk.gy + 0.85,
+        path: [],
+        dir: 'right',
+        variant: hash(data.id) % 3,
+        cooldown: 0.5 + (hash(data.id) % 6) * 0.12,
+        workTick: 2 + (hash(data.id) % 4),
+        recoil: 0,
+        cheerUntil: 0,
+        wanderWait: 4,
+        mood: '',
+        moodUntil: 0
+      };
+      actors.set(data.id, a);
+    }
+    a.data = data;
+    if (Math.hypot(a.tgx - desk.gx, a.tgy - (desk.gy + 0.85)) > 0.25) {
+      setActorGoal(a, desk.gx, desk.gy + 0.85);
+    }
+  });
+
+  residents.filter((d) => !atDesk(d)).forEach((data) => {
+    const spot = restSpotFor(data.id, 1);
+    let a = actors.get(data.id);
+    if (!a) {
+      a = {
+        data,
+        gx: spot.gx,
+        gy: spot.gy,
+        tgx: spot.gx,
+        tgy: spot.gy,
+        path: [],
+        dir: 'right',
+        variant: hash(data.id) % 3,
+        cooldown: 1.5,
+        workTick: 5,
+        recoil: 0,
+        cheerUntil: 0,
+        wanderWait: 3 + (hash(data.id) % 5),
+        mood: spot.mood,
+        moodUntil: time + 3.0
+      };
+      actors.set(data.id, a);
+    }
+    a.data = data;
+  });
+}
+
+// ── HUD 렌더링 ──
+function updateHUD() {
+  const banner = $('stage-banner');
+  banner.classList.toggle('boss', mode === 'invasion');
+
+  if (mode === 'invasion') {
+    const resolved = waveKilled + waveBreached;
+    const pct = Math.min(100, Math.round((resolved / Math.max(1, waveTotal)) * 100));
+    $('stage-chip').textContent = '🚨 침공 경보';
+    $('stage-name').textContent = eventTitle;
+    $('stage-bar-fill').style.width = `${pct}%`;
+    $('stage-hp-text').textContent = waveBreached > 0
+      ? `처치 ${waveKilled} · 돌파 ${waveBreached}/${waveTotal}`
+      : `처치 ${waveKilled} / ${waveTotal}`;
+    $('mission-icon').textContent = '🛡️';
+    $('mission-label').textContent = '대표실(HQ) 내구도';
+    $('mission-count').textContent = `${Math.max(0, Math.floor(coreHp))} / ${coreMaxHp}`;
+  } else {
+    const pct = Math.min(100, Math.round(((INVASION_INTERVAL - nextInvasionIn) / INVASION_INTERVAL) * 100));
+    const workingCount = residents.filter((a) => statusOf(a).key === 'working').length;
+    $('stage-chip').textContent = '☀️ 일상 업무';
+    $('stage-name').textContent = workingCount > 0 ? `픽셀 컴퍼니 · ${workingCount}명 근무 중` : '픽셀 컴퍼니 · 평화로운 휴식';
+    $('stage-bar-fill').style.width = `${pct}%`;
+    $('stage-hp-text').textContent = `다음 이벤트 ${Math.ceil(nextInvasionIn)}초`;
+    $('mission-icon').textContent = '💼';
+    $('mission-label').textContent = '회사 운영 상태';
+    $('mission-count').textContent = workingCount > 0 ? '정상 근무 중' : '스낵바 휴식 중';
+  }
+
+  $('company-rank').textContent = `Lv.${1 + Math.floor(progress.clears / 2)} · 방어 ${progress.clears}회`;
+  $('gold-amount').textContent = String(Math.floor(progress.gold));
+}
+
+function renderBuildBar() {
+  $('build-bar').hidden = !buildMode;
+  $('build-toggle').setAttribute('aria-pressed', String(buildMode));
+  $('build-items').innerHTML = MAP_ITEMS.map((item) => `
+    <button class="build-item-btn ${selectedBuildKey === item.key ? 'active' : ''}" data-build="${item.key}" title="${safeText(item.desc)}">
+      <span>${item.icon} ${safeText(item.name)}</span>
+      ${item.cost > 0 ? `<small>🪙${item.cost}</small>` : ''}
+    </button>
+  `).join('');
+}
+
+function renderDialogue() {
+  const chosen = residents.find((a) => a.id === selected)
+    || residents.find((a) => statusOf(a).key === 'working')
+    || residents[0];
+  const box = $('dialogue-bubble');
+  if (!chosen) { box.hidden = true; return; }
+  box.hidden = false;
+  $('dialogue-avatar').src = portraitFor(chosen);
+  $('dialogue-name').textContent = chosen.displayName || chosen.shortName;
+  $('dialogue-class').textContent = `${chosen.profile.race.shortRace} · ${chosen.profile.cls.name}`;
+  const line = mode === 'invasion'
+    ? `"침공 이벤트 발생! ${chosen.profile.cls.name} 출격합니다!"`
+    : atDesk(chosen)
+      ? `"사무실 책상에서 ${chosen.activity?.label || chosen.title || '업무'} 진행 중입니다!"`
+      : `"스낵바와 화장실을 오가며 컨디션 회복 중…"`;
+  $('dialogue-text').textContent = line;
+}
+
+function renderSources() {
+  const entries = Object.entries(state.sources || {});
+  const markup = '<p>이 PC에서 읽어올 AI 작업 기록</p>' + entries.map(([key, s]) => (
+    `<button data-source="${safeText(key)}" data-enabled="${Boolean(s.enabled)}" aria-pressed="${Boolean(s.enabled)}">` +
+    `${safeText(s.label || key)} · ${!s.enabled ? '꺼짐' : s.detected ? '연결됨' : '기록 없음'}</button>`
+  )).join('');
+  if (markup !== lastSourceMarkup) {
+    $('sources').innerHTML = markup;
+    lastSourceMarkup = markup;
+  }
+}
+
+function renderUI() {
+  const counts = { working: 0, waiting: 0, error: 0, rest: 0 };
+  residents.forEach((a) => counts[statusOf(a).key]++);
+  $('summary').innerHTML =
+    `<span>근무<b>${counts.working}</b></span>` +
+    `<span>확인<b>${counts.waiting + counts.error}</b></span>` +
+    `<span>휴식<b>${counts.rest}</b></span>`;
+
+  const list = filter === 'all' ? all : residents;
+  $('team-count').textContent = `${list.length}명`;
+  $('list-note').textContent = filter === 'all'
+    ? '이전 세션 포함 전체 기록'
+    : '숫자키 1~9로 사원을 바로 선택할 수 있습니다';
+
+  const markup = list.map((a, idx) => {
+    const s = statusOf(a);
+    const name = a.displayName || a.shortName;
+    const { race, cls } = a.profile;
+    const zoneText = actors.has(a.id) ? zoneNameAt(actors.get(a.id).gx, actors.get(a.id).gy) : '스낵바';
+    return `
+      <button class="squad-card ${selected === a.id ? 'selected' : ''}" data-id="${safeText(a.id)}" data-race="${safeText(race.key)}" aria-pressed="${selected === a.id}">
+        ${idx < 9 ? `<span class="hotkey-num">${idx + 1}</span>` : ''}
+        <div class="squad-card-top">
+          <div class="portrait-wrap">
+            <img class="portrait" src="${portraitFor(a)}" alt="">
+            <span class="class-badge" title="${safeText(cls.name)}">${cls.icon}</span>
+          </div>
+          <div class="card-meta">
+            <span class="card-name">${safeText(name)}</span>
+            <span class="card-role">${safeText(cls.name)}${a.isSubagent ? ' · 서브' : ''}</span>
+          </div>
+        </div>
+        <div class="card-bar"><div class="card-bar-fill ${s.key}"></div></div>
+        <span class="card-action">${safeText(atDesk(a) ? (a.activity?.label || a.title || s.label) : `${zoneText} · 휴식 중`)}</span>
+      </button>
+    `;
+  }).join('') || '<p class="empty-squad">아직 출근한 AI 사원이 없어요. Claude · Codex · Gemini에서 작업을 시작하면 바로 출근합니다!</p>';
+
+  if (markup !== lastListMarkup) {
+    $('agent-list').innerHTML = markup;
+    lastListMarkup = markup;
+  }
+
+  const chosen = all.find((a) => a.id === selected);
+  const detail = $('detail');
+  detail.hidden = !chosen;
+  if (chosen) {
+    const s = statusOf(chosen);
+    const { race, cls } = chosen.profile;
+    detail.innerHTML = `
+      <div class="detail-top">
+        <h3>${safeText(chosen.displayName || chosen.shortName)} · ${s.label}</h3>
+        <button class="detail-close" id="detail-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="detail-tags">
+        <span class="detail-tag">${safeText(race.raceName)}</span>
+        <span class="detail-tag">${cls.icon} ${safeText(cls.name)} (${safeText(cls.role)})</span>
+      </div>
+      <dl>
+        <dt>작업</dt><dd>${safeText(chosen.title || '이름 없는 작업')}</dd>
+        <dt>프로젝트</dt><dd>${safeText(chosen.project || '—')}</dd>
+        <dt>최근 동작</dt><dd>${safeText(chosen.activity?.label || '—')}</dd>
+        ${chosen.activity?.detail ? `<dt>상세</dt><dd>${safeText(chosen.activity.detail)}</dd>` : ''}
+      </dl>
+    `;
+    $('detail-close')?.addEventListener('click', () => choose(null));
+  }
+
+  updateHUD();
+  renderDialogue();
+  renderSources();
+}
+
+function applyState(next) {
+  state = next;
+  all = rosterFrom(next);
+  residents = currentRoster(all);
+  synchronizeActors();
+  renderUI();
+}
+
+// ── 1280x720 20x20 대형 오프스크린 바닥 캐시 ──
+function buildIsoFloorCache() {
+  const off = document.createElement('canvas');
+  off.width = PW;
+  off.height = PH;
+  const g = off.getContext('2d');
+  g.imageSmoothingEnabled = false;
+
+  const bg = g.createRadialGradient(PW / 2, PH * 0.45, 140, PW / 2, PH * 0.5, 760);
+  bg.addColorStop(0, '#261e3d');
+  bg.addColorStop(1, '#110d1b');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, PW, PH);
+
+  for (let gy = 0; gy < MAP_SIZE; gy++) {
+    for (let gx = 0; gx < MAP_SIZE; gx++) {
+      const t = tileType(gx, gy);
+      const p = toIso(gx, gy);
+      const tileImg = pixelAtlas.tiles[t] || pixelAtlas.tiles.lobby;
+      g.drawImage(tileImg, p.x - 32, p.y - 16);
+    }
+  }
+
+  return off;
+}
+
+// ── 20x20 대형 플로어 100% 2:1 사선 일치 가구 배치 ──
+function getStaticProps() {
+  const items = [
+    // 👑 대표실 (넓은 6x6 황금방)
+    { gx: 1.8, gy: 1.8, draw: (p) => wctx.drawImage(pixelAtlas.props.server_rack, p.x - 22, p.y - 46) },
+    { gx: 3.6, gy: 1.6, draw: (p) => wctx.drawImage(pixelAtlas.props.server_rack, p.x - 22, p.y - 46) },
+    { gx: 5.2, gy: 1.8, draw: (p) => wctx.drawImage(pixelAtlas.props.server_rack, p.x - 22, p.y - 46) },
+    { gx: 3.4, gy: 3.5, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_desk, p.x - 30, p.y - 44) },
+    { gx: 1.8, gy: 5.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) },
+    // ☕ 스낵바 (여유로운 6x6 카페)
+    { gx: 2.4, gy: 9.0, draw: (p) => wctx.drawImage(pixelAtlas.props.snack_bar, p.x - 28, p.y - 40) },
+    { gx: 4.8, gy: 8.8, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 22, p.y - 46) },
+    { gx: 5.6, gy: 9.8, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 22, p.y - 46) },
+    { gx: 2.0, gy: 12.2, draw: (p) => wctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 38) },
+    // 🚻 화장실 (깔끔한 6x4 민트 욕실)
+    { gx: 1.8, gy: 15.6, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_booth, p.x - 24, p.y - 44) },
+    { gx: 1.8, gy: 16.8, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_booth, p.x - 24, p.y - 44) },
+    { gx: 1.8, gy: 18.0, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_booth, p.x - 24, p.y - 44) },
+    { gx: 5.2, gy: 15.8, draw: (p) => wctx.drawImage(pixelAtlas.props.sink, p.x - 22, p.y - 34) },
+    { gx: 5.2, gy: 17.2, draw: (p) => wctx.drawImage(pixelAtlas.props.sink, p.x - 22, p.y - 34) },
+    // 🚪 회사 로비 장식
+    { gx: 17.5, gy: 2.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) },
+    { gx: 17.5, gy: 8.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) }
+  ];
+
+  // 💻 개발 사무실 (여유로운 8개 사선 워크 데스크 + 듀얼 모니터)
+  const workingCount = residents.filter(atDesk).length;
+  OFFICE_DESKS.forEach((d, idx) => {
+    const active = idx < workingCount;
+    items.push({
+      gx: d.gx,
+      gy: d.gy,
+      draw: (p) => wctx.drawImage(active ? pixelAtlas.props.desk_on : pixelAtlas.props.desk_off, p.x - 30, p.y - 38)
+    });
+  });
+
+  return items;
+}
+
+function drawPlacedItemPixel(item) {
+  const p = toIso(item.gx, item.gy);
+  const sprite = item.key === 'shock_trap' ? pixelAtlas.props.shock_trap
+    : item.key === 'plant_trap' ? pixelAtlas.props.plant_trap
+      : item.key === 'coffee' ? pixelAtlas.props.coffee_bar
+        : pixelAtlas.props.desk_on;
+  wctx.drawImage(sprite, p.x - Math.round(sprite.width / 2), p.y - sprite.height + 8);
+}
+
+function drawInvaderPixel(inv) {
+  const { spec } = inv;
+  const sp = toIso(inv.gx, inv.gy);
+  const hop = Math.round(Math.abs(Math.sin(time * 9 + inv.gx * 2)) * 4);
+  const x = sp.x;
+  const y = sp.y - hop;
+
+  wctx.fillStyle = '#140d2066';
+  wctx.fillRect(sp.x - 10, sp.y + 1, 20, 5);
+
+  const spr = pixelAtlas.invaders[spec.key] || pixelAtlas.invaders.bug_goblin;
+  wctx.save();
+  if (inv.hitFlash > 0) wctx.filter = 'brightness(2.2)';
+  else if (time < inv.slowUntil) wctx.filter = 'hue-rotate(170deg) saturate(1.4)';
+  wctx.drawImage(spr, x - Math.round(spr.width / 2), y - spr.height + 6);
+  wctx.restore();
+
+  const ratio = Math.max(0, inv.hp / inv.maxHp);
+  wctx.fillStyle = '#140d20';
+  wctx.fillRect(x - 14, y - spr.height - 2, 28, 4);
+  wctx.fillStyle = spec.isBoss ? '#fb7185' : '#ff9f43';
+  wctx.fillRect(x - 13, y - spr.height - 1, Math.round(26 * ratio), 2);
+}
+
+// 새로 제작한 24x28 SD 치비 2D 픽셀 캐릭터 렌더 (2배 정수 = 48x56, 4프레임 애니메이션!)
+function drawActorPixel(a) {
+  const s = statusOf(a.data);
+  const busy = s.key === 'working';
+  const moving = (a.path && a.path.length > 0) || Math.hypot(a.tgx - a.gx, a.tgy - a.gy) > 0.08;
+  const cheering = time < a.cheerUntil;
+  const { race, stickerKey } = a.data.profile;
+
+  const sp = toIso(a.gx, a.gy);
+  const hop = cheering
+    ? Math.round(Math.abs(Math.sin(time * 12 + a.variant)) * 9)
+    : moving
+      ? Math.round(Math.abs(Math.sin(time * 10 + a.variant)) * 3)
+      : 0;
+
+  const x = Math.round(sp.x + (a.recoil > 0 ? Math.sin(a.recoil * Math.PI) * 5 : 0));
+  const y = sp.y - hop;
+
+  // 발밑 선택/종족 링 + 접지 그림자
+  wctx.fillStyle = a.data.id === selected ? '#ffd15c' : `${race.color}aa`;
+  wctx.fillRect(sp.x - 12, sp.y + 1, 24, 5);
+  wctx.fillStyle = '#140d2088';
+  wctx.fillRect(sp.x - 10, sp.y + 2, 20, 3);
+
+  const entry = chibiAtlas?.[stickerKey];
+  if (entry) {
+    const dirSet = a.dir === 'left' ? entry.left : entry.right;
+    const frameKey = a.recoil > 0.15
+      ? 'attack'
+      : moving
+        ? (Math.floor(time * 7) % 2 === 0 ? 'walk1' : 'walk2')
+        : (busy && mode === 'peaceful' && Math.floor(time * 3) % 2 === 0 ? 'walk1' : 'idle');
+    const img = dirSet[frameKey] || dirSet.idle;
+    wctx.drawImage(img, x - 24, y - 50, 48, 56);
+  }
+}
+
+function drawPetPixel(p) {
+  const petAsset = assets?.pets?.[p.id];
+  if (!petAsset) return;
+  const sp = toIso(p.gx, p.gy);
+  const moving = Math.hypot(p.tgx - p.gx, p.tgy - p.gy) > 0.08;
+  const col = moving ? Math.floor(time * 6) % 3 : 0;
+  wctx.fillStyle = '#140d2066';
+  wctx.fillRect(sp.x - 8, sp.y + 1, 16, 4);
+  if (p.dir === 'left') wctx.drawImage(petAsset.leftRow, col * 32, 0, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
+  else wctx.drawImage(petAsset.img, col * 32, 64, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
+}
+
+// ── 고선명 오버레이 (1280x720 논리 좌표계 * DPR) ──
+function drawHighResOverlays(shakeX, shakeY) {
+  ctx.save();
+  ctx.setTransform(DPR, 0, 0, DPR, shakeX * DPR, shakeY * DPR);
+
+  for (const a of actors.values()) {
+    const s = statusOf(a.data);
+    const { race } = a.data.profile;
+    const sp = toIso(a.gx, a.gy);
+    const label = a.data.displayName || a.data.shortName;
+
+    ctx.font = '700 12px Galmuri11, Pretendard, sans-serif';
+    const tw = Math.ceil(ctx.measureText(label).width) + 20;
+    ctx.fillStyle = '#161026ee';
+    ctx.fillRect(Math.round(sp.x - tw / 2), sp.y + 7, tw, 20);
+    ctx.strokeStyle = race.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(Math.round(sp.x - tw / 2), sp.y + 7, tw, 20);
+
+    ctx.fillStyle = STATUS_COLORS[s.key];
+    ctx.fillRect(Math.round(sp.x - tw / 2 + 5), sp.y + 14, 5, 5);
+    ctx.fillStyle = '#fff8ed';
+    ctx.fillText(label, Math.round(sp.x - tw / 2 + 14), sp.y + 21);
+
+    if (time < a.moodUntil && a.mood && mode === 'peaceful') {
+      ctx.font = '700 12px Galmuri11, Pretendard, sans-serif';
+      const mw = Math.ceil(ctx.measureText(a.mood).width) + 18;
+      const bx = Math.round(sp.x - mw / 2);
+      const by = sp.y - 78;
+      ctx.fillStyle = '#fffffffa';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, mw, 24, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.mood, sp.x, by + 16);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  const drawTag = (gx, gy, label, bgCol) => {
+    const sp = toIso(gx, gy);
+    ctx.font = '700 12px Galmuri11, Pretendard, sans-serif';
+    const w = Math.ceil(ctx.measureText(label).width) + 18;
+    ctx.fillStyle = bgCol;
+    ctx.fillRect(Math.round(sp.x - w / 2), sp.y - 44, w, 22);
+    ctx.strokeStyle = '#ffffff77';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(Math.round(sp.x - w / 2), sp.y - 44, w, 22);
+    ctx.fillStyle = '#fff8ed';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, sp.x, sp.y - 29);
+    ctx.textAlign = 'left';
+  };
+  drawTag(3.0, 0.9, '👑 대표실(HQ)', '#854d0ef0');
+  drawTag(3.0, 7.8, '☕ 스낵바', '#881337f0');
+  drawTag(3.0, 14.8, '🚻 화장실', '#0f766ef0');
+  drawTag(11.0, 0.9, '💻 개발 사무실', '#1e3a8af0');
+  drawTag(17.5, 1.4, '🚪 회사 로비', '#312e81f0');
+  if (mode === 'invasion') drawTag(18.8, 16.5, '🚨 침공 출입구', '#be123cf5');
+
+  for (const fl of floaters) {
+    ctx.globalAlpha = Math.min(1, (fl.life / fl.maxLife) * 1.6);
+    ctx.font = `700 ${fl.size}px Galmuri11, Pretendard, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = fl.stroke;
+    ctx.strokeText(fl.text, fl.x, fl.y);
+    ctx.fillStyle = fl.color;
+    ctx.fillText(fl.text, fl.x, fl.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+  ctx.restore();
+}
+
+// ── FX & 전투/업무 로직 ──
+function spawnFloater(px, py, text, color = '#ffffff', stroke = '#1c1124', size = 16) {
+  floaters.push({ x: px, y: py, text, color, stroke, size, life: 0.9, maxLife: 0.9 });
+}
+
+function burstParticles(px, py, color, count = 6) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 28 + Math.random() * 68;
+    particles.push({
+      x: px, y: py,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 18,
+      color: i % 2 ? '#ffe066' : color,
+      life: 0.45 + Math.random() * 0.25
+    });
+  }
+}
+
+function damageInvader(inv, dmg, color, isCrit = false) {
+  inv.hp -= dmg;
+  inv.hitFlash = 0.12;
+  addTrauma(isCrit ? 0.35 : 0.12);
+  if (isCrit) triggerHitStop(0.045);
+
+  const sp = toIso(inv.gx, inv.gy);
+  spawnFloater(sp.x, sp.y - 24, isCrit ? `⚡${dmg}!` : `${dmg}`, isCrit ? '#ffe066' : '#ffffff', isCrit ? '#991b1b' : '#1c1124', isCrit ? 20 : 15);
+  burstParticles(sp.x, sp.y - 10, color, isCrit ? 9 : 4);
+
+  if (inv.hp <= 0) {
+    const idx = invaders.indexOf(inv);
+    if (idx !== -1) invaders.splice(idx, 1);
+    waveKilled += 1;
+    progress.gold += inv.spec.reward;
+    saveProgress();
+    if (inv.spec.isBoss) { addTrauma(0.75); triggerHitStop(0.1); }
+    spawnFloater(sp.x, sp.y - 42, `+${inv.spec.reward}G`, '#ffe066', '#6b4200', 14);
+    burstParticles(sp.x, sp.y - 12, '#ffd15c', 12);
+    updateHUD();
+    if (waveKilled + waveBreached >= waveTotal && invaders.length === 0) {
+      endInvasionEvent(coreHp > 0 && waveKilled >= Math.ceil(waveTotal / 2));
+    }
+  }
+}
+
+function update(dt) {
+  // 트라우마 쉐이크는 히트스톱 중에도 리얼타임으로 감쇠 (game-feel 원칙!)
+  if (trauma > 0) trauma = Math.max(0, trauma - dt * 1.4);
+  if (hitStopTimer > 0) {
+    hitStopTimer = Math.max(0, hitStopTimer - dt);
+    return;
+  }
+
+  time += dt;
+  if (bannerHideAt > 0 && time >= bannerHideAt) {
+    $('clear-banner').hidden = true;
+    bannerHideAt = 0;
+  }
+
+  if (mode === 'peaceful') {
+    nextInvasionIn -= dt;
+    if (nextInvasionIn <= 0) startInvasionEvent();
+    else if (Math.floor(time * 2) !== Math.floor((time - dt) * 2)) updateHUD();
+  } else {
+    if (waveSpawned < waveTotal) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnInvader();
+        spawnTimer = 1.65;
+      }
+    }
+
+    for (let i = invaders.length - 1; i >= 0; i--) {
+      const inv = invaders[i];
+      if (inv.hitFlash > 0) inv.hitFlash = Math.max(0, inv.hitFlash - dt);
+
+      for (const p of progress.placed) {
+        const spec = MAP_ITEMS.find((m) => m.key === p.key);
+        if (!spec || (spec.kind !== 'damage' && spec.kind !== 'slow')) continue;
+        if (Math.hypot(inv.gx - p.gx, inv.gy - p.gy) < 0.95) {
+          if (spec.kind === 'slow') inv.slowUntil = Math.max(inv.slowUntil, time + 1.4);
+          else if (spec.kind === 'damage') {
+            const cdKey = `${p.gx},${p.gy}`;
+            if ((trapCooldowns.get(cdKey) || 0) <= time) {
+              trapCooldowns.set(cdKey, time + 1.15);
+              damageInvader(inv, 18, '#facc15', true);
+              if (inv.hp <= 0) break;
+            }
+          }
+        }
+      }
+      if (inv.hp <= 0) continue;
+
+      const target = INVASION_PATH[inv.wp];
+      if (!target) continue;
+      const dx = target.gx - inv.gx;
+      const dy = target.gy - inv.gy;
+      const dist = Math.hypot(dx, dy);
+      const spd = (inv.spec.speed / 28) * (time < inv.slowUntil ? 0.45 : 1);
+
+      if (dist <= spd * dt + 0.06) {
+        inv.gx = target.gx;
+        inv.gy = target.gy;
+        inv.wp += 1;
+        if (inv.wp >= INVASION_PATH.length) {
+          const dmg = inv.spec.isBoss ? 40 : 20;
+          coreHp = Math.max(0, coreHp - dmg);
+          addTrauma(0.5);
+          const cp = toIso(3.4, 3.5);
+          spawnFloater(cp.x, cp.y - 26, `HQ -${dmg}`, '#fb7185', '#2a0510', 16);
+          invaders.splice(i, 1);
+          waveBreached += 1;
+          updateHUD();
+          if (coreHp <= 0) { endInvasionEvent(false); return; }
+          if (waveKilled + waveBreached >= waveTotal && invaders.length === 0) {
+            endInvasionEvent(coreHp > 0 && waveKilled >= Math.ceil(waveTotal / 2));
+          }
+        }
+      } else {
+        inv.gx += (dx / dist) * spd * dt;
+        inv.gy += (dy / dist) * spd * dt;
+        inv.dir = dx - dy >= 0 ? 'right' : 'left';
+      }
+    }
+  }
+
+  for (const a of actors.values()) {
+    if (a.recoil > 0) a.recoil = Math.max(0, a.recoil - dt * 3.0);
+    const nearCoffees = progress.placed.filter((p) => p.key === 'coffee' && Math.hypot(p.gx - a.gx, p.gy - a.gy) <= 3.0).length;
+    const coffeeSpeed = 1 + nearCoffees * 0.20;
+
+    const nextNode = a.path && a.path.length ? a.path[0] : null;
+    const goalX = nextNode ? nextNode.x : a.tgx;
+    const goalY = nextNode ? nextNode.y : a.tgy;
+    const dx = goalX - a.gx;
+    const dy = goalY - a.gy;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 0.08) {
+      const step = Math.min(dist, (atDesk(a.data) ? 3.2 : 1.8) * dt);
+      a.gx += (dx / dist) * step;
+      a.gy += (dy / dist) * step;
+      a.dir = dx - dy >= 0 ? 'right' : 'left';
+      if (nextNode && Math.hypot(nextNode.x - a.gx, nextNode.y - a.gy) <= 0.12) a.path.shift();
+    } else if (nextNode) {
+      a.path.shift();
+    } else if (atDesk(a.data)) {
+      a.dir = 'right';
+      if (mode === 'peaceful') {
+        a.workTick -= dt * coffeeSpeed;
+        if (a.workTick <= 0) {
+          a.workTick = 4.5 + Math.random() * 3.5;
+          progress.gold += 3;
+          saveProgress();
+          const sp = toIso(a.gx, a.gy);
+          spawnFloater(sp.x, sp.y - 38, '+3G', '#ffe066', '#5c3a00', 13);
+          a.mood = ['코딩 중', '빌드 중', '분석 중', '리뷰 중'][Math.floor(Math.random() * 4)];
+          a.moodUntil = time + 2.4;
+          updateHUD();
+        }
+      }
+    } else if (mode === 'peaceful') {
+      a.wanderWait -= dt;
+      if (a.wanderWait <= 0) {
+        a.wanderWait = 4.5 + Math.random() * 5.5;
+        const nextSpot = restSpotFor(a.data.id, Math.floor(time));
+        setActorGoal(a, nextSpot.gx, nextSpot.gy);
+        a.mood = nextSpot.mood;
+        a.moodUntil = time + 3.0;
+        renderUI();
+      }
+    }
+
+    if (mode === 'invasion' && invaders.length > 0) {
+      const range = atDesk(a.data) ? 10.5 : 7.0;
+      const target = invaders
+        .filter((inv) => Math.hypot(inv.gx - a.gx, inv.gy - a.gy) <= range)
+        .sort((u, v) => v.wp - u.wp || Math.hypot(u.gx - a.gx, u.gy - a.gy) - Math.hypot(v.gx - a.gx, v.gy - a.gy))[0];
+
+      if (target) {
+        const nearDesks = progress.placed.filter((p) => p.key === 'desk' && Math.hypot(p.gx - a.gx, p.gy - a.gy) <= 3.0).length;
+        const deskBuff = 1 + nearDesks * 0.20;
+        a.dir = (target.gx - target.gy) >= (a.gx - a.gy) ? 'right' : 'left';
+        a.cooldown -= dt * coffeeSpeed;
+        if (a.cooldown <= 0) {
+          a.cooldown = (atDesk(a.data) ? 0.85 : 1.55) + Math.random() * 0.35;
+          a.recoil = 1;
+          const isCrit = Math.random() < 0.24;
+          const base = atDesk(a.data) ? 14 : 10;
+          const dmg = Math.round(base * deskBuff * (isCrit ? 1.8 : 1));
+          const sp = toIso(a.gx, a.gy);
+          projectiles.push({
+            x: sp.x, y: sp.y - 24,
+            target,
+            color: a.data.profile.cls.color,
+            dmg, isCrit, t: 0, speed: 3.8
+          });
+        }
+      }
+    }
+  }
+
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const pr = projectiles[i];
+    pr.t += dt * pr.speed;
+    if (pr.t >= 1) {
+      if (invaders.includes(pr.target)) damageInvader(pr.target, pr.dmg, pr.color, pr.isCrit);
+      projectiles.splice(i, 1);
+    }
+  }
+
+  for (const p of pets) {
+    const dx = p.tgx - p.gx;
+    const dy = p.tgy - p.gy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.08) {
+      p.gx += (dx / dist) * 1.3 * dt;
+      p.gy += (dy / dist) * 1.3 * dt;
+      p.dir = dx - dy >= 0 ? 'right' : 'left';
+    } else if ((p.wait -= dt) <= 0) {
+      p.wait = 3 + Math.random() * 5;
+      p.tgx = 8.5 + Math.random() * 5.0;
+      p.tgy = 3.0 + Math.random() * 11.0;
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 120 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const fl = floaters[i];
+    fl.y -= 24 * dt;
+    fl.life -= dt;
+    if (fl.life <= 0) floaters.splice(i, 1);
+  }
+}
+
+function render(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
+  lastTs = ts;
+  if (!document.hidden) update(dt);
+
+  wctx.imageSmoothingEnabled = false;
+  if (!floorCache) floorCache = buildIsoFloorCache();
+  wctx.clearRect(0, 0, PW, PH);
+  wctx.drawImage(floorCache, 0, 0);
+
+  if (buildMode) {
+    for (let gy = 1; gy < MAP_SIZE - 1; gy++) {
+      for (let gx = 1; gx < MAP_SIZE - 1; gx++) {
+        const t = tileType(gx, gy);
+        if (t === 'office' || t === 'lobby') {
+          const p = toIso(gx, gy);
+          wctx.fillStyle = '#ffd15c26';
+          wctx.fillRect(p.x - 10, p.y - 4, 20, 8);
+        }
+      }
+    }
+    if (hoverCell) {
+      const t = tileType(hoverCell.gx, hoverCell.gy);
+      if (t === 'office' || t === 'lobby') {
+        const p = toIso(hoverCell.gx, hoverCell.gy);
+        wctx.fillStyle = selectedBuildKey === 'erase' ? '#fb718588' : '#ffd15c88';
+        wctx.fillRect(p.x - 16, p.y - 6, 32, 12);
+      }
+    }
+  }
+
+  const drawables = [];
+  for (let gy = 0; gy < MAP_SIZE; gy++) {
+    for (let gx = 0; gx < MAP_SIZE; gx++) {
+      if (tileType(gx, gy) === 'wall') {
+        const isOuter = gx === 0 || gy === 0 || gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1;
+        const isFrontEdge = gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1;
+        const isCeoWall = (gx === 7 && gy <= 7) || (gy === 7 && gx <= 7);
+        const wallImg = isFrontEdge ? pixelAtlas.walls.front : isCeoWall ? pixelAtlas.walls.ceoInner : isOuter ? pixelAtlas.walls.outer : pixelAtlas.walls.inner;
+        const p = toIso(gx, gy);
+        drawables.push({
+          depth: gx + gy + 0.1,
+          draw: () => wctx.drawImage(wallImg, p.x - 32, p.y + 16 - wallImg.height)
+        });
+      }
+    }
+  }
+
+  for (const prop of getStaticProps()) {
+    const p = toIso(prop.gx, prop.gy);
+    drawables.push({ depth: prop.gx + prop.gy + 0.14, draw: () => prop.draw(p) });
+  }
+  for (const item of progress.placed) {
+    drawables.push({ depth: item.gx + item.gy + 0.15, draw: () => drawPlacedItemPixel(item) });
+  }
+  for (const p of pets) drawables.push({ depth: p.gx + p.gy + 0.2, draw: () => drawPetPixel(p) });
+  for (const a of actors.values()) drawables.push({ depth: a.gx + a.gy + 0.25, draw: () => drawActorPixel(a) });
+  for (const inv of invaders) drawables.push({ depth: inv.gx + inv.gy + 0.25, draw: () => drawInvaderPixel(inv) });
+
+  drawables.sort((u, v) => u.depth - v.depth);
+  for (const d of drawables) d.draw();
+
+  for (const pr of projectiles) {
+    const tp = toIso(pr.target.gx, pr.target.gy);
+    const x = Math.round(pr.x + (tp.x - pr.x) * pr.t);
+    const y = Math.round(pr.y + (tp.y - 16 - pr.y) * pr.t - Math.sin(pr.t * Math.PI) * 20);
+    wctx.fillStyle = '#1c1124';
+    wctx.fillRect(x - 3, y - 3, 7, 7);
+    wctx.fillStyle = pr.color;
+    wctx.fillRect(x - 2, y - 2, 5, 5);
+    wctx.fillStyle = '#ffffff';
+    wctx.fillRect(x - 1, y - 1, 2, 2);
+  }
+  for (const pt of particles) {
+    wctx.fillStyle = pt.color;
+    wctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
+  }
+
+  // trauma^2 부드러운 사인합 카메라 쉐이크 (game-feel)
+  const shake = trauma * trauma * 7;
+  const shakeX = shake > 0.05 ? Math.sin(ts * 0.051) * shake : 0;
+  const shakeY = shake > 0.05 ? Math.sin(ts * 0.069) * shake : 0;
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(worldCanvas, 0, 0, PW, PH, Math.round(shakeX * DPR), Math.round(shakeY * DPR), W, H);
+
+  drawHighResOverlays(shakeX, shakeY);
+  frameId = requestAnimationFrame(render);
+}
+
+function choose(id) {
+  selected = selected === id ? null : id;
+  renderUI();
+}
+
+function pixelPoint(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scale = Math.min(rect.width / PW, rect.height / PH);
+  const offsetX = (rect.width - PW * scale) / 2;
+  const offsetY = (rect.height - PH * scale) / 2;
+  return {
+    x: (e.clientX - rect.left - offsetX) / scale,
+    y: (e.clientY - rect.top - offsetY) / scale
+  };
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!buildMode) { hoverCell = null; return; }
+  const { x, y } = pixelPoint(e);
+  hoverCell = fromIso(x, y);
+});
+
+canvas.addEventListener('click', (e) => {
+  const { x, y } = pixelPoint(e);
+
+  if (buildMode) {
+    const { gx, gy } = fromIso(x, y);
+    const t = tileType(gx, gy);
+    if (t !== 'office' && t !== 'lobby') return;
+    const p = toIso(gx, gy);
+    const existingIdx = progress.placed.findIndex((item) => item.gx === gx && item.gy === gy);
+    if (selectedBuildKey === 'erase') {
+      if (existingIdx !== -1) {
+        progress.placed.splice(existingIdx, 1);
+        saveProgress();
+        spawnFloater(p.x, p.y - 12, '철거 완료', '#fb7185', '#1c1124', 14);
+      }
+      return;
+    }
+    const spec = MAP_ITEMS.find((m) => m.key === selectedBuildKey);
+    if (!spec) return;
+    if (progress.gold < spec.cost) {
+      spawnFloater(p.x, p.y - 12, '골드 부족!', '#fb7185', '#1c1124', 14);
+      return;
+    }
+    if (existingIdx !== -1) progress.placed.splice(existingIdx, 1);
+    progress.placed.push({ gx, gy, key: spec.key });
+    progress.gold -= spec.cost;
+    saveProgress();
+    updateHUD();
+    spawnFloater(p.x, p.y - 12, `${spec.icon} 설치!`, '#ffe066', '#1c1124', 15);
+    burstParticles(p.x, p.y, spec.color, 7);
+    return;
+  }
+
+  if (mode === 'invasion') {
+    const hitInv = invaders.find((inv) => {
+      const sp = toIso(inv.gx, inv.gy);
+      return Math.hypot(x - sp.x, y - (sp.y - 16)) < 28;
+    });
+    if (hitInv) { damageInvader(hitInv, 14, '#ffd15c', true); return; }
+  }
+
+  const hit = [...actors.values()]
+    .sort((a, b) => (b.gx + b.gy) - (a.gx + a.gy))
+    .find((a) => {
+      const sp = toIso(a.gx, a.gy);
+      return Math.abs(x - sp.x) < 24 && y > sp.y - 54 && y < sp.y + 12;
+    });
+  choose(hit?.data.id || null);
+});
+
+// 키보드 단축키 (1~9 스쿼드 선택, B 맵 꾸미기, Escape 닫기 — game-ui-ux)
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key >= '1' && e.key <= '9') {
+    const list = filter === 'all' ? all : residents;
+    const target = list[Number(e.key) - 1];
+    if (target) choose(target.id);
+  } else if (e.key.toLowerCase() === 'b') {
+    buildMode = !buildMode;
+    renderBuildBar();
+  } else if (e.key === 'Escape') {
+    if (selected) choose(null);
+    else if (buildMode) { buildMode = false; renderBuildBar(); }
+  }
+});
+
+$('trigger-invasion').addEventListener('click', () => startInvasionEvent());
+$('build-toggle').addEventListener('click', () => { buildMode = !buildMode; renderBuildBar(); });
+$('build-items').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-build]');
+  if (!btn) return;
+  selectedBuildKey = btn.dataset.build;
+  renderBuildBar();
+});
+$('agent-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-id]');
+  if (btn) choose(btn.dataset.id);
+});
+document.querySelectorAll('[data-filter]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    filter = btn.dataset.filter;
+    document.querySelectorAll('[data-filter]').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    renderUI();
+  });
+});
+$('sources-button').addEventListener('click', () => {
+  $('sources').hidden = !$('sources').hidden;
+  $('sources-button').setAttribute('aria-expanded', String(!$('sources').hidden));
+});
+$('sources').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-source]');
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/sources?key=${encodeURIComponent(btn.dataset.source)}&enabled=${btn.dataset.enabled === 'true' ? 0 : 1}`, { method: 'POST' });
+    if (!r.ok) throw Error('설정을 저장하지 못했습니다.');
+    state.sources = (await r.json()).sources;
+    lastSourceMarkup = '';
+    renderSources();
+  } catch (err) {
+    let p = $('sources').querySelector('.source-error');
+    if (!p) { p = document.createElement('p'); p.className = 'source-error'; $('sources').append(p); }
+    p.textContent = err.message;
+    btn.disabled = false;
+  }
+});
+$('fullscreen').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('viewport').requestFullscreen();
+  } catch {}
+});
+
+function setConnection(on) {
+  const el = $('connection');
+  el.textContent = on ? '● 실시간 연결' : '연결 끊김 · 재연결 중';
+  el.className = `connection ${on ? 'online' : 'offline'}`;
+}
+
+async function start() {
+  try {
+    pixelAtlas = createPixelAtlas();
+    chibiAtlas = createChibiCharacterAtlas();
+    assets = await loadAllAssets();
+    await document.fonts.ready;
+    $('loading').hidden = true;
+    renderBuildBar();
+    updateHUD();
+    frameId = requestAnimationFrame(render);
+
+    if (DEMO_MODE) {
+      const { buildFixtureState } = await import('./demoFixtures.js');
+      let tick = 0;
+      applyState(buildFixtureState(tick, DEMO_MODE));
+      $('connection').textContent = '테스트 데이터';
+      setInterval(() => applyState(buildFixtureState(++tick, DEMO_MODE)), 6500);
+      return;
+    }
+
+    try {
+      const r = await fetch('/api/state');
+      if (!r.ok) throw Error('상태 읽기 실패');
+      applyState(await r.json());
+      setConnection(true);
+    } catch { setConnection(false); }
+
+    stream = new EventSource('/api/stream');
+    stream.onopen = () => setConnection(true);
+    stream.onmessage = (e) => {
+      try { applyState(JSON.parse(e.data)); setConnection(true); }
+      catch (err) { console.error('작업 상태 반영 실패', err); setConnection(false); }
+    };
+    stream.onerror = () => setConnection(false);
+  } catch (err) {
+    $('loading').textContent = '2D 픽셀 오피스를 불러오지 못했습니다. 새로고침해 주세요.';
+    console.error(err);
+  }
+}
+
+window.addEventListener('pagehide', () => { stream?.close(); cancelAnimationFrame(frameId); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+start();
