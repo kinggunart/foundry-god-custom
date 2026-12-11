@@ -2,6 +2,7 @@ import { loadAllAssets } from './sprites.js';
 import { createPixelAtlas } from './pixelArt.js';
 import { createChibiCharacterAtlas, loadHQCharacterSprites } from './pixelCharacters.js';
 import { sfx, setAudioMuffled } from './pixelAudio.js';
+import { WORK_LINES, INVASION_LINES, GRAB_LINES, DROP_LINES, pickRandom, pickZoneLine } from './dialogues.js';
 import {
   MAP_ITEMS,
   INVADER_TYPES,
@@ -17,20 +18,15 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('office-canvas');
 const ctx = canvas.getContext('2d');
 
-// 초대형 24x24 7섹션 회사 캠퍼스 (1536x840 논리 버퍼 -> 1920x1080+ 초고선명 출력!)
+// 초대형 24x24 7섹션 회사 캠퍼스 (1536x840 논리 좌표 -> DPR 2x 1패스 직렌더로 픽셀 찢어짐 0%!)
 const PW = 1536;
 const PH = 840;
-const DPR = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
+const DPR = 2;
 const W = Math.round(PW * DPR);
 const H = Math.round(PH * DPR);
 canvas.width = W;
 canvas.height = H;
-
-const worldCanvas = document.createElement('canvas');
-worldCanvas.width = PW;
-worldCanvas.height = PH;
-const wctx = worldCanvas.getContext('2d');
-wctx.imageSmoothingEnabled = false;
+ctx.imageSmoothingEnabled = false;
 
 const MAP_SIZE = 24;
 const TILE_W = 64;
@@ -170,22 +166,42 @@ let lastListMarkup = '';
 let lastSourceMarkup = '';
 let floorCache = null;
 
-// game-feel 트라우마 쉐이크 + 카메라 줌/팬 상태 (기본 1.28배 -> 전체 캠퍼스 + 디테일 황금 구도!)
+// game-feel 트라우마 쉐이크 + 0.25 단위 정수 스냅 카메라 줌/팬 (기본 1.5× -> DPR 2×에서 정확히 3px 정수 배율!)
+const ZOOM_STEPS = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0];
+const DEFAULT_ZOOM = 1.5;
 let trauma = 0;
 let lastShakeX = 0;
 let lastShakeY = 0;
-let camZoom = 1.28;
-let targetZoom = 1.28;
+let camZoom = DEFAULT_ZOOM;
+let targetZoom = DEFAULT_ZOOM;
 let camX = 768;
 let camY = 415;
 let targetCamX = 768;
 let targetCamY = 415;
 let isDragging = false;
 let dragMoved = false;
+let grabbedActor = null;
+let grabOrigin = null;
 let dragStartX = 0;
 let dragStartY = 0;
 let dragCamStartX = 0;
 let dragCamStartY = 0;
+
+function updateZoomLabel() {
+  const btn = $('cam-reset');
+  if (btn) btn.textContent = targetZoom > 1.1 ? '전체' : `${DEFAULT_ZOOM}×`;
+}
+
+function stepZoom(dir) {
+  let idx = ZOOM_STEPS.findIndex((z) => z >= targetZoom - 0.001);
+  if (idx === -1) idx = ZOOM_STEPS.length - 1;
+  idx = dir > 0
+    ? Math.min(ZOOM_STEPS.length - 1, idx + 1)
+    : Math.max(0, idx - 1);
+  targetZoom = ZOOM_STEPS[idx];
+  clampCamera();
+  updateZoomLabel();
+}
 
 function clampCamera() {
   const halfW = (PW / 2) / camZoom;
@@ -290,35 +306,19 @@ function portraitFor(agent) {
   return chibiAtlas?.[agent.profile.stickerKey]?.portrait || '';
 }
 
-const WORK_LINES = [
-  '아 너무 바쁜 거 같아…!',
-  '이 버그만 잡으면 되는데…',
-  '커피 한 잔만 더 마실까?',
-  '음~ 이 코드 깔끔하다!',
-  '잠깐, 여기서 왜 에러가…?',
-  '오늘 집중력 최고야!',
-  '배포 전에 한 번만 더 확인!'
-];
-
-const INVASION_LINES = [
-  '엇, 또 쳐들어왔다! 다들 준비해!',
-  '대표실은 절대 못 지나가!',
-  '내 스킬 맛 좀 볼래?!',
-  '버그 녀석들, 깔끔하게 정리해주지!'
-];
-
 function restSpotFor(id, salt = 0) {
   const spots = [
-    { gx: 2.5, gy: 10.5, mood: '아아 한 잔 최고야☕' },
-    { gx: 4.4, gy: 11.2, mood: '오늘 간식 뭐 있지?' },
-    { gx: 3.5, gy: 16.8, mood: '소파 진짜 푹신해…' },
-    { gx: 1.8, gy: 17.2, mood: '잠깐 눈 좀 붙일까…' },
-    { gx: 3.5, gy: 21.5, mood: '손 씻고 리프레시!' },
-    { gx: 4.4, gy: 21.2, mood: '잠깐 화장실 좀…' },
-    { gx: 10.5, gy: 18.8, mood: '좋은 아이디어 떠올랐어!' },
-    { gx: 21.2, gy: 10.5, mood: '잠깐 바람 좀 쐬야지~' }
+    { gx: 2.5, gy: 10.5, zone: 'snackbar' },
+    { gx: 4.4, gy: 11.2, zone: 'snackbar' },
+    { gx: 3.5, gy: 16.8, zone: 'lounge' },
+    { gx: 1.8, gy: 17.2, zone: 'lounge' },
+    { gx: 3.5, gy: 21.5, zone: 'restroom' },
+    { gx: 4.4, gy: 21.2, zone: 'restroom' },
+    { gx: 10.5, gy: 18.8, zone: 'meeting' },
+    { gx: 21.2, gy: 10.5, zone: 'lobby' }
   ];
-  return spots[hash(`${id}:${salt}`) % spots.length];
+  const pick = spots[hash(`${id}:${salt}`) % spots.length];
+  return { gx: pick.gx, gy: pick.gy, mood: pickZoneLine(pick.zone) };
 }
 
 function showEventBanner(kicker, title, duration = 2.4) {
@@ -698,57 +698,69 @@ function buildIsoFloorCache() {
 function getStaticProps() {
   const items = [
     // 👑 대표실: [2x2] 황금 집무 세트 + [2x1] 서버 뱅크 + 황금 배너 + CC0 보물금고
-    { gx: 2.6, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
-    { gx: 5.0, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
-    { gx: 1.3, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
-    { gx: 5.7, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
-    { gx: 3.5, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_suite_2x2, p.x - 64, p.y - 74) },
-    { gx: 5.2, gy: 5.4, draw: (p) => cc0Assets.chest && wctx.drawImage(cc0Assets.chest, p.x - 16, p.y - 28, 32, 32) },
-    { gx: 1.8, gy: 5.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
-    { gx: 1.4, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.floor_lamp, p.x - 16, p.y - 44) },
-    { gx: 6.1, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.floor_lamp, p.x - 16, p.y - 44) },
+    { gx: 2.6, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
+    { gx: 5.0, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
+    { gx: 1.3, gy: 3.6, draw: (p) => ctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
+    { gx: 5.7, gy: 3.6, draw: (p) => ctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
+    { gx: 3.5, gy: 3.6, draw: (p) => ctx.drawImage(pixelAtlas.props.ceo_suite_2x2, p.x - 64, p.y - 74) },
+    { gx: 5.2, gy: 5.4, draw: (p) => cc0Assets.chest && ctx.drawImage(cc0Assets.chest, p.x - 16, p.y - 28, 32, 32) },
+    { gx: 1.8, gy: 5.4, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 1.4, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.floor_lamp, p.x - 16, p.y - 44) },
+    { gx: 6.2, gy: 2.1, draw: (p) => ctx.drawImage(pixelAtlas.props.floor_lamp, p.x - 16, p.y - 44) },
 
     // ☕ 스낵바: [3x1] 대형 카페 바 카운터 + 자판기 2대 + 카페 원탁 + CC0 에너지 드링크
-    { gx: 3.2, gy: 9.1, draw: (p) => wctx.drawImage(pixelAtlas.props.snack_counter_3x1, p.x - 76, p.y - 78) },
-    { gx: 5.6, gy: 9.4, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
-    { gx: 5.6, gy: 11.2, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
-    { gx: 3.4, gy: 12.1, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
-    { gx: 1.8, gy: 12.0, draw: (p) => wctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 24) },
-    { gx: 4.6, gy: 12.4, draw: (p) => cc0Assets.energyGreen && wctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
+    { gx: 2.8, gy: 9.4, draw: (p) => ctx.drawImage(pixelAtlas.props.snack_counter_3x1, p.x - 76, p.y - 78) },
+    { gx: 5.8, gy: 8.7, draw: (p) => ctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
+    { gx: 5.8, gy: 12.6, draw: (p) => ctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
+    { gx: 3.4, gy: 12.1, draw: (p) => ctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
+    { gx: 1.8, gy: 12.0, draw: (p) => ctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 24) },
+    { gx: 4.6, gy: 12.4, draw: (p) => cc0Assets.energyGreen && ctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
 
     // 🛋️ 휴게실: [2x1] 편안한 라운지 소파 2대 + 원목 티 테이블 + 책장 + 레트로 아케이드 게임기 + 화분
-    { gx: 2.5, gy: 15.8, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
-    { gx: 4.8, gy: 17.4, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
-    { gx: 2.6, gy: 17.5, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
-    { gx: 5.4, gy: 15.5, draw: (p) => wctx.drawImage(pixelAtlas.props.bookshelf, p.x - 24, p.y - 24) },
-    { gx: 1.4, gy: 16.0, draw: (p) => wctx.drawImage(pixelAtlas.props.arcade_machine, p.x - 23, p.y - 50) },
-    { gx: 1.4, gy: 18.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 1.4, gy: 15.6, draw: (p) => ctx.drawImage(pixelAtlas.props.arcade_machine, p.x - 23, p.y - 50) },
+    { gx: 2.6, gy: 16.3, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 5.1, gy: 17.4, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 3.6, gy: 17.2, draw: (p) => ctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
+    { gx: 5.5, gy: 15.4, draw: (p) => ctx.drawImage(pixelAtlas.props.bookshelf, p.x - 24, p.y - 24) },
+    { gx: 1.4, gy: 18.0, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
 
-    // 🚻 화장실: 2:1 사선 입체 양변기 부스 3대 + 유리 샤워 캐빈 2대 + [2x1] LED 거울 세면대!
-    { gx: 1.5, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
-    { gx: 2.7, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
-    { gx: 3.9, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
-    { gx: 5.5, gy: 20.5, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
-    { gx: 5.5, gy: 21.9, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
-    { gx: 2.4, gy: 22.1, draw: (p) => wctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 70) },
+    // 🚻 화장실: 좌측 벽면 2:1 사선 양변기 부스 3대 + 우측 유리 샤워 캐빈 2대 + 중앙 [2x1] LED 거울 세면대!
+    { gx: 1.5, gy: 20.3, draw: (p) => ctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
+    { gx: 1.5, gy: 21.3, draw: (p) => ctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
+    { gx: 1.5, gy: 22.3, draw: (p) => ctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
+    { gx: 5.6, gy: 20.4, draw: (p) => ctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
+    { gx: 5.6, gy: 21.8, draw: (p) => ctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
+    { gx: 3.4, gy: 22.2, draw: (p) => ctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 70) },
 
     // 💻 개발 사무실 뒤쪽 벽면 화이트보드 2대 + 냉온 정수기 + 대형 복합기 프린터
-    { gx: 10.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
-    { gx: 14.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
-    { gx: 8.4, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.water_cooler, p.x - 20, p.y - 44) },
-    { gx: 16.8, gy: 1.8, draw: (p) => wctx.drawImage(pixelAtlas.props.printer_station, p.x - 28, p.y - 42) },
+    { gx: 10.5, gy: 1.1, draw: (p) => ctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
+    { gx: 14.5, gy: 1.1, draw: (p) => ctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
+    { gx: 8.4, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.water_cooler, p.x - 20, p.y - 44) },
+    { gx: 16.8, gy: 1.8, draw: (p) => ctx.drawImage(pixelAtlas.props.printer_station, p.x - 28, p.y - 42) },
 
-    // 📊 회의실: [3x2] 초대형 컨퍼런스 테이블(의자 6개!) + [2x1] 프레젠테이션 차트 스크린 + 화분!
-    { gx: 12.6, gy: 16.4, draw: (p) => wctx.drawImage(pixelAtlas.props.presentation_board_2x1, p.x - 48, p.y - 62) },
-    { gx: 12.6, gy: 19.4, draw: (p) => wctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 90, p.y - 92) },
-    { gx: 9.2, gy: 17.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
-    { gx: 16.4, gy: 21.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    // 📊 회의실: 좌측 벽면 [2x1] 프레젠테이션 스크린 + 중앙 [3x2] 컨퍼런스 테이블 + 코너 화분 (유리문 통로 완전 개방!)
+    { gx: 8.4, gy: 19.4, draw: (p) => ctx.drawImage(pixelAtlas.props.presentation_board_2x1, p.x - 48, p.y - 62) },
+    { gx: 12.8, gy: 19.4, draw: (p) => ctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 90, p.y - 92) },
+    { gx: 9.0, gy: 16.4, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 16.5, gy: 21.4, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+
+    // 🚪 각 방 출입문 아치 프레임 (벽 축 u / v 방향별 정확 정렬!)
+    { gx: 7.0, gy: 3.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_gold_u, p.x - 48, p.y - 48) },
+    { gx: 3.5, gy: 7.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_gold_v, p.x - 48, p.y - 48) },
+    { gx: 7.0, gy: 10.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_u, p.x - 48, p.y - 48) },
+    { gx: 3.5, gy: 14.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_v, p.x - 48, p.y - 48) },
+    { gx: 7.0, gy: 16.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_u, p.x - 48, p.y - 48) },
+    { gx: 3.5, gy: 19.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_rest_v, p.x - 48, p.y - 48) },
+    { gx: 12.5, gy: 15.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_v, p.x - 48, p.y - 48) },
+    { gx: 18.0, gy: 5.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_u, p.x - 48, p.y - 48) },
+    { gx: 18.0, gy: 12.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_u, p.x - 48, p.y - 48) },
+    { gx: 18.0, gy: 18.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_u, p.x - 48, p.y - 48) },
 
     // 🚪 회사 로비: [3x1] 대형 리셉션 카운터 + [2x1] 방문객 대기 소파 + 대형 화분
-    { gx: 20.6, gy: 6.0, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_reception_3x1, p.x - 76, p.y - 78) },
-    { gx: 20.6, gy: 12.8, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
-    { gx: 21.0, gy: 2.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
-    { gx: 21.0, gy: 9.6, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) }
+    { gx: 20.6, gy: 6.0, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_reception_3x1, p.x - 76, p.y - 78) },
+    { gx: 20.6, gy: 12.8, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 21.0, gy: 2.0, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 21.0, gy: 9.6, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) }
   ];
 
   // 💻 개발 사무실: 오와 열 딱 맞춘 3열 × 4행 = 12개 개인 워크스테이션 (책상+컴퓨터+의자+파티션!)
@@ -758,7 +770,7 @@ function getStaticProps() {
     items.push({
       gx: d.gx,
       gy: d.gy,
-      draw: (p) => wctx.drawImage(active ? pixelAtlas.props.workstation_on : pixelAtlas.props.workstation_off, p.x - 36, p.y - 46)
+      draw: (p) => ctx.drawImage(active ? pixelAtlas.props.workstation_on : pixelAtlas.props.workstation_off, p.x - 36, p.y - 46)
     });
   });
 
@@ -772,7 +784,7 @@ function drawPlacedItemPixel(item) {
       : item.key === 'coffee' ? pixelAtlas.props.coffee_bar
         : item.key === 'bookshelf' ? pixelAtlas.props.bookshelf
           : pixelAtlas.props.desk_on;
-  wctx.drawImage(sprite, p.x - Math.round(sprite.width / 2), p.y - sprite.height + 8);
+  ctx.drawImage(sprite, p.x - Math.round(sprite.width / 2), p.y - sprite.height + 8);
 }
 
 function drawInvaderPixel(inv) {
@@ -784,82 +796,88 @@ function drawInvaderPixel(inv) {
   const x = sp.x + shakeX;
   const y = sp.y - hop;
 
-  wctx.fillStyle = '#140d2066';
-  wctx.fillRect(sp.x - 12, sp.y + 1, 24, 5);
+  ctx.fillStyle = '#140d2066';
+  ctx.fillRect(sp.x - 12, sp.y + 1, 24, 5);
 
   const spr = pixelAtlas.invaders[spec.key] || pixelAtlas.invaders.bug_goblin;
-  wctx.save();
-  if (inv.hitFlash > 0) wctx.filter = 'brightness(2.3)';
-  else if (broken) wctx.filter = 'sepia(0.8) saturate(2.5)';
-  else if (time < inv.slowUntil) wctx.filter = 'hue-rotate(170deg) saturate(1.4)';
-  wctx.drawImage(spr, x - Math.round(spr.width / 2), y - spr.height + 6);
-  wctx.restore();
+  ctx.save();
+  if (inv.hitFlash > 0) ctx.filter = 'brightness(2.3)';
+  else if (broken) ctx.filter = 'sepia(0.8) saturate(2.5)';
+  else if (time < inv.slowUntil) ctx.filter = 'hue-rotate(170deg) saturate(1.4)';
+  ctx.drawImage(spr, x - Math.round(spr.width / 2), y - spr.height + 6);
+  ctx.restore();
 
   // HP 바
   const barW = spec.isBoss ? 40 : 28;
   const barX = x - Math.round(barW / 2);
   const barY = y - spr.height - 3;
   const ratio = Math.max(0, inv.hp / inv.maxHp);
-  wctx.fillStyle = '#140d20';
-  wctx.fillRect(barX, barY, barW, 4);
-  wctx.fillStyle = spec.isBoss ? '#fb7185' : '#ff9f43';
-  wctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * ratio), 2);
+  ctx.fillStyle = '#140d20';
+  ctx.fillRect(barX, barY, barW, 4);
+  ctx.fillStyle = spec.isBoss ? '#fb7185' : '#ff9f43';
+  ctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * ratio), 2);
 
   // @bobddadoo 포이즈(Poise) 게이지 바 (탱커 & 보스 전용)
   if (spec.isBoss || spec.role === 'tank') {
     const pRatio = broken ? 0 : Math.max(0, inv.poise / inv.maxPoise);
-    wctx.fillStyle = '#140d20';
-    wctx.fillRect(barX, barY + 5, barW, 3);
-    wctx.fillStyle = broken ? '#38bdf8' : '#facc15';
-    wctx.fillRect(barX + 1, barY + 6, Math.round((barW - 2) * pRatio), 1);
+    ctx.fillStyle = '#140d20';
+    ctx.fillRect(barX, barY + 5, barW, 3);
+    ctx.fillStyle = broken ? '#38bdf8' : '#facc15';
+    ctx.fillRect(barX + 1, barY + 6, Math.round((barW - 2) * pRatio), 1);
   }
 }
 
-// 새로 제작한 24x28 SD 치비 2D 픽셀 캐릭터 렌더 (2배 정수 = 48x56, 4프레임 애니메이션!)
+// 새로 제작한 24x28 SD 치비 2D 픽셀 캐릭터 렌더 (1패스 직렌더로 픽셀 찢어짐 제거!)
 function drawActorPixel(a) {
   const s = statusOf(a.data);
   const busy = s.key === 'working';
   const moving = (a.path && a.path.length > 0) || Math.hypot(a.tgx - a.gx, a.tgy - a.gy) > 0.08;
   const cheering = time < a.cheerUntil;
+  const lifted = a === grabbedActor && dragMoved;
   const { race, stickerKey } = a.data.profile;
 
   const sp = toIso(a.gx, a.gy);
-  const hop = cheering
-    ? Math.round(Math.abs(Math.sin(time * 12 + a.variant)) * 9)
-    : moving
-      ? Math.round(Math.abs(Math.sin(time * 10 + a.variant)) * 3)
-      : 0;
+  const hop = lifted
+    ? 18 + Math.round(Math.sin(time * 18) * 2)
+    : cheering
+      ? Math.round(Math.abs(Math.sin(time * 12 + a.variant)) * 9)
+      : moving
+        ? Math.round(Math.abs(Math.sin(time * 10 + a.variant)) * 3)
+        : 0;
 
   const x = Math.round(sp.x + (a.recoil > 0 ? Math.sin(a.recoil * Math.PI) * 5 : 0));
   const y = sp.y - hop;
 
-  // 발밑 선택/종족 링 + 접지 그림자
-  wctx.fillStyle = a.data.id === selected ? '#ffd15c' : `${race.color}aa`;
-  wctx.fillRect(sp.x - 12, sp.y + 1, 24, 5);
-  wctx.fillStyle = '#140d2088';
-  wctx.fillRect(sp.x - 10, sp.y + 2, 20, 3);
+  // 발밑 선택/종족/착지 링 + 접지 그림자
+  ctx.fillStyle = lifted ? '#ffe066dd' : (a.data.id === selected ? '#ffd15c' : `${race.color}aa`);
+  ctx.fillRect(sp.x - (lifted ? 14 : 12), sp.y + 1, lifted ? 28 : 24, 5);
+  ctx.fillStyle = '#140d2088';
+  ctx.fillRect(sp.x - 10, sp.y + 2, 20, 3);
 
   const entry = chibiAtlas?.[stickerKey];
   if (entry) {
     const dirSet = a.dir === 'left' ? entry.left : entry.right;
-    // 2.8~4.5초마다 자연스러운 눈 깜빡임(blink) 타이밍 계산
     const blinkCycle = (time + a.variant * 1.37) % 3.6;
     const isBlinking = blinkCycle > 3.44;
     const resting = !atDesk(a.data) && !moving && mode === 'peaceful';
     const walkFrames = ['walk1', 'walk2', 'walk3', 'walk4'];
 
-    const frameKey = a.recoil > 0.15
-      ? 'attack'
-      : moving
-        ? walkFrames[Math.floor(time * 9 + a.variant) % 4]
-        : (busy && mode === 'peaceful')
-          ? (isBlinking ? 'blink' : (Math.floor(time * 4 + a.variant) % 2 === 0 ? 'work1' : 'work2'))
-          : resting
-            ? (blinkCycle > 2.4 ? 'rest' : (isBlinking ? 'blink' : 'idle'))
-            : (isBlinking ? 'blink' : 'idle');
+    const frameKey = lifted
+      ? walkFrames[Math.floor(time * 16) % 4] // 들리면 다리 바둥바둥!
+      : cheering
+        ? 'cheer'
+        : a.recoil > 0.15
+        ? 'attack'
+        : moving
+          ? walkFrames[Math.floor(time * 9 + a.variant) % 4]
+          : (busy && mode === 'peaceful')
+            ? (isBlinking ? 'blink' : (Math.floor(time * 4 + a.variant) % 2 === 0 ? 'work1' : 'work2'))
+            : resting
+              ? (blinkCycle > 2.4 ? 'rest' : (isBlinking ? 'blink' : 'idle'))
+              : (isBlinking ? 'blink' : 'idle');
 
     const img = dirSet[frameKey] || dirSet.idle;
-    wctx.drawImage(img, x - Math.round(img.width / 2), y - img.height + 6);
+    ctx.drawImage(img, x - Math.round(img.width / 2), y - img.height + 6);
   }
 }
 
@@ -869,18 +887,18 @@ function drawPetPixel(p) {
   const sp = toIso(p.gx, p.gy);
   const moving = Math.hypot(p.tgx - p.gx, p.tgy - p.gy) > 0.08;
   const col = moving ? Math.floor(time * 6) % 3 : 0;
-  wctx.fillStyle = '#140d2066';
-  wctx.fillRect(sp.x - 8, sp.y + 1, 16, 4);
-  if (p.dir === 'left') wctx.drawImage(petAsset.leftRow, col * 32, 0, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
-  else wctx.drawImage(petAsset.img, col * 32, 64, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
+  ctx.fillStyle = '#140d2066';
+  ctx.fillRect(sp.x - 8, sp.y + 1, 16, 4);
+  if (p.dir === 'left') ctx.drawImage(petAsset.leftRow, col * 32, 0, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
+  else ctx.drawImage(petAsset.img, col * 32, 64, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
 }
 
 // ── 고선명 오버레이 (카메라 줌/팬 + DPR 완벽 동기화!) ──
 function drawHighResOverlays(shakeX, shakeY) {
   ctx.save();
   const s = DPR * camZoom;
-  const tx = (PW / 2 - camX * camZoom + shakeX) * DPR;
-  const ty = (PH / 2 - camY * camZoom + shakeY) * DPR;
+  const tx = Math.round((PW / 2 - camX * camZoom + shakeX) * DPR);
+  const ty = Math.round((PH / 2 - camY * camZoom + shakeY) * DPR);
   ctx.setTransform(s, 0, 0, s, tx, ty);
 
   for (const a of actors.values()) {
@@ -1063,11 +1081,14 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
 }
 
 function update(dt) {
-  // 트라우마 쉐이크 감쇠 & 카메라 부드러운 줌/팬 보간
+  // 트라우마 쉐이크 감쇠 & 카메라 부드러운 줌/팬 보간 (도달 시 정확한 스텝 값으로 스냅!)
   if (trauma > 0) trauma = Math.max(0, trauma - dt * 1.4);
-  camZoom += (targetZoom - camZoom) * Math.min(1, dt * 10);
+  camZoom += (targetZoom - camZoom) * Math.min(1, dt * 12);
+  if (Math.abs(targetZoom - camZoom) < 0.002) camZoom = targetZoom;
   camX += (targetCamX - camX) * Math.min(1, dt * 8);
   camY += (targetCamY - camY) * Math.min(1, dt * 8);
+  if (Math.abs(targetCamX - camX) < 0.1) camX = targetCamX;
+  if (Math.abs(targetCamY - camY) < 0.1) camY = targetCamY;
   clampCamera();
 
   time += dt;
@@ -1163,6 +1184,7 @@ function update(dt) {
   }
 
   for (const a of actors.values()) {
+    if (a === grabbedActor && dragMoved) continue; // 들고 드래그 중인 사원은 AI 이동 정지!
     if (a.hitStop > 0) {
       a.hitStop = Math.max(0, a.hitStop - dt);
       continue;
@@ -1340,55 +1362,72 @@ function render(ts) {
   lastTs = ts;
   if (!document.hidden) update(dt);
 
-  wctx.imageSmoothingEnabled = false;
   if (!floorCache) floorCache = buildIsoFloorCache();
-  wctx.clearRect(0, 0, PW, PH);
-  wctx.drawImage(floorCache, 0, 0);
+
+  // trauma^2 부드러운 사인합 카메라 쉐이크 (game-feel)
+  const shake = trauma * trauma * 7;
+  const shakeX = shake > 0.05 ? Math.sin(ts * 0.051) * shake : 0;
+  const shakeY = shake > 0.05 ? Math.sin(ts * 0.069) * shake : 0;
+  lastShakeX = shakeX;
+  lastShakeY = shakeY;
+
+  // 메인 DPR 2x 캔버스에 카메라 줌/팬 1패스 직렌더 (이중 리샘플링 & 비정수 픽셀 찢어짐 완전 제거!)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#110d1b';
+  ctx.fillRect(0, 0, W, H);
+
+  const s = DPR * camZoom;
+  const tx = Math.round((PW / 2 - camX * camZoom + shakeX) * DPR);
+  const ty = Math.round((PH / 2 - camY * camZoom + shakeY) * DPR);
+  ctx.save();
+  ctx.setTransform(s, 0, 0, s, tx, ty);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(floorCache, 0, 0);
 
   // 침공 이벤트 중 바닥 침공 경로 점선 가이드 (마왕성 스토리 가시성!)
   if (mode === 'invasion') {
-    wctx.save();
-    wctx.strokeStyle = '#fb7185aa';
-    wctx.lineWidth = 3;
-    wctx.setLineDash([6, 6]);
-    wctx.lineDashOffset = -time * 24;
-    wctx.beginPath();
+    ctx.save();
+    ctx.strokeStyle = '#fb7185aa';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -time * 24;
+    ctx.beginPath();
     INVASION_PATH.forEach((pt, idx) => {
       const sp = toIso(pt.gx, pt.gy);
-      if (idx === 0) wctx.moveTo(sp.x, sp.y);
-      else wctx.lineTo(sp.x, sp.y);
+      if (idx === 0) ctx.moveTo(sp.x, sp.y);
+      else ctx.lineTo(sp.x, sp.y);
     });
-    wctx.stroke();
-    wctx.restore();
+    ctx.stroke();
+    ctx.restore();
   }
 
   // 스낵바 커피 머신 픽셀 김 애니메이션 FX
   {
-    const steamBase = toIso(2.3, 9.0);
+    const steamBase = toIso(2.0, 9.3);
     for (let i = 0; i < 3; i++) {
       const phase = (time * 1.4 + i * 0.33) % 1;
       const sx = Math.round(steamBase.x - 14 + Math.sin(phase * 6 + i) * 3);
       const sy = Math.round(steamBase.y - 36 - phase * 16);
-      wctx.fillStyle = phase < 0.7 ? '#ffffff99' : '#ffffff44';
-      wctx.fillRect(sx, sy, 3, 3);
+      ctx.fillStyle = phase < 0.7 ? '#ffffff99' : '#ffffff44';
+      ctx.fillRect(sx, sy, 3, 3);
     }
   }
 
   // 맵 꾸미기 모드: 정확한 2:1 사선 마름모 하이라이트!
   if (buildMode) {
     const drawIsoDiamond = (cx, cy, fill, stroke = null) => {
-      wctx.beginPath();
-      wctx.moveTo(cx, cy - 14);
-      wctx.lineTo(cx + 28, cy);
-      wctx.lineTo(cx, cy + 14);
-      wctx.lineTo(cx - 28, cy);
-      wctx.closePath();
-      wctx.fillStyle = fill;
-      wctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 14);
+      ctx.lineTo(cx + 28, cy);
+      ctx.lineTo(cx, cy + 14);
+      ctx.lineTo(cx - 28, cy);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
       if (stroke) {
-        wctx.strokeStyle = stroke;
-        wctx.lineWidth = 2;
-        wctx.stroke();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
     };
     for (let gy = 1; gy < MAP_SIZE - 1; gy++) {
@@ -1419,15 +1458,17 @@ function render(ts) {
         const isCeoWall = (gx === 7 && gy <= 7) || (gy === 7 && gx <= 7);
         const isSnackWall = (gx === 7 && gy > 7 && gy <= 14) || (gy === 14 && gx <= 7);
         const isRestWall = (gy === 19 && gx <= 7) || (gx === 7 && gy >= 19);
+        const isMeetingGlass = (gy === 15 && gx >= 8 && gx <= 17) || (gx === 18 && gy >= 15 && gy <= 22);
         const wallImg = isFrontEdge ? pixelAtlas.walls.front
-          : isCeoWall ? pixelAtlas.walls.ceoInner
-            : isRestWall ? pixelAtlas.walls.restInner
-              : isSnackWall ? pixelAtlas.walls.snackInner
-                : isOuter ? pixelAtlas.walls.outer : pixelAtlas.walls.inner;
+          : isMeetingGlass ? pixelAtlas.walls.glassWall
+            : isCeoWall ? pixelAtlas.walls.ceoInner
+              : isRestWall ? pixelAtlas.walls.restInner
+                : isSnackWall ? pixelAtlas.walls.snackInner
+                  : isOuter ? pixelAtlas.walls.outer : pixelAtlas.walls.inner;
         const p = toIso(gx, gy);
         drawables.push({
           depth: gx + gy + 0.1,
-          draw: () => wctx.drawImage(wallImg, p.x - 32, p.y + 16 - wallImg.height)
+          draw: () => ctx.drawImage(wallImg, p.x - 32, p.y + 16 - wallImg.height)
         });
       }
     }
@@ -1455,49 +1496,31 @@ function render(ts) {
       const pt = Math.max(0, pr.t - s * 0.08);
       const tx = Math.round(pr.x + (tp.x - pr.x) * pt);
       const ty = Math.round(pr.y + (tp.y - 16 - pr.y) * pt - Math.sin(pt * Math.PI) * 20);
-      wctx.fillStyle = s === 2 ? `${pr.color}66` : `${pr.color}bb`;
-      wctx.fillRect(tx - (3 - s), ty - (3 - s), 5 - s, 5 - s);
+      ctx.fillStyle = s === 2 ? `${pr.color}66` : `${pr.color}bb`;
+      ctx.fillRect(tx - (3 - s), ty - (3 - s), 5 - s, 5 - s);
     }
     const x = Math.round(pr.x + (tp.x - pr.x) * pr.t);
     const y = Math.round(pr.y + (tp.y - 16 - pr.y) * pr.t - Math.sin(pr.t * Math.PI) * 20);
-    wctx.fillStyle = '#1c1124';
-    wctx.fillRect(x - 3, y - 3, 7, 7);
-    wctx.fillStyle = pr.color;
-    wctx.fillRect(x - 2, y - 2, 5, 5);
-    wctx.fillStyle = '#ffffff';
-    wctx.fillRect(x - 1, y - 1, 2, 2);
+    ctx.fillStyle = '#1c1124';
+    ctx.fillRect(x - 3, y - 3, 7, 7);
+    ctx.fillStyle = pr.color;
+    ctx.fillRect(x - 2, y - 2, 5, 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 1, y - 1, 2, 2);
   }
   for (const pt of particles) {
-    wctx.fillStyle = pt.color;
-    wctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
   }
 
   // 카툰 렌더링 감성 따뜻한 대각선 햇살 라이팅 오버레이 (화사하고 입체적인 분위기!)
-  wctx.save();
-  const sun = wctx.createLinearGradient(0, 0, PW, PH);
+  const sun = ctx.createLinearGradient(0, 0, PW, PH);
   sun.addColorStop(0, 'rgba(255, 244, 214, 0.12)');
   sun.addColorStop(0.5, 'rgba(255, 255, 255, 0.0)');
   sun.addColorStop(1, 'rgba(42, 30, 74, 0.14)');
-  wctx.fillStyle = sun;
-  wctx.fillRect(0, 0, PW, PH);
-  wctx.restore();
-
-  // trauma^2 부드러운 사인합 카메라 쉐이크 (game-feel)
-  const shake = trauma * trauma * 7;
-  const shakeX = shake > 0.05 ? Math.sin(ts * 0.051) * shake : 0;
-  const shakeY = shake > 0.05 ? Math.sin(ts * 0.069) * shake : 0;
-  lastShakeX = shakeX;
-  lastShakeY = shakeY;
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, W, H);
-  // 카메라 줌 & 팬 적용 (정수 픽셀 스냅으로 도트 선명도 100% 유지!)
-  const drawW = Math.round(W * camZoom);
-  const drawH = Math.round(H * camZoom);
-  const drawX = Math.round((PW / 2 - camX * camZoom + shakeX) * DPR);
-  const drawY = Math.round((PH / 2 - camY * camZoom + shakeY) * DPR);
-  ctx.drawImage(worldCanvas, 0, 0, PW, PH, drawX, drawY, drawW, drawH);
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, PW, PH);
+  ctx.restore();
 
   drawHighResOverlays(shakeX, shakeY);
   frameId = requestAnimationFrame(render);
@@ -1512,8 +1535,9 @@ function choose(id) {
       const sp = toIso(a.gx, a.gy);
       targetCamX = sp.x;
       targetCamY = sp.y - 16;
-      if (targetZoom < 1.85) targetZoom = 1.85;
+      if (targetZoom < 2.0) targetZoom = 2.0;
       clampCamera();
+      updateZoomLabel();
     }
   }
   renderUI();
@@ -1532,23 +1556,36 @@ function pixelPoint(e) {
   };
 }
 
-// 마우스 휠 확대/축소 (1.0x 전체 보기 ~ 3.0x 초근접 디테일!)
+// 마우스 휠 확대/축소 (1.0 / 1.25 / 1.5 / 2.0 / 2.5 / 3.0 깔끔한 스텝 스냅!)
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const factor = e.deltaY < 0 ? 1.16 : 0.86;
-  targetZoom = Math.max(1.0, Math.min(3.0, targetZoom * factor));
-  clampCamera();
+  stepZoom(e.deltaY < 0 ? 1 : -1);
 }, { passive: false });
 
-// 마우스 드래그 팬 (6px 이상 이동 시 카메라 이동, 짧은 클릭은 사원/타일 선택!)
+// 마우스 드래그: 캐릭터 위면 '들어서 이동(Pick & Drop)', 빈 바닥이면 '카메라 팬 이동'!
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0 && e.button !== 1) return;
   isDragging = true;
   dragMoved = false;
+  grabbedActor = null;
   dragStartX = e.clientX;
   dragStartY = e.clientY;
   dragCamStartX = targetCamX;
   dragCamStartY = targetCamY;
+
+  if (!buildMode && e.button === 0) {
+    const { x, y } = pixelPoint(e);
+    const hit = [...actors.values()]
+      .sort((a, b) => (b.gx + b.gy) - (a.gx + a.gy))
+      .find((a) => {
+        const sp = toIso(a.gx, a.gy);
+        return Math.abs(x - sp.x) < 26 && y > sp.y - 62 && y < sp.y + 12;
+      });
+    if (hit) {
+      grabbedActor = hit;
+      grabOrigin = { gx: hit.gx, gy: hit.gy, tgx: hit.tgx, tgy: hit.tgy };
+    }
+  }
   canvas.classList.add('dragging');
 });
 
@@ -1558,6 +1595,19 @@ window.addEventListener('mousemove', (e) => {
   const dy = e.clientY - dragStartY;
   if (Math.hypot(dx, dy) > 6) dragMoved = true;
   if (!dragMoved) return;
+
+  if (grabbedActor) {
+    const { x, y } = pixelPoint(e);
+    const cell = fromIso(x, y);
+    grabbedActor.gx = Math.max(1, Math.min(MAP_SIZE - 2, cell.gx));
+    grabbedActor.gy = Math.max(1, Math.min(MAP_SIZE - 2, cell.gy));
+    grabbedActor.path = [];
+    if (!grabbedActor.grabLine) grabbedActor.grabLine = pickRandom(GRAB_LINES);
+    grabbedActor.mood = grabbedActor.grabLine;
+    grabbedActor.moodUntil = time + 1.5;
+    return;
+  }
+
   const rect = canvas.getBoundingClientRect();
   const scale = Math.min(rect.width / PW, rect.height / PH);
   targetCamX = dragCamStartX - dx / (scale * camZoom);
@@ -1566,31 +1616,52 @@ window.addEventListener('mousemove', (e) => {
 });
 
 window.addEventListener('mouseup', () => {
+  if (grabbedActor && dragMoved) {
+    const gx = Math.round(grabbedActor.gx);
+    const gy = Math.round(grabbedActor.gy);
+    const t = tileType(gx, gy);
+    if (t !== 'wall' && t !== 'void') {
+      grabbedActor.gx = gx;
+      grabbedActor.gy = gy;
+      grabbedActor.tgx = gx;
+      grabbedActor.tgy = gy;
+      grabbedActor.path = [];
+      grabbedActor.wanderWait = 6;
+      grabbedActor.grabLine = '';
+      const zoneKey = tileType(gx, gy);
+      grabbedActor.mood = Math.random() < 0.5 ? pickRandom(DROP_LINES) : pickZoneLine(zoneKey);
+      grabbedActor.moodUntil = time + 3.2;
+      const sp = toIso(gx, gy);
+      sfx.build();
+      burstParticles(sp.x, sp.y, '#ffe066', 6);
+      renderUI();
+    } else if (grabOrigin) {
+      grabbedActor.gx = grabOrigin.gx;
+      grabbedActor.gy = grabOrigin.gy;
+      grabbedActor.tgx = grabOrigin.tgx;
+      grabbedActor.tgy = grabOrigin.tgy;
+    }
+  }
+  grabbedActor = null;
+  grabOrigin = null;
   isDragging = false;
   canvas.classList.remove('dragging');
 });
 
-$('cam-zoom-in')?.addEventListener('click', () => {
-  targetZoom = Math.min(3.0, targetZoom * 1.25);
-  clampCamera();
-});
-$('cam-zoom-out')?.addEventListener('click', () => {
-  targetZoom = Math.max(1.0, targetZoom * 0.8);
-  clampCamera();
-});
+$('cam-zoom-in')?.addEventListener('click', () => stepZoom(1));
+$('cam-zoom-out')?.addEventListener('click', () => stepZoom(-1));
 $('cam-reset')?.addEventListener('click', () => {
-  if (targetZoom > 1.15) {
+  if (targetZoom > 1.1) {
     targetZoom = 1.0;
     targetCamX = PW / 2;
     targetCamY = PH / 2;
-    $('cam-reset').textContent = '1.3×';
   } else {
-    targetZoom = 1.28;
+    targetZoom = DEFAULT_ZOOM;
     targetCamX = 768;
     targetCamY = 415;
-    $('cam-reset').textContent = '전체';
   }
   clampCamera();
+  updateZoomLabel();
 });
 
 canvas.addEventListener('mousemove', (e) => {
@@ -1748,6 +1819,7 @@ async function start() {
     await document.fonts.ready;
     $('loading').hidden = true;
     renderBuildBar();
+    updateZoomLabel();
     updateHUD();
     frameId = requestAnimationFrame(render);
 

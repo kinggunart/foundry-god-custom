@@ -23,8 +23,8 @@ function flipCanvas(src) {
   return c;
 }
 
-// 8방향 굵은 카툰-픽셀 외곽선 보강 패스 (배경 위 캐릭터 시인성 극대화!)
-function addBoldOutline(srcCanvas, outlineHex = '#2c1d2b') {
+// 4방향(상하좌우) 1px 깔끔한 다크-코코아 외곽선 패스 (뭉개짐 없이 선명한 도트 실루엣!)
+function addBoldOutline(srcCanvas, outlineHex = '#322024') {
   const w = srcCanvas.width;
   const h = srcCanvas.height;
   const { c, g } = makeCanvas(w, h);
@@ -35,12 +35,12 @@ function addBoldOutline(srcCanvas, outlineHex = '#2c1d2b') {
   const or = parseInt(outlineHex.slice(1, 3), 16);
   const og = parseInt(outlineHex.slice(3, 5), 16);
   const ob = parseInt(outlineHex.slice(5, 7), 16);
-  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = (y * w + x) * 4;
-      if (srcData[idx + 3] > 20) {
+      if (srcData[idx + 3] > 128) {
         d[idx] = srcData[idx];
         d[idx + 1] = srcData[idx + 1];
         d[idx + 2] = srcData[idx + 2];
@@ -49,7 +49,7 @@ function addBoldOutline(srcCanvas, outlineHex = '#2c1d2b') {
         let hit = false;
         for (const [dx, dy] of dirs) {
           const nx = x + dx; const ny = y + dy;
-          if (nx >= 0 && ny >= 0 && nx < w && ny < h && srcData[(ny * w + nx) * 4 + 3] > 20) {
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && srcData[(ny * w + nx) * 4 + 3] > 128) {
             hit = true;
             break;
           }
@@ -223,11 +223,12 @@ function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
     }
   };
 
-  const bob = frame === 'walk1' ? -1 : frame === 'walk3' ? -1 : 0;
-  const legL = frame === 'walk1' ? -2 : frame === 'walk2' ? 1 : frame === 'walk3' ? 2 : frame === 'walk4' ? -1 : 0;
-  const legR = -legL;
-  const armS = frame === 'attack' ? -3 : frame === 'work1' ? -2 : frame === 'work2' ? 1 : (frame === 'walk1' ? 2 : frame === 'walk3' ? -2 : 0);
+  const bob = frame === 'cheer' ? -2 : (frame === 'walk1' || frame === 'walk3' ? -1 : (frame === 'work1' ? 1 : 0));
+  const legL = frame === 'walk1' ? -2 : frame === 'walk2' ? 1 : frame === 'walk3' ? 2 : frame === 'walk4' ? -1 : (frame === 'cheer' ? -1 : 0);
+  const legR = frame === 'cheer' ? -1 : -legL;
+  const armS = frame === 'cheer' ? -5 : frame === 'attack' ? -3 : frame === 'work1' ? -2 : frame === 'work2' ? 1 : (frame === 'walk1' ? 2 : frame === 'walk3' ? -2 : 0);
   const isBlinking = frame === 'blink' || frame === 'rest';
+  const isCheering = frame === 'cheer';
 
   const cx = 23;
   const hy = 23 + bob; // 머리 중심 Y
@@ -406,8 +407,11 @@ function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
     // 양볼 복숭아 홍조
     rect(cx - 9, hy + 7, 3, 2, p.b);
     rect(cx + 7, hy + 7, 3, 2, p.b);
-    // 4x5 투톤 보석 눈 좌/우 (눈 깜빡임 / 휴식 시 귀여운 감은 눈!)
-    if (isBlinking) {
+    // 4x5 투톤 보석 눈 좌/우 (눈 깜빡임 / 휴식 / 환호 시 표정 변화!)
+    if (isCheering) {
+      px(cx - 8, hy + 5, p.eTop); rect(cx - 7, hy + 4, 2, 1, p.eTop); px(cx - 5, hy + 5, p.eTop);
+      px(cx + 4, hy + 5, p.eTop); rect(cx + 5, hy + 4, 2, 1, p.eTop); px(cx + 7, hy + 5, p.eTop);
+    } else if (isBlinking) {
       rect(cx - 7, hy + 5, 4, 1, p.eTop);
       px(cx - 8, hy + 4, p.eTop);
       rect(cx + 4, hy + 5, 4, 1, p.eTop);
@@ -525,7 +529,7 @@ function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
     rect(wx, wy - 2, 3, 13, p.t); disc(wx + 1, wy - 4, 3.8, 3.0, p.H);
   }
 
-  return addBoldOutline(applySoftOutline(c, p.o), '#2c1d2b');
+  return addBoldOutline(applySoftOutline(c, p.o), '#322024');
 }
 
 export function createChibiCharacterAtlas() {
@@ -535,7 +539,7 @@ export function createChibiCharacterAtlas() {
     gemini: ['mage', 'ranger', 'alchemist'],
     codex: ['gunner', 'guardian', 'mechanic']
   };
-  const frames = ['idle', 'blink', 'rest', 'walk1', 'walk2', 'walk3', 'walk4', 'work1', 'work2', 'attack'];
+  const frames = ['idle', 'blink', 'rest', 'walk1', 'walk2', 'walk3', 'walk4', 'work1', 'work2', 'attack', 'cheer'];
 
   for (const [race, classes] of Object.entries(specs)) {
     for (const cls of classes) {
@@ -559,6 +563,137 @@ export function createChibiCharacterAtlas() {
   return atlas;
 }
 
+// HQ 64x64 스프라이트에서 실제 피부색 & 양쪽 눈 영역 자동 감지 (캐릭터별 완벽 매칭!)
+function detectFaceAndEyes(srcCanvas) {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const data = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const getPx = (x, y) => {
+    const i = (y * w + x) * 4;
+    return [data[i], data[i + 1], data[i + 2], data[i + 3]];
+  };
+
+  // 1) 볼/코 중앙(x=26..40, y=32..36)에서 실제 피부색 샘플링 (중앙값 사용)
+  const rs = [];
+  const gs = [];
+  const bs = [];
+  for (let y = 32; y <= 36; y++) {
+    for (let x = 26; x <= 40; x++) {
+      const [r, g, b, a] = getPx(x, y);
+      if (a > 200 && r >= 195 && g >= 160 && b >= 125 && r >= g && g >= b - 18) {
+        rs.push(r);
+        gs.push(g);
+        bs.push(b);
+      }
+    }
+  }
+  const median = (arr, fallback) => {
+    if (!arr.length) return fallback;
+    arr.sort((a, b) => a - b);
+    return arr[Math.floor(arr.length / 2)];
+  };
+  const skinR = median(rs, 253);
+  const skinG = median(gs, 228);
+  const skinB = median(bs, 200);
+
+  // 2) 피부색과 유사한 픽셀 분포로 얼굴 가로 중심(faceCenterX) 산출
+  let faceMinX = w;
+  let faceMaxX = 0;
+  for (let y = 27; y <= 35; y++) {
+    for (let x = 18; x <= 48; x++) {
+      const [r, g, b, a] = getPx(x, y);
+      if (a > 200) {
+        const dist = Math.abs(r - skinR) + Math.abs(g - skinG) + Math.abs(b - skinB);
+        if (dist < 65) {
+          if (x < faceMinX) faceMinX = x;
+          if (x > faceMaxX) faceMaxX = x;
+        }
+      }
+    }
+  }
+  if (faceMinX >= faceMaxX) {
+    faceMinX = 24;
+    faceMaxX = 42;
+  }
+  const faceCenterX = Math.round((faceMinX + faceMaxX) / 2);
+
+  const isOuterEdge = (x, y) => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || data[(ny * w + nx) * 4 + 3] < 128) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // 3) 좌/우 눈 영역에서 어두운 눈동자·속눈썹 픽셀 클러스터 감지
+  const findEyeBox = (xStart, xEnd, fallbackX) => {
+    const pts = [];
+    for (let y = 25; y <= 32; y++) {
+      for (let x = Math.max(16, xStart); x <= Math.min(49, xEnd); x++) {
+        const [r, g, b, a] = getPx(x, y);
+        if (a <= 200 || isOuterEdge(x, y)) continue;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const dist = Math.abs(r - skinR) + Math.abs(g - skinG) + Math.abs(b - skinB);
+        if (lum < 120 && dist > 65) {
+          pts.push({ x, y });
+        }
+      }
+    }
+    if (!pts.length) {
+      return { x0: fallbackX, x1: fallbackX + 4, y0: 27, y1: 31 };
+    }
+    const medX = median(pts.map((p) => p.x), fallbackX + 2);
+    const medY = median(pts.map((p) => p.y), 29);
+    const tight = pts.filter((p) => Math.abs(p.x - medX) <= 3 && Math.abs(p.y - medY) <= 3);
+    const srcPts = tight.length ? tight : pts;
+    let x0 = w; let x1 = 0; let y0 = h; let y1 = 0;
+    for (const p of srcPts) {
+      if (p.x < x0) x0 = p.x;
+      if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y;
+      if (p.y > y1) y1 = p.y;
+    }
+    // 홍채 하단까지 자연스럽게 덮되 볼 홍조(y>=33)는 보존
+    return {
+      x0: Math.max(16, x0),
+      x1: Math.min(49, Math.max(x0 + 3, Math.min(x0 + 5, x1))),
+      y0: Math.max(25, y0),
+      y1: Math.min(32, Math.max(y0 + 3, y1 + 2))
+    };
+  };
+
+  const leftEye = findEyeBox(faceMinX - 1, faceCenterX - 2, faceCenterX - 8);
+  const rightEye = findEyeBox(faceCenterX + 2, faceMaxX + 1, faceCenterX + 3);
+
+  return { skinR, skinG, skinB, leftEye, rightEye };
+}
+
+// 두 다리 사이의 정확한 X 분할선 자동 감지 (발 잘림 방지!)
+function detectLegSplitX(srcCanvas) {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const data = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  let bestX = 32;
+  let bestScore = Infinity;
+  for (let x = 27; x <= 36; x++) {
+    let count = 0;
+    for (let y = 54; y <= 61; y++) {
+      if (data[(y * w + x) * 4 + 3] > 128) count += 1;
+    }
+    const score = count * 10 + Math.abs(x - 32) * 0.1;
+    if (score < bestScore) {
+      bestScore = score;
+      bestX = x;
+    }
+  }
+  return bestX;
+}
+
 // 초고퀄리티 커스텀 픽셀 PNG(/assets/sprites_hq/{race}_{cls}.png) 자동 핫스왑 로더!
 export async function loadHQCharacterSprites(atlas) {
   const keys = Object.keys(atlas);
@@ -566,75 +701,167 @@ export async function loadHQCharacterSprites(atlas) {
     const img = new Image();
     img.onload = () => {
       const base = makeCanvas(64, 64);
+      base.g.imageSmoothingEnabled = false;
       base.g.drawImage(img, 0, 0, 64, 64);
-      // 약간 두꺼운 카툰-픽셀 외곽선 보강 (배경 위 캐릭터 시인성 강화!)
-      const outlined = addBoldOutline(base.c, '#2c1d2b');
+      // 4방향 1px 깔끔한 다크-코코아 외곽선 보강 (도트 뭉개짐 없이 선명!)
+      const outlined = addBoldOutline(base.c, '#322024');
       const left = flipCanvas(outlined);
-      // HQ 64x64 다중 모션 자동 생성:
-      // 상체(y=0..47) + 왼다리(x=0..31, y=48..63) + 오른다리(x=32..63, y=48..63) 3파츠 분리 -> 실제 왼발/오른발 교차 걷기!
-      const makeLegWalkFrame = (src, upperDy, leftDx, leftDy, rightDx, rightDy, bodyTiltDeg = 0) => {
+
+      // 픽셀 회전 0%! 오직 정수 픽셀 이동(Math.round)만으로 선명한 다중 모션 합성
+      const makeMotionFrame = (src, splitX, upperDx, upperDy, leftDx, leftDy, rightDx, rightDy) => {
         const { c, g } = makeCanvas(64, 64);
-        // 왼다리
-        g.drawImage(src, 0, 48, 32, 16, leftDx, 48 + leftDy, 32, 16);
-        // 오른다리
-        g.drawImage(src, 32, 48, 32, 16, 32 + rightDx, 48 + rightDy, 32, 16);
-        // 상체 (머리 + 몸통 + 팔)
-        g.save();
-        g.translate(32, 48 + upperDy);
-        if (bodyTiltDeg) g.rotate((bodyTiltDeg * Math.PI) / 180);
-        g.drawImage(src, 0, 0, 64, 49, -32, -48, 64, 49);
-        g.restore();
+        const legY = 50;
+        const legH = 64 - legY;
+        const sx = Math.round(splitX);
+        const uDx = Math.round(upperDx);
+        const uDy = Math.round(upperDy);
+        const lDx = Math.round(leftDx);
+        const lDy = Math.round(leftDy);
+        const rDx = Math.round(rightDx);
+        const rDy = Math.round(rightDy);
+
+        // 왼다리 (정수 좌표)
+        g.drawImage(src, 0, legY, sx, legH, lDx, legY + lDy, sx, legH);
+        // 오른다리 (정수 좌표)
+        g.drawImage(src, sx, legY, 64 - sx, legH, sx + rDx, legY + rDy, 64 - sx, legH);
+        // 상체 (머리 + 몸통 + 팔: 하단 2px 오버랩으로 점프/바운스 시 이음새 틈새 방지)
+        g.drawImage(src, 0, 0, 64, legY + 2, uDx, uDy, 64, legY + 2);
         return c;
       };
-      const makeAttackFrame = (src, dirSign) => {
-        const { c, g } = makeCanvas(64, 64);
-        // 디딤발 & 뒷발 벌리기
-        g.drawImage(src, 0, 48, 32, 16, -dirSign * 2, 48, 32, 16);
-        g.drawImage(src, 32, 48, 32, 16, 32 + dirSign * 3, 47, 32, 16);
-        // 상체 앞으로 돌진 + 무기 쪽 스파크 슬래시!
-        g.save();
-        g.translate(32 + dirSign * 3, 47);
-        g.rotate((dirSign * 6 * Math.PI) / 180);
-        g.drawImage(src, 0, 0, 64, 49, -32, -48, 64, 49);
-        g.restore();
-        // 무기 끝 반짝이는 카툰 슬래시 이펙트
-        const sx = dirSign > 0 ? 52 : 6;
-        g.fillStyle = '#fef08a';
-        g.fillRect(sx, 28, 6, 2);
-        g.fillRect(sx + 2, 24, 2, 10);
-        g.fillStyle = '#ffffff';
-        g.fillRect(sx + 2, 28, 2, 2);
-        return c;
-      };
-      const makeBlinkFrame = (src) => {
+
+      // 자동 피부색 매칭 + 감은 눈(blink) / 웃는 눈(cheer) 합성
+      const makeEyeExpressionFrame = (src, style = 'blink') => {
         const { c, g } = makeCanvas(64, 64);
         g.drawImage(src, 0, 0);
-        g.fillStyle = '#ffebd6';
-        g.fillRect(22, 27, 7, 6);
-        g.fillRect(35, 27, 7, 6);
-        g.fillStyle = '#4a2e2b';
-        g.fillRect(22, 31, 6, 2);
-        g.fillRect(36, 31, 6, 2);
+        const { skinR, skinG, skinB, leftEye, rightEye } = detectFaceAndEyes(src);
+        const skinHex = `rgb(${skinR}, ${skinG}, ${skinB})`;
+        const lidShade = `rgb(${Math.round(skinR * 0.88)}, ${Math.round(skinG * 0.84)}, ${Math.round(skinB * 0.82)})`;
+        const lashHex = '#4a2e2b';
+
+        const drawEye = (eye, isLeft) => {
+          const ew = eye.x1 - eye.x0 + 1;
+          const eh = eye.y1 - eye.y0 + 1;
+          // 감지된 눈 영역을 실제 샘플링된 피부색으로 자연스럽게 덮기
+          g.fillStyle = skinHex;
+          g.fillRect(eye.x0, eye.y0, ew, eh);
+
+          const lineY = Math.min(31, Math.max(eye.y0 + 2, eye.y1 - 1));
+          if (style === 'cheer') {
+            // 기쁜 반달 웃는 눈 (^ ^)
+            g.fillStyle = lashHex;
+            g.fillRect(eye.x0, lineY, 1, 1);
+            g.fillRect(eye.x0 + 1, lineY - 1, Math.max(1, ew - 2), 1);
+            g.fillRect(eye.x1, lineY, 1, 1);
+            g.fillStyle = lidShade;
+            g.fillRect(eye.x0 + 1, lineY, Math.max(1, ew - 2), 1);
+          } else {
+            // 부드러운 감은 눈 라인 (︶) + 바깥쪽 속눈썹 포인트
+            g.fillStyle = lidShade;
+            g.fillRect(eye.x0 + 1, lineY - 1, Math.max(1, ew - 2), 1);
+            g.fillStyle = lashHex;
+            g.fillRect(eye.x0, lineY, ew, 1);
+            const wingX = isLeft ? eye.x0 : eye.x1;
+            g.fillRect(wingX, lineY - 1, 1, 1);
+          }
+        };
+
+        drawEye(leftEye, true);
+        drawEye(rightEye, false);
         return c;
       };
+
+      // 역동적 공격 모션: 회전 없이 정수 전진 + 깔끔한 픽셀 슬래시 아크 & 스파크
+      const makeAttackFrame = (src, splitX, dirSign) => {
+        const c = makeMotionFrame(
+          src,
+          splitX,
+          dirSign * 3, -1, // 상체 정수 전진 + 살짝 도약
+          -dirSign * 2, 0, // 뒷발 지지
+          dirSign * 3, -1  // 앞발 전진 스텝
+        );
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+
+        // 깔끔한 계단형 픽셀 슬래시 아크 + 십자 스파크 (전부 정수 fillRect)
+        const baseX = dirSign > 0 ? 50 : 12;
+        const d = dirSign;
+
+        // 1) 황금빛 슬래시 초승달 궤적
+        g.fillStyle = '#fde047';
+        g.fillRect(Math.round(baseX + d * 2), 18, 2, 3);
+        g.fillRect(Math.round(baseX + d * 4), 21, 2, 4);
+        g.fillRect(Math.round(baseX + d * 5), 25, 2, 6);
+        g.fillRect(Math.round(baseX + d * 4), 31, 2, 4);
+        g.fillRect(Math.round(baseX + d * 2), 35, 2, 3);
+
+        // 2) 슬래시 안쪽 백색 코어 하이라이트
+        g.fillStyle = '#ffffff';
+        g.fillRect(Math.round(baseX + d * 3), 21, 1, 4);
+        g.fillRect(Math.round(baseX + d * 4), 25, 2, 6);
+        g.fillRect(Math.round(baseX + d * 3), 31, 1, 4);
+
+        // 3) 타격 지점 십자 픽셀 스파크
+        const spX = Math.round(dirSign > 0 ? 54 : 5);
+        const spY = 27;
+        g.fillStyle = '#fef08a';
+        g.fillRect(spX - 2, spY, 5, 1);
+        g.fillRect(spX, spY - 2, 1, 5);
+        g.fillStyle = '#ffffff';
+        g.fillRect(spX, spY, 1, 1);
+
+        // 4) 보조 미니 스파크 도트
+        g.fillStyle = '#fde047';
+        g.fillRect(Math.round(spX - d * 3), 20, 1, 1);
+        g.fillRect(Math.round(spX - d * 2), 36, 1, 1);
+        return c;
+      };
+
+      // 신나는 환호 모션: 웃는 눈 + 정수 점프 + 머리 양옆 픽셀 별 스파크
+      const makeCheerFrame = (src, splitX) => {
+        const happy = makeEyeExpressionFrame(src, 'cheer');
+        const c = makeMotionFrame(happy, splitX, 0, -3, 1, -2, -1, -2);
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+
+        const drawStar = (x, y, col) => {
+          const rx = Math.round(x);
+          const ry = Math.round(y);
+          g.fillStyle = col;
+          g.fillRect(rx - 1, ry, 3, 1);
+          g.fillRect(rx, ry - 1, 1, 3);
+          g.fillStyle = '#ffffff';
+          g.fillRect(rx, ry, 1, 1);
+        };
+        drawStar(10, 14, '#fde047');
+        drawStar(54, 12, '#fef08a');
+        g.fillStyle = '#fde047';
+        g.fillRect(14, 9, 1, 1);
+        g.fillRect(50, 18, 1, 1);
+        return c;
+      };
+
       const buildSet = (src, dirSign) => {
-        const blink = makeBlinkFrame(src);
+        const splitX = detectLegSplitX(src);
+        const blink = makeEyeExpressionFrame(src, 'blink');
         return {
           idle: src,
           blink,
-          rest: makeLegWalkFrame(blink, 1, 0, 0, 0, 0, 0),
-          // 4단계 실제 다리 교차 걷기 사이클!
-          walk1: makeLegWalkFrame(src, -2, dirSign * 3, -3, -dirSign * 2, 0, dirSign * 3),
-          walk2: makeLegWalkFrame(src, 0, 0, 0, 0, 0, 0),
-          walk3: makeLegWalkFrame(src, -2, -dirSign * 2, 0, dirSign * 3, -3, -dirSign * 3),
-          walk4: makeLegWalkFrame(src, 0, 0, 0, 0, 0, 0),
-          // 책상 업무 타이핑 모션 (다리 고정, 상체만 톡톡!)
-          work1: makeLegWalkFrame(src, 1, 0, 0, 0, 0, dirSign * 2),
-          work2: makeLegWalkFrame(src, -1, 0, 0, 0, 0, -dirSign * 1),
-          // 역동적 공격 모션 + 슬래시 스파크!
-          attack: makeAttackFrame(src, dirSign)
+          rest: makeMotionFrame(blink, splitX, 0, 1, 0, 0, 0, 0),
+          // 4단계 실제 다리 교차 걷기 사이클 (회전 0%, 순수 정수 이동!)
+          walk1: makeMotionFrame(src, splitX, dirSign * 1, -2, dirSign * 2, -2, -dirSign * 2, 0),
+          walk2: makeMotionFrame(src, splitX, 0, 0, 0, 0, 0, 0),
+          walk3: makeMotionFrame(src, splitX, dirSign * 1, -2, -dirSign * 2, 0, dirSign * 2, -2),
+          walk4: makeMotionFrame(src, splitX, 0, 1, 0, 0, 0, 0),
+          // 책상 업무 타이핑 모션 (다리 고정, 상체만 정수 톡톡!)
+          work1: makeMotionFrame(src, splitX, dirSign * 1, 1, 0, 0, 0, 0),
+          work2: makeMotionFrame(src, splitX, 0, -1, 0, 0, 0, 0),
+          // 역동적 공격 모션 (정수 전진 + 픽셀 슬래시 스파크!)
+          attack: makeAttackFrame(src, splitX, dirSign),
+          // 환호 모션 (웃는 눈 + 점프 + 픽셀 반짝이!)
+          cheer: makeCheerFrame(src, splitX)
         };
       };
+
       atlas[key].right = buildSet(outlined, 1);
       atlas[key].left = buildSet(left, -1);
       atlas[key].front = atlas[key].right;

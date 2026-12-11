@@ -225,7 +225,23 @@ export function createPixelAtlas() {
     front: buildArchWall(6, wallPalettes.default, false),
     ceoInner: buildArchWall(13, wallPalettes.ceo, false),
     snackInner: buildArchWall(13, wallPalettes.snackbar, false),
-    restInner: buildArchWall(13, wallPalettes.restroom, false)
+    restInner: buildArchWall(13, wallPalettes.restroom, false),
+    // 회의실 전용 세련된 반투명 유리 파티션 벽 (슬림 알루미늄 프레임 + 대각 유리 광택!)
+    glassWall: (() => {
+      const { c, g } = makeCanvas(64, 32 + 15);
+      drawIsoBox(g, 32, 31 + 15, 15, 15, 15, {
+        outline: '#1e3a5f', top: '#e0f2fe', topAlt: '#bae6fd', topLight: '#ffffff',
+        left: '#7dd3fc', leftDark: '#1e3a5f', leftLight: '#e0f2fe',
+        right: '#bae6fd', rightDark: '#38bdf8', rightLight: '#ffffff', edge: '#ffffff'
+      }, { brick: false, baseboard: true });
+      // 유리 패널 대각선 하이라이트 반사광
+      g.fillStyle = '#ffffffcc';
+      g.fillRect(14, 24, 2, 7);
+      g.fillRect(18, 26, 2, 7);
+      g.fillRect(42, 26, 2, 7);
+      g.fillRect(46, 24, 2, 7);
+      return c;
+    })()
   };
 
   // ── 3. 멀티타일 대형 사물 (2칸·3칸·4칸) + 1칸 트랩/소품! ──
@@ -687,106 +703,193 @@ export function createPixelAtlas() {
     props.sink_counter_2x1 = c;
   }
 
-  // 1칸 배치용 가구·트랩 (맵 꾸미기 & 장식용, 캐릭터와 동일한 찐 손도트!)
-  props.desk_on = makeDevPod2x1(true); // 배치형 워크 데스크도 업그레이드!
-  props.vending = renderSpriteGrid([
-    '....RRRRRR......',
-    '...RrrrrrrR.....',
-    '...RbbbbbbR.....',
-    '...Rb1b2b3R.....',
-    '...RbbbbbbR.....',
-    '...Rb3b1b2R.....',
-    '...RbbbbbbR.....',
-    '...RrrrrrrR.....',
-    '...RrddddrR.....',
-    '...RddddddR.....',
-    '...RrrrrrrR.....',
-    '....dd..dd......'
-  ], { R: '#fb7185', r: '#e11d48', d: '#881337', b: '#bae6fd', 1: '#ef4444', 2: '#4ade80', 3: '#facc15' }, '#261b33', 3);
+  // ── [고밀도 업그레이드] 캐릭터와 동일한 1도트=1px 파스텔 셰이딩 소품 & 벽 방향별(u/v) 출입문 아치 프레임! ──
+  const makeDoorFrame = (pal, accentCol, axis = 'u') => {
+    const { c, g } = makeCanvas(96, 76);
+    if (axis === 'u') {
+      // gx = const 벽(/ 방향, 2타일 출입구) 좌하-우상 기둥 + 상단 인방
+      drawIsoBox(g, 22, 65, 4, 4, 26, pal);
+      drawIsoBox(g, 74, 39, 4, 4, 26, pal);
+      drawIsoBox(g, 22, 41, 30, 4, 5, pal);
+      for (let i = 0; i < 10; i++) {
+        const ax = 22 + (10 + i) * 2;
+        const ay = 41 - (10 + i) - 2;
+        g.fillStyle = accentCol;
+        g.fillRect(ax, ay - 1, 2, 3);
+        if (i >= 2 && i <= 7) {
+          g.fillStyle = '#ffffff';
+          g.fillRect(ax, ay, 2, 1);
+        }
+      }
+    } else {
+      // gy = const 벽(\ 방향, 2타일 출입구) 우하-좌상 기둥 + 상단 인방
+      drawIsoBox(g, 74, 65, 4, 4, 26, pal);
+      drawIsoBox(g, 22, 39, 4, 4, 26, pal);
+      drawIsoBox(g, 74, 41, 4, 30, 5, pal);
+      for (let i = 0; i < 10; i++) {
+        const ax = 74 - (10 + i) * 2 - 1;
+        const ay = 41 - (10 + i) - 2;
+        g.fillStyle = accentCol;
+        g.fillRect(ax, ay - 1, 2, 3);
+        if (i >= 2 && i <= 7) {
+          g.fillStyle = '#ffffff';
+          g.fillRect(ax, ay, 2, 1);
+        }
+      }
+    }
+    return c;
+  };
+  const glassDoorPal = {
+    outline: '#1e3a5f', top: '#bae6fd', topAlt: '#7dd3fc', topLight: '#ffffff',
+    left: '#38bdf8', leftDark: '#0284c7', leftLight: '#7dd3fc',
+    right: '#7dd3fc', rightDark: '#38bdf8', rightLight: '#e0f2fe'
+  };
+  props.door_gold_u = makeDoorFrame(wallPalettes.ceo, '#fde047', 'u');
+  props.door_gold_v = makeDoorFrame(wallPalettes.ceo, '#fde047', 'v');
+  props.door_glass_u = makeDoorFrame(glassDoorPal, '#38bdf8', 'u');
+  props.door_glass_v = makeDoorFrame(glassDoorPal, '#38bdf8', 'v');
+  props.door_wood_u = makeDoorFrame(woodPal, '#fb7185', 'u');
+  props.door_wood_v = makeDoorFrame(woodPal, '#fb7185', 'v');
+  props.door_rest_u = makeDoorFrame(wallPalettes.restroom, '#5eead4', 'u');
+  props.door_rest_v = makeDoorFrame(wallPalettes.restroom, '#5eead4', 'v');
+  // 하위 호환 별칭
+  props.door_gold = props.door_gold_u;
+  props.door_glass = props.door_glass_u;
+  props.door_wood = props.door_wood_u;
+  props.door_rest = props.door_rest_u;
 
-  props.plant_trap = renderSpriteGrid([
-    '.....LLLL.......',
-    '...LLllllLL.....',
-    '..LllGggGllL....',
-    '..LlGggggGlL....',
-    '...GGggggGG.....',
-    '....GggggG......',
-    '.....dddd.......',
-    '...TTTTTTTT.....',
-    '....TttttT......',
-    '....TttttT......',
-    '.....tttt.......'
-  ], { L: '#86efac', l: '#4ade80', G: '#22c55e', g: '#15803d', d: '#14532d', T: '#ea580c', t: '#9a3412' }, '#1f152b', 3);
+  // 1칸 배치용 고밀도 소품 (캐릭터와 동일한 1도트=1px 소프트 파스텔 퀄리티!)
+  props.desk_on = makeWorkstation(true);
 
-  props.shock_trap = renderSpriteGrid([
-    '....SSSSSS......',
-    '..SScYYYYcSS....',
-    '.SssYYwwYYssS...',
-    '.SssYwwwwYssS...',
-    '..SScYYYYcSS....',
-    '....SSSSSS......'
-  ], { S: '#94a3b8', s: '#475569', c: '#38bdf8', Y: '#facc15', w: '#ffffff' }, '#1f152b', 3);
+  // 고밀도 사선 빨간 음료 자판기 (입체 섀도우 + 유리 반사 + 컬러 음료 캔 3단!)
+  {
+    const { c, g } = makeCanvas(48, 62);
+    drawIsoBox(g, 24, 54, 8, 7, 30, {
+      outline: '#4a1525', top: '#fda4af', topAlt: '#fb7185', topLight: '#ffe4e6',
+      left: '#be123c', leftDark: '#881337', leftLight: '#e11d48',
+      right: '#f43f5e', rightDark: '#be123c', rightLight: '#fda4af', edge: '#fecdd3'
+    });
+    drawIsoBox(g, 26, 36, 6, 1, 15, {
+      outline: '#1e293b', top: '#e0f2fe', topAlt: '#bae6fd', topLight: '#ffffff',
+      left: '#0f172a', leftDark: '#0f172a', leftLight: '#1e293b',
+      right: '#e0f2fe', rightDark: '#bae6fd', rightLight: '#ffffff'
+    });
+    const cans = ['#fb7185', '#4ade80', '#facc15', '#38bdf8'];
+    for (let r = 0; r < 2; r++) {
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = cans[(i + r) % 4];
+        g.fillRect(28 + i * 3, 24 + r * 5 - Math.floor(i * 1.4), 2, 3);
+      }
+    }
+    props.vending = c;
+  }
 
-  props.coffee_bar = renderSpriteGrid([
-    '....WWWWWW......',
-    '...WmmmmmmW.....',
-    '...WmddddmW.....',
-    '...WmdYYdmW.....',
-    '..BBBBBBBBBB....',
-    '..BbbbbbbbbB....',
-    '..BbbbbbbbbB....',
-    '..BddddddddB....',
-    '...dd....dd.....'
-  ], { W: '#f8fafc', m: '#cbd5e1', d: '#475569', Y: '#f59e0b', B: '#d97706', b: '#92400e' }, '#261b33', 3);
+  // 고밀도 테라코타 화분 & 풍성한 7겹 둥근 잎 클러스터 (1도트=1px!)
+  {
+    const { c, g } = makeCanvas(48, 54);
+    const disc = (cx, cy, rx, ry, col, out) => {
+      for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+          const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+          if (d <= 1) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+          else if (out && d <= 1.28) { g.fillStyle = out; g.fillRect(x, y, 1, 1); }
+        }
+      }
+    };
+    // 사선 테라코타 화분
+    drawIsoBox(g, 24, 48, 6, 6, 11, {
+      outline: '#4a2112', top: '#fb923c', topAlt: '#ea580c', topLight: '#fed7aa',
+      left: '#9a3412', leftDark: '#7c2d12', leftLight: '#c2410c',
+      right: '#ea580c', rightDark: '#c2410c', rightLight: '#fb923c'
+    });
+    // 7겹 입체 잎 클러스터
+    disc(24, 24, 13, 10, '#16a34a', '#143824');
+    disc(16, 25, 7, 6, '#15803d', '#143824');
+    disc(32, 25, 7, 6, '#22c55e', '#143824');
+    disc(24, 17, 10, 7, '#22c55e', '#143824');
+    disc(21, 15, 6, 4, '#4ade80');
+    disc(28, 20, 5, 4, '#4ade80');
+    disc(22, 13, 3, 2, '#bbf7d0');
+    props.plant_trap = c;
+  }
 
-  props.bookshelf = renderSpriteGrid([
-    '..BBBBBBBBBB....',
-    '..B12341234B....',
-    '..B12341234B....',
-    '..BbbbbbbbbB....',
-    '..B34123412B....',
-    '..B34123412B....',
-    '..BbbbbbbbbB....',
-    '..BddddddddB....',
-    '...dd....dd.....'
-  ], { B: '#d97706', b: '#92400e', d: '#451a03', 1: '#ef4444', 2: '#38bdf8', 3: '#facc15', 4: '#4ade80' }, '#261b33', 3);
+  // 고밀도 감전 코일 패드
+  {
+    const { c, g } = makeCanvas(52, 36);
+    drawIsoBox(g, 26, 31, 8, 8, 3, slatePal);
+    g.fillStyle = '#facc15'; g.fillRect(19, 17, 14, 6);
+    g.fillStyle = '#fef08a'; g.fillRect(22, 18, 8, 4);
+    g.fillStyle = '#ffffff'; g.fillRect(25, 17, 2, 5);
+    for (const [cx, cy] of [[15, 20], [37, 20], [26, 14], [26, 25]]) {
+      g.fillStyle = '#141124'; g.fillRect(cx - 2, cy - 2, 4, 4);
+      g.fillStyle = '#38bdf8'; g.fillRect(cx - 1, cy - 1, 2, 2);
+    }
+    props.shock_trap = c;
+  }
 
-  props.ceo_banner = renderSpriteGrid([
-    '.....GGGG.......',
-    '...GGRRRRGG.....',
-    '...GRrYYrRG.....',
-    '...GRYYYYRG.....',
-    '...GRrYYrRG.....',
-    '...GRrrrrRG.....',
-    '....GRrrRG......',
-    '.....GrrG.......',
-    '......GG........',
-    '......GG........',
-    '....GGGGGG......'
-  ], { G: '#facc15', R: '#ef4444', r: '#b91c1c', Y: '#fef08a' }, '#261b33', 3);
+  // 고밀도 사선 에스프레소 미니바
+  {
+    const { c, g } = makeCanvas(52, 52);
+    drawIsoBox(g, 26, 44, 8, 6, 14, woodPal);
+    drawIsoBox(g, 26, 29, 5, 4, 10, {
+      outline: '#1e293b', top: '#f1f5f9', topAlt: '#cbd5e1', topLight: '#ffffff',
+      left: '#475569', leftDark: '#334155', leftLight: '#64748b',
+      right: '#64748b', rightDark: '#475569', rightLight: '#94a3b8'
+    });
+    g.fillStyle = '#f59e0b'; g.fillRect(29, 25, 3, 3);
+    props.coffee_bar = c;
+  }
 
-  props.whiteboard = renderSpriteGrid([
-    '..SSSSSSSSSSSS..',
-    '.SWWWWWWWWWWWWS.',
-    '.SWYYWWPPWWBBWS.',
-    '.SWYYWWPPWWBBWS.',
-    '.SWWWWWWWWWWWWS.',
-    '.SWggggWWbbbbWS.',
-    '.SWWWWWWWWWWWWS.',
-    '..SSSSSSSSSSSS..',
-    '....SS....SS....',
-    '....SS....SS....'
-  ], { S: '#64748b', W: '#f8fafc', Y: '#facc15', P: '#fb7185', B: '#38bdf8', g: '#22c55e', b: '#94a3b8' }, '#1f152b', 3);
+  // 고밀도 사선 원목 책장 (3단 컬러 책등!)
+  {
+    const { c, g } = makeCanvas(56, 60);
+    drawIsoBox(g, 28, 52, 10, 5, 26, woodPal);
+    const cols = ['#fb7185', '#38bdf8', '#facc15', '#4ade80', '#c084fc'];
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = cols[(i + r * 2) % cols.length];
+        g.fillRect(30 + i * 3, 41 - r * 7 - Math.floor(i * 1.4), 2, 5);
+      }
+    }
+    props.bookshelf = c;
+  }
 
-  props.cafe_table = renderSpriteGrid([
-    '....WW..PP......',
-    '...TTTTTTTT.....',
-    '..TttttttttT....',
-    '...dddddddd.....',
-    '......ss........',
-    '......ss........',
-    '....ssssss......'
-  ], { W: '#ffffff', P: '#f472b6', T: '#fae1c3', t: '#d9a066', d: '#8f5b34', s: '#64748b' }, '#261b33', 3);
+  // 고밀도 대표실 황금 배너
+  {
+    const { c, g } = makeCanvas(36, 48);
+    g.fillStyle = '#422006'; g.fillRect(16, 8, 4, 34);
+    g.fillStyle = '#facc15'; g.fillRect(17, 9, 2, 32);
+    g.fillStyle = '#422006'; g.fillRect(10, 10, 16, 22);
+    g.fillStyle = '#dc2626'; g.fillRect(11, 11, 14, 20);
+    g.fillStyle = '#fde047'; g.fillRect(11, 11, 14, 2);
+    g.fillStyle = '#fef08a'; g.fillRect(16, 16, 4, 7); g.fillRect(14, 18, 8, 3);
+    props.ceo_banner = c;
+  }
+
+  // 고밀도 사선 화이트보드
+  {
+    const { c, g } = makeCanvas(56, 48);
+    drawIsoBox(g, 18, 42, 12, 2, 22, {
+      outline: '#1e293b', top: '#cbd5e1', topAlt: '#94a3b8', topLight: '#ffffff',
+      left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
+      right: '#f8fafc', rightDark: '#e2e8f0', rightLight: '#ffffff'
+    });
+    g.fillStyle = '#facc15'; g.fillRect(23, 24, 4, 4);
+    g.fillStyle = '#fb7185'; g.fillRect(29, 21, 4, 4);
+    g.fillStyle = '#38bdf8'; g.fillRect(35, 18, 4, 4);
+    g.fillStyle = '#22c55e'; g.fillRect(26, 30, 10, 2);
+    props.whiteboard = c;
+  }
+
+  // 고밀도 원목 카페 테이블 (커피잔 + 케이크)
+  {
+    const { c, g } = makeCanvas(48, 46);
+    drawIsoBox(g, 24, 40, 2, 2, 11, slatePal);
+    drawIsoBox(g, 24, 30, 8, 8, 3, woodPal);
+    g.fillStyle = '#ffffff'; g.fillRect(20, 20, 4, 4);
+    g.fillStyle = '#f472b6'; g.fillRect(26, 18, 4, 4);
+    props.cafe_table = c;
+  }
 
   // ── 4. 캐릭터와 100% 동일한 찐 손도트 몬스터 4종 (SCALE=3!) ──
   const invaders = {
