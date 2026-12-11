@@ -23,6 +23,50 @@ function flipCanvas(src) {
   return c;
 }
 
+// 8방향 굵은 카툰-픽셀 외곽선 보강 패스 (배경 위 캐릭터 시인성 극대화!)
+function addBoldOutline(srcCanvas, outlineHex = '#2c1d2b') {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const { c, g } = makeCanvas(w, h);
+  const srcData = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = g.createImageData(w, h);
+  const d = out.data;
+
+  const or = parseInt(outlineHex.slice(1, 3), 16);
+  const og = parseInt(outlineHex.slice(3, 5), 16);
+  const ob = parseInt(outlineHex.slice(5, 7), 16);
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      if (srcData[idx + 3] > 20) {
+        d[idx] = srcData[idx];
+        d[idx + 1] = srcData[idx + 1];
+        d[idx + 2] = srcData[idx + 2];
+        d[idx + 3] = srcData[idx + 3];
+      } else {
+        let hit = false;
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx; const ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && srcData[(ny * w + nx) * 4 + 3] > 20) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          d[idx] = or;
+          d[idx + 1] = og;
+          d[idx + 2] = ob;
+          d[idx + 3] = 255;
+        }
+      }
+    }
+  }
+  g.putImageData(out, 0, 0);
+  return c;
+}
+
 // 부드러운 컬러드 아웃라인 (Selout: 인접 색상을 따뜻하게 톤다운)
 function applySoftOutline(srcCanvas, fallbackHex = '#593d42') {
   const w = srcCanvas.width;
@@ -179,10 +223,11 @@ function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
     }
   };
 
-  const bob = frame === 'walk1' ? -1 : 0;
-  const legL = frame === 'walk1' ? -2 : frame === 'walk2' ? 2 : 0;
+  const bob = frame === 'walk1' ? -1 : frame === 'walk3' ? -1 : 0;
+  const legL = frame === 'walk1' ? -2 : frame === 'walk2' ? 1 : frame === 'walk3' ? 2 : frame === 'walk4' ? -1 : 0;
   const legR = -legL;
-  const armS = frame === 'attack' ? -3 : (frame === 'walk1' ? 2 : 0);
+  const armS = frame === 'attack' ? -3 : frame === 'work1' ? -2 : frame === 'work2' ? 1 : (frame === 'walk1' ? 2 : frame === 'walk3' ? -2 : 0);
+  const isBlinking = frame === 'blink' || frame === 'rest';
 
   const cx = 23;
   const hy = 23 + bob; // 머리 중심 Y
@@ -361,8 +406,13 @@ function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
     // 양볼 복숭아 홍조
     rect(cx - 9, hy + 7, 3, 2, p.b);
     rect(cx + 7, hy + 7, 3, 2, p.b);
-    // 4x5 투톤 보석 눈 좌/우 (아래쪽에 배치해 극강 귀여움!)
-    if (frame === 'attack') {
+    // 4x5 투톤 보석 눈 좌/우 (눈 깜빡임 / 휴식 시 귀여운 감은 눈!)
+    if (isBlinking) {
+      rect(cx - 7, hy + 5, 4, 1, p.eTop);
+      px(cx - 8, hy + 4, p.eTop);
+      rect(cx + 4, hy + 5, 4, 1, p.eTop);
+      px(cx + 8, hy + 4, p.eTop);
+    } else if (frame === 'attack') {
       rect(cx - 7, hy + 3, 4, 2, p.eTop); rect(cx - 7, hy + 5, 4, 2, p.eBot); rect(cx - 7, hy + 3, 2, 2, '#ffffff');
       rect(cx + 4, hy + 3, 4, 2, p.eTop); rect(cx + 4, hy + 5, 4, 2, p.eBot); rect(cx + 4, hy + 3, 2, 2, '#ffffff');
     } else {
@@ -475,7 +525,7 @@ function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
     rect(wx, wy - 2, 3, 13, p.t); disc(wx + 1, wy - 4, 3.8, 3.0, p.H);
   }
 
-  return applySoftOutline(c, p.o);
+  return addBoldOutline(applySoftOutline(c, p.o), '#2c1d2b');
 }
 
 export function createChibiCharacterAtlas() {
@@ -485,7 +535,7 @@ export function createChibiCharacterAtlas() {
     gemini: ['mage', 'ranger', 'alchemist'],
     codex: ['gunner', 'guardian', 'mechanic']
   };
-  const frames = ['idle', 'walk1', 'walk2', 'attack'];
+  const frames = ['idle', 'blink', 'rest', 'walk1', 'walk2', 'walk3', 'walk4', 'work1', 'work2', 'attack'];
 
   for (const [race, classes] of Object.entries(specs)) {
     for (const cls of classes) {
@@ -515,31 +565,82 @@ export async function loadHQCharacterSprites(atlas) {
   await Promise.all(keys.map((key) => new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const right = makeCanvas(64, 64);
-      right.g.drawImage(img, 0, 0, 64, 64);
-      const left = flipCanvas(right.c);
-      // 걷기(살짝 기울임/바운스) & 공격(전진) 파생 프레임 생성
-      const makeTilt = (src, dx, dy) => {
+      const base = makeCanvas(64, 64);
+      base.g.drawImage(img, 0, 0, 64, 64);
+      // 약간 두꺼운 카툰-픽셀 외곽선 보강 (배경 위 캐릭터 시인성 강화!)
+      const outlined = addBoldOutline(base.c, '#2c1d2b');
+      const left = flipCanvas(outlined);
+      // HQ 64x64 다중 모션 자동 생성:
+      // 상체(y=0..47) + 왼다리(x=0..31, y=48..63) + 오른다리(x=32..63, y=48..63) 3파츠 분리 -> 실제 왼발/오른발 교차 걷기!
+      const makeLegWalkFrame = (src, upperDy, leftDx, leftDy, rightDx, rightDy, bodyTiltDeg = 0) => {
         const { c, g } = makeCanvas(64, 64);
-        g.drawImage(src, dx, dy);
+        // 왼다리
+        g.drawImage(src, 0, 48, 32, 16, leftDx, 48 + leftDy, 32, 16);
+        // 오른다리
+        g.drawImage(src, 32, 48, 32, 16, 32 + rightDx, 48 + rightDy, 32, 16);
+        // 상체 (머리 + 몸통 + 팔)
+        g.save();
+        g.translate(32, 48 + upperDy);
+        if (bodyTiltDeg) g.rotate((bodyTiltDeg * Math.PI) / 180);
+        g.drawImage(src, 0, 0, 64, 49, -32, -48, 64, 49);
+        g.restore();
         return c;
       };
-      atlas[key].right = {
-        idle: right.c,
-        walk1: makeTilt(right.c, 0, -2),
-        walk2: makeTilt(right.c, 1, 0),
-        attack: makeTilt(right.c, 3, -2)
+      const makeAttackFrame = (src, dirSign) => {
+        const { c, g } = makeCanvas(64, 64);
+        // 디딤발 & 뒷발 벌리기
+        g.drawImage(src, 0, 48, 32, 16, -dirSign * 2, 48, 32, 16);
+        g.drawImage(src, 32, 48, 32, 16, 32 + dirSign * 3, 47, 32, 16);
+        // 상체 앞으로 돌진 + 무기 쪽 스파크 슬래시!
+        g.save();
+        g.translate(32 + dirSign * 3, 47);
+        g.rotate((dirSign * 6 * Math.PI) / 180);
+        g.drawImage(src, 0, 0, 64, 49, -32, -48, 64, 49);
+        g.restore();
+        // 무기 끝 반짝이는 카툰 슬래시 이펙트
+        const sx = dirSign > 0 ? 52 : 6;
+        g.fillStyle = '#fef08a';
+        g.fillRect(sx, 28, 6, 2);
+        g.fillRect(sx + 2, 24, 2, 10);
+        g.fillStyle = '#ffffff';
+        g.fillRect(sx + 2, 28, 2, 2);
+        return c;
       };
-      atlas[key].left = {
-        idle: left,
-        walk1: makeTilt(left, 0, -2),
-        walk2: makeTilt(left, -1, 0),
-        attack: makeTilt(left, -3, -2)
+      const makeBlinkFrame = (src) => {
+        const { c, g } = makeCanvas(64, 64);
+        g.drawImage(src, 0, 0);
+        g.fillStyle = '#ffebd6';
+        g.fillRect(22, 27, 7, 6);
+        g.fillRect(35, 27, 7, 6);
+        g.fillStyle = '#4a2e2b';
+        g.fillRect(22, 31, 6, 2);
+        g.fillRect(36, 31, 6, 2);
+        return c;
       };
+      const buildSet = (src, dirSign) => {
+        const blink = makeBlinkFrame(src);
+        return {
+          idle: src,
+          blink,
+          rest: makeLegWalkFrame(blink, 1, 0, 0, 0, 0, 0),
+          // 4단계 실제 다리 교차 걷기 사이클!
+          walk1: makeLegWalkFrame(src, -2, dirSign * 3, -3, -dirSign * 2, 0, dirSign * 3),
+          walk2: makeLegWalkFrame(src, 0, 0, 0, 0, 0, 0),
+          walk3: makeLegWalkFrame(src, -2, -dirSign * 2, 0, dirSign * 3, -3, -dirSign * 3),
+          walk4: makeLegWalkFrame(src, 0, 0, 0, 0, 0, 0),
+          // 책상 업무 타이핑 모션 (다리 고정, 상체만 톡톡!)
+          work1: makeLegWalkFrame(src, 1, 0, 0, 0, 0, dirSign * 2),
+          work2: makeLegWalkFrame(src, -1, 0, 0, 0, 0, -dirSign * 1),
+          // 역동적 공격 모션 + 슬래시 스파크!
+          attack: makeAttackFrame(src, dirSign)
+        };
+      };
+      atlas[key].right = buildSet(outlined, 1);
+      atlas[key].left = buildSet(left, -1);
       atlas[key].front = atlas[key].right;
       // 상반신 48x48 고퀄리티 초상화 자동 생성!
       const p = makeCanvas(48, 48);
-      p.g.drawImage(right.c, 6, 2, 52, 52, 0, 0, 48, 48);
+      p.g.drawImage(outlined, 6, 2, 52, 52, 0, 0, 48, 48);
       atlas[key].portrait = p.c.toDataURL();
       resolve(true);
     };

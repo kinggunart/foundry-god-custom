@@ -587,6 +587,71 @@ export function createPixelAtlas() {
     props.lobby_sofa_2x1 = c;
   }
 
+  // [맵 디테일 1] 사무실 냉온 정수기 (투명 파란 물통 + 냉/온수 버튼)
+  {
+    const { c, g } = makeCanvas(40, 56);
+    drawIsoBox(g, 20, 48, 6, 6, 20, {
+      outline: '#1e293b', top: '#f8fafc', topAlt: '#e2e8f0', topLight: '#ffffff',
+      left: '#cbd5e1', leftDark: '#94a3b8', leftLight: '#e2e8f0',
+      right: '#e2e8f0', rightDark: '#cbd5e1', rightLight: '#ffffff'
+    });
+    // 상단 파란 생수통
+    drawIsoBox(g, 20, 27, 5, 5, 11, {
+      outline: '#0369a1', top: '#bae6fd', topAlt: '#7dd3fc', topLight: '#ffffff',
+      left: '#38bdf8', leftDark: '#0284c7', leftLight: '#7dd3fc',
+      right: '#7dd3fc', rightDark: '#38bdf8', rightLight: '#e0f2fe'
+    });
+    g.fillStyle = '#ef4444'; g.fillRect(22, 34, 2, 2);
+    g.fillStyle = '#38bdf8'; g.fillRect(26, 32, 2, 2);
+    props.water_cooler = c;
+  }
+
+  // [맵 디테일 2] 사무실 대형 복합기 프린터 (출력 트레이 + 용지함)
+  {
+    const { c, g } = makeCanvas(56, 54);
+    drawIsoBox(g, 28, 46, 10, 8, 16, {
+      outline: '#1e293b', top: '#f1f5f9', topAlt: '#e2e8f0', topLight: '#ffffff',
+      left: '#94a3b8', leftDark: '#64748b', leftLight: '#cbd5e1',
+      right: '#cbd5e1', rightDark: '#94a3b8', rightLight: '#f8fafc'
+    });
+    drawIsoBox(g, 28, 29, 9, 7, 4, slatePal);
+    g.fillStyle = '#ffffff'; g.fillRect(32, 29, 7, 3); // 출력 중인 종이!
+    g.fillStyle = '#4ade80'; g.fillRect(22, 32, 2, 2);
+    props.printer_station = c;
+  }
+
+  // [맵 디테일 3] 휴게실 레트로 아케이드 게임기 (빛나는 화면 + 조이스틱!)
+  {
+    const { c, g } = makeCanvas(46, 62);
+    drawIsoBox(g, 23, 54, 7, 7, 32, {
+      outline: '#1e1033', top: '#a855f7', topAlt: '#9333ea', topLight: '#e9d5ff',
+      left: '#581c87', leftDark: '#3b0764', leftLight: '#7e22ce',
+      right: '#7e22ce', rightDark: '#581c87', rightLight: '#a855f7'
+    });
+    // 빛나는 게임 화면
+    drawIsoBox(g, 25, 36, 5, 1, 10, {
+      outline: '#0f172a', top: '#38bdf8', topAlt: '#38bdf8', topLight: '#e0f2fe',
+      left: '#0f172a', leftDark: '#0f172a', leftLight: '#1e293b',
+      right: '#38bdf8', rightDark: '#0284c7', rightLight: '#bae6fd'
+    });
+    g.fillStyle = '#facc15'; g.fillRect(27, 29, 3, 2);
+    g.fillStyle = '#fb7185'; g.fillRect(25, 38, 2, 2); // 조이스틱!
+    props.arcade_machine = c;
+  }
+
+  // [맵 디테일 4] 대표실 황금 스탠드 조명 (따뜻한 램프 갓!)
+  {
+    const { c, g } = makeCanvas(32, 56);
+    g.fillStyle = '#78350f'; g.fillRect(15, 22, 2, 26);
+    g.fillStyle = '#facc15'; g.fillRect(12, 46, 8, 3);
+    drawIsoBox(g, 16, 24, 5, 5, 9, {
+      outline: '#78350f', top: '#fef9c3', topAlt: '#fef08a', topLight: '#ffffff',
+      left: '#f59e0b', leftDark: '#d97706', leftLight: '#fcd34d',
+      right: '#fde047', rightDark: '#facc15', rightLight: '#fef9c3'
+    });
+    props.floor_lamp = c;
+  }
+
   // [3칸 3x1] 화장실 3연결 민트 부스 & [2칸 2x1] 듀얼 세면대
   {
     const { c, g } = makeCanvas(144, 100);

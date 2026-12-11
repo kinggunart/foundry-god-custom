@@ -170,10 +170,35 @@ let lastListMarkup = '';
 let lastSourceMarkup = '';
 let floorCache = null;
 
-// game-feel 트라우마 쉐이크 상태 (대상 한정 히트스톱 사용 -> 전역 화면 정지 없음!)
+// game-feel 트라우마 쉐이크 + 카메라 줌/팬 상태 (기본 1.28배 -> 전체 캠퍼스 + 디테일 황금 구도!)
 let trauma = 0;
 let lastShakeX = 0;
 let lastShakeY = 0;
+let camZoom = 1.28;
+let targetZoom = 1.28;
+let camX = 768;
+let camY = 415;
+let targetCamX = 768;
+let targetCamY = 415;
+let isDragging = false;
+let dragMoved = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let dragCamStartX = 0;
+let dragCamStartY = 0;
+
+function clampCamera() {
+  const halfW = (PW / 2) / camZoom;
+  const halfH = (PH / 2) / camZoom;
+  const minX = Math.min(PW / 2, halfW);
+  const maxX = Math.max(PW / 2, PW - halfW);
+  const minY = Math.min(PH / 2, halfH);
+  const maxY = Math.max(PH / 2, PH - halfH);
+  targetCamX = Math.max(minX, Math.min(maxX, targetCamX));
+  targetCamY = Math.max(minY, Math.min(maxY, targetCamY));
+  camX = Math.max(minX, Math.min(maxX, camX));
+  camY = Math.max(minY, Math.min(maxY, camY));
+}
 
 function addTrauma(amount) {
   if (REDUCED_MOTION) return;
@@ -265,16 +290,33 @@ function portraitFor(agent) {
   return chibiAtlas?.[agent.profile.stickerKey]?.portrait || '';
 }
 
+const WORK_LINES = [
+  '아 너무 바쁜 거 같아…!',
+  '이 버그만 잡으면 되는데…',
+  '커피 한 잔만 더 마실까?',
+  '음~ 이 코드 깔끔하다!',
+  '잠깐, 여기서 왜 에러가…?',
+  '오늘 집중력 최고야!',
+  '배포 전에 한 번만 더 확인!'
+];
+
+const INVASION_LINES = [
+  '엇, 또 쳐들어왔다! 다들 준비해!',
+  '대표실은 절대 못 지나가!',
+  '내 스킬 맛 좀 볼래?!',
+  '버그 녀석들, 깔끔하게 정리해주지!'
+];
+
 function restSpotFor(id, salt = 0) {
   const spots = [
-    { gx: 2.5, gy: 10.5, mood: '커피 휴식' },
-    { gx: 4.4, gy: 11.2, mood: '간식 타임' },
-    { gx: 3.5, gy: 16.8, mood: '소파 휴식' },
-    { gx: 1.8, gy: 17.2, mood: '휴게실 힐링' },
-    { gx: 3.5, gy: 21.5, mood: '손 씻는 중' },
-    { gx: 4.4, gy: 21.2, mood: '화장실' },
-    { gx: 10.5, gy: 18.8, mood: '회의실 브레인스토밍' },
-    { gx: 21.2, gy: 10.5, mood: '로비 산책' }
+    { gx: 2.5, gy: 10.5, mood: '아아 한 잔 최고야☕' },
+    { gx: 4.4, gy: 11.2, mood: '오늘 간식 뭐 있지?' },
+    { gx: 3.5, gy: 16.8, mood: '소파 진짜 푹신해…' },
+    { gx: 1.8, gy: 17.2, mood: '잠깐 눈 좀 붙일까…' },
+    { gx: 3.5, gy: 21.5, mood: '손 씻고 리프레시!' },
+    { gx: 4.4, gy: 21.2, mood: '잠깐 화장실 좀…' },
+    { gx: 10.5, gy: 18.8, mood: '좋은 아이디어 떠올랐어!' },
+    { gx: 21.2, gy: 10.5, mood: '잠깐 바람 좀 쐬야지~' }
   ];
   return spots[hash(`${id}:${salt}`) % spots.length];
 }
@@ -499,11 +541,12 @@ function renderDialogue() {
   $('dialogue-avatar').src = portraitFor(chosen);
   $('dialogue-name').textContent = chosen.displayName || chosen.shortName;
   $('dialogue-class').textContent = `${chosen.profile.race.shortRace} · ${chosen.profile.cls.name}`;
+  const chosenActor = actors.get(chosen.id);
   const line = mode === 'invasion'
-    ? `"침공 이벤트 발생! ${chosen.profile.cls.name} 출격합니다!"`
+    ? `"${INVASION_LINES[hash(`${chosen.id}:${eventNumber}`) % INVASION_LINES.length]}"`
     : atDesk(chosen)
-      ? `"사무실 책상에서 ${chosen.activity?.label || chosen.title || '업무'} 진행 중입니다!"`
-      : `"스낵바와 화장실을 오가며 컨디션 회복 중…"`;
+      ? `"${chosenActor?.mood || WORK_LINES[hash(chosen.id) % WORK_LINES.length]}"`
+      : `"${chosenActor?.mood || '잠깐 쉬니까 살 것 같아~'}"`;
   $('dialogue-text').textContent = line;
 }
 
@@ -600,7 +643,7 @@ function applyState(next) {
   renderUI();
 }
 
-// ── 1280x720 20x20 대형 오프스크린 바닥 캐시 ──
+// ── 24x24 오프스크린 바닥 캐시 (투명 배경 -> 동적 파스텔 하늘·구름 위에 착 붙음!) ──
 function buildIsoFloorCache() {
   const off = document.createElement('canvas');
   off.width = PW;
@@ -608,7 +651,7 @@ function buildIsoFloorCache() {
   const g = off.getContext('2d');
   g.imageSmoothingEnabled = false;
 
-  const bg = g.createRadialGradient(PW / 2, PH * 0.45, 140, PW / 2, PH * 0.5, 760);
+  const bg = g.createRadialGradient(PW / 2, PH * 0.45, 140, PW / 2, PH * 0.5, 860);
   bg.addColorStop(0, '#261e3d');
   bg.addColorStop(1, '#110d1b');
   g.fillStyle = bg;
@@ -662,6 +705,8 @@ function getStaticProps() {
     { gx: 3.5, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_suite_2x2, p.x - 64, p.y - 74) },
     { gx: 5.2, gy: 5.4, draw: (p) => cc0Assets.chest && wctx.drawImage(cc0Assets.chest, p.x - 16, p.y - 28, 32, 32) },
     { gx: 1.8, gy: 5.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 1.4, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.floor_lamp, p.x - 16, p.y - 44) },
+    { gx: 6.1, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.floor_lamp, p.x - 16, p.y - 44) },
 
     // ☕ 스낵바: [3x1] 대형 카페 바 카운터 + 자판기 2대 + 카페 원탁 + CC0 에너지 드링크
     { gx: 3.2, gy: 9.1, draw: (p) => wctx.drawImage(pixelAtlas.props.snack_counter_3x1, p.x - 76, p.y - 78) },
@@ -671,11 +716,12 @@ function getStaticProps() {
     { gx: 1.8, gy: 12.0, draw: (p) => wctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 24) },
     { gx: 4.6, gy: 12.4, draw: (p) => cc0Assets.energyGreen && wctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
 
-    // 🛋️ 휴게실: [2x1] 편안한 라운지 소파 2대 + 원목 티 테이블 + 책장 + 화분
+    // 🛋️ 휴게실: [2x1] 편안한 라운지 소파 2대 + 원목 티 테이블 + 책장 + 레트로 아케이드 게임기 + 화분
     { gx: 2.5, gy: 15.8, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
     { gx: 4.8, gy: 17.4, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
     { gx: 2.6, gy: 17.5, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
     { gx: 5.4, gy: 15.5, draw: (p) => wctx.drawImage(pixelAtlas.props.bookshelf, p.x - 24, p.y - 24) },
+    { gx: 1.4, gy: 16.0, draw: (p) => wctx.drawImage(pixelAtlas.props.arcade_machine, p.x - 23, p.y - 50) },
     { gx: 1.4, gy: 18.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
 
     // 🚻 화장실: 2:1 사선 입체 양변기 부스 3대 + 유리 샤워 캐빈 2대 + [2x1] LED 거울 세면대!
@@ -686,9 +732,11 @@ function getStaticProps() {
     { gx: 5.5, gy: 21.9, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
     { gx: 2.4, gy: 22.1, draw: (p) => wctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 70) },
 
-    // 💻 개발 사무실 뒤쪽 벽면 화이트보드 2대
+    // 💻 개발 사무실 뒤쪽 벽면 화이트보드 2대 + 냉온 정수기 + 대형 복합기 프린터
     { gx: 10.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
     { gx: 14.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
+    { gx: 8.4, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.water_cooler, p.x - 20, p.y - 44) },
+    { gx: 16.8, gy: 1.8, draw: (p) => wctx.drawImage(pixelAtlas.props.printer_station, p.x - 28, p.y - 42) },
 
     // 📊 회의실: [3x2] 초대형 컨퍼런스 테이블(의자 6개!) + [2x1] 프레젠테이션 차트 스크린 + 화분!
     { gx: 12.6, gy: 16.4, draw: (p) => wctx.drawImage(pixelAtlas.props.presentation_board_2x1, p.x - 48, p.y - 62) },
@@ -794,12 +842,22 @@ function drawActorPixel(a) {
   const entry = chibiAtlas?.[stickerKey];
   if (entry) {
     const dirSet = a.dir === 'left' ? entry.left : entry.right;
+    // 2.8~4.5초마다 자연스러운 눈 깜빡임(blink) 타이밍 계산
+    const blinkCycle = (time + a.variant * 1.37) % 3.6;
+    const isBlinking = blinkCycle > 3.44;
+    const resting = !atDesk(a.data) && !moving && mode === 'peaceful';
+    const walkFrames = ['walk1', 'walk2', 'walk3', 'walk4'];
+
     const frameKey = a.recoil > 0.15
       ? 'attack'
       : moving
-        ? (Math.floor(time * 7) % 2 === 0 ? 'walk1' : 'walk2')
-        : (busy && mode === 'peaceful' && Math.floor(time * 3) % 2 === 0 ? 'walk1' : 'idle');
-    // 48x68 슬림 고밀도 캐릭터 (발밑 정확 정렬!)
+        ? walkFrames[Math.floor(time * 9 + a.variant) % 4]
+        : (busy && mode === 'peaceful')
+          ? (isBlinking ? 'blink' : (Math.floor(time * 4 + a.variant) % 2 === 0 ? 'work1' : 'work2'))
+          : resting
+            ? (blinkCycle > 2.4 ? 'rest' : (isBlinking ? 'blink' : 'idle'))
+            : (isBlinking ? 'blink' : 'idle');
+
     const img = dirSet[frameKey] || dirSet.idle;
     wctx.drawImage(img, x - Math.round(img.width / 2), y - img.height + 6);
   }
@@ -817,10 +875,13 @@ function drawPetPixel(p) {
   else wctx.drawImage(petAsset.img, col * 32, 64, 32, 32, sp.x - 16, sp.y - 26, 32, 32);
 }
 
-// ── 고선명 오버레이 (1280x720 논리 좌표계 * DPR) ──
+// ── 고선명 오버레이 (카메라 줌/팬 + DPR 완벽 동기화!) ──
 function drawHighResOverlays(shakeX, shakeY) {
   ctx.save();
-  ctx.setTransform(DPR, 0, 0, DPR, shakeX * DPR, shakeY * DPR);
+  const s = DPR * camZoom;
+  const tx = (PW / 2 - camX * camZoom + shakeX) * DPR;
+  const ty = (PH / 2 - camY * camZoom + shakeY) * DPR;
+  ctx.setTransform(s, 0, 0, s, tx, ty);
 
   for (const a of actors.values()) {
     const s = statusOf(a.data);
@@ -828,50 +889,58 @@ function drawHighResOverlays(shakeX, shakeY) {
     const sp = toIso(a.gx, a.gy);
     const label = a.data.displayName || a.data.shortName;
 
-    ctx.font = '700 12px Galmuri11, Pretendard, sans-serif';
-    const tw = Math.ceil(ctx.measureText(label).width) + 20;
-    ctx.fillStyle = '#161026ee';
-    ctx.fillRect(Math.round(sp.x - tw / 2), sp.y + 7, tw, 20);
+    // 아담하고 깔끔한 이름표 & 자연스러운 말풍선!
+    ctx.font = '700 9px Galmuri11, Pretendard, sans-serif';
+    const tw = Math.ceil(ctx.measureText(label).width) + 14;
+    ctx.fillStyle = '#161026dd';
+    ctx.fillRect(Math.round(sp.x - tw / 2), sp.y + 5, tw, 15);
     ctx.strokeStyle = race.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(Math.round(sp.x - tw / 2), sp.y + 7, tw, 20);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(Math.round(sp.x - tw / 2), sp.y + 5, tw, 15);
 
     ctx.fillStyle = STATUS_COLORS[s.key];
-    ctx.fillRect(Math.round(sp.x - tw / 2 + 5), sp.y + 14, 5, 5);
+    ctx.fillRect(Math.round(sp.x - tw / 2 + 4), sp.y + 10.5, 4, 4);
     ctx.fillStyle = '#fff8ed';
-    ctx.fillText(label, Math.round(sp.x - tw / 2 + 14), sp.y + 21);
+    ctx.fillText(label, Math.round(sp.x - tw / 2 + 11), sp.y + 15.5);
 
     if (time < a.moodUntil && a.mood && mode === 'peaceful') {
-      ctx.font = '700 12px Galmuri11, Pretendard, sans-serif';
-      const mw = Math.ceil(ctx.measureText(a.mood).width) + 18;
+      ctx.font = '600 8.5px Pretendard, Galmuri11, sans-serif';
+      const mw = Math.ceil(ctx.measureText(a.mood).width) + 14;
       const bx = Math.round(sp.x - mw / 2);
-      const by = sp.y - 78;
-      ctx.fillStyle = '#fffffffa';
+      const by = sp.y - 72;
+      ctx.fillStyle = '#fffdfaf4';
       ctx.beginPath();
-      ctx.roundRect(bx, by, mw, 24, 7);
+      ctx.roundRect(bx, by, mw, 18, 6);
       ctx.fill();
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#6c5a96';
+      ctx.lineWidth = 1.3;
       ctx.stroke();
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#fffdfaf4';
+      ctx.beginPath();
+      ctx.moveTo(sp.x - 3, by + 17);
+      ctx.lineTo(sp.x + 3, by + 17);
+      ctx.lineTo(sp.x, by + 21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#241830';
       ctx.textAlign = 'center';
-      ctx.fillText(a.mood, sp.x, by + 16);
+      ctx.fillText(a.mood, sp.x, by + 12);
       ctx.textAlign = 'left';
     }
   }
 
   const drawTag = (gx, gy, label, bgCol) => {
     const sp = toIso(gx, gy);
-    ctx.font = '700 12px Galmuri11, Pretendard, sans-serif';
-    const w = Math.ceil(ctx.measureText(label).width) + 18;
+    ctx.font = '700 9.5px Galmuri11, Pretendard, sans-serif';
+    const w = Math.ceil(ctx.measureText(label).width) + 14;
     ctx.fillStyle = bgCol;
-    ctx.fillRect(Math.round(sp.x - w / 2), sp.y - 44, w, 22);
-    ctx.strokeStyle = '#ffffff77';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(Math.round(sp.x - w / 2), sp.y - 44, w, 22);
+    ctx.fillRect(Math.round(sp.x - w / 2), sp.y - 40, w, 17);
+    ctx.strokeStyle = '#ffffff66';
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(Math.round(sp.x - w / 2), sp.y - 40, w, 17);
     ctx.fillStyle = '#fff8ed';
     ctx.textAlign = 'center';
-    ctx.fillText(label, sp.x, sp.y - 29);
+    ctx.fillText(label, sp.x, sp.y - 28.5);
     ctx.textAlign = 'left';
   };
   drawTag(3.0, 0.9, '👑 대표실(HQ)', '#854d0ef0');
@@ -994,8 +1063,12 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
 }
 
 function update(dt) {
-  // 트라우마 쉐이크 감쇠 (전역 정지 없이 대상 한정 히트스톱만 적용!)
+  // 트라우마 쉐이크 감쇠 & 카메라 부드러운 줌/팬 보간
   if (trauma > 0) trauma = Math.max(0, trauma - dt * 1.4);
+  camZoom += (targetZoom - camZoom) * Math.min(1, dt * 10);
+  camX += (targetCamX - camX) * Math.min(1, dt * 8);
+  camY += (targetCamY - camY) * Math.min(1, dt * 8);
+  clampCamera();
 
   time += dt;
   if (bannerHideAt > 0 && time >= bannerHideAt) {
@@ -1123,8 +1196,9 @@ function update(dt) {
           saveProgress();
           const sp = toIso(a.gx, a.gy);
           spawnFloater(sp.x, sp.y - 38, '+3G', '#ffe066', '#5c3a00', 13);
-          a.mood = ['코딩 중', '빌드 중', '분석 중', '리뷰 중'][Math.floor(Math.random() * 4)];
-          a.moodUntil = time + 2.4;
+          a.mood = WORK_LINES[Math.floor(Math.random() * WORK_LINES.length)];
+          a.moodUntil = time + 3.2;
+          renderDialogue();
           updateHUD();
         }
       }
@@ -1418,7 +1492,12 @@ function render(ts) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, W, H);
-  ctx.drawImage(worldCanvas, 0, 0, PW, PH, Math.round(shakeX * DPR), Math.round(shakeY * DPR), W, H);
+  // 카메라 줌 & 팬 적용 (정수 픽셀 스냅으로 도트 선명도 100% 유지!)
+  const drawW = Math.round(W * camZoom);
+  const drawH = Math.round(H * camZoom);
+  const drawX = Math.round((PW / 2 - camX * camZoom + shakeX) * DPR);
+  const drawY = Math.round((PH / 2 - camY * camZoom + shakeY) * DPR);
+  ctx.drawImage(worldCanvas, 0, 0, PW, PH, drawX, drawY, drawW, drawH);
 
   drawHighResOverlays(shakeX, shakeY);
   frameId = requestAnimationFrame(render);
@@ -1427,6 +1506,16 @@ function render(ts) {
 function choose(id) {
   selected = selected === id ? null : id;
   setAudioMuffled(buildMode || Boolean(selected));
+  if (selected) {
+    const a = actors.get(selected);
+    if (a) {
+      const sp = toIso(a.gx, a.gy);
+      targetCamX = sp.x;
+      targetCamY = sp.y - 16;
+      if (targetZoom < 1.85) targetZoom = 1.85;
+      clampCamera();
+    }
+  }
   renderUI();
 }
 
@@ -1435,11 +1524,74 @@ function pixelPoint(e) {
   const scale = Math.min(rect.width / PW, rect.height / PH);
   const offsetX = (rect.width - PW * scale) / 2;
   const offsetY = (rect.height - PH * scale) / 2;
+  const screenX = (e.clientX - rect.left - offsetX) / scale;
+  const screenY = (e.clientY - rect.top - offsetY) / scale;
   return {
-    x: (e.clientX - rect.left - offsetX) / scale - lastShakeX,
-    y: (e.clientY - rect.top - offsetY) / scale - lastShakeY
+    x: (screenX - PW / 2 - lastShakeX) / camZoom + camX,
+    y: (screenY - PH / 2 - lastShakeY) / camZoom + camY
   };
 }
+
+// 마우스 휠 확대/축소 (1.0x 전체 보기 ~ 3.0x 초근접 디테일!)
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.16 : 0.86;
+  targetZoom = Math.max(1.0, Math.min(3.0, targetZoom * factor));
+  clampCamera();
+}, { passive: false });
+
+// 마우스 드래그 팬 (6px 이상 이동 시 카메라 이동, 짧은 클릭은 사원/타일 선택!)
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 && e.button !== 1) return;
+  isDragging = true;
+  dragMoved = false;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  dragCamStartX = targetCamX;
+  dragCamStartY = targetCamY;
+  canvas.classList.add('dragging');
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - dragStartX;
+  const dy = e.clientY - dragStartY;
+  if (Math.hypot(dx, dy) > 6) dragMoved = true;
+  if (!dragMoved) return;
+  const rect = canvas.getBoundingClientRect();
+  const scale = Math.min(rect.width / PW, rect.height / PH);
+  targetCamX = dragCamStartX - dx / (scale * camZoom);
+  targetCamY = dragCamStartY - dy / (scale * camZoom);
+  clampCamera();
+});
+
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+  canvas.classList.remove('dragging');
+});
+
+$('cam-zoom-in')?.addEventListener('click', () => {
+  targetZoom = Math.min(3.0, targetZoom * 1.25);
+  clampCamera();
+});
+$('cam-zoom-out')?.addEventListener('click', () => {
+  targetZoom = Math.max(1.0, targetZoom * 0.8);
+  clampCamera();
+});
+$('cam-reset')?.addEventListener('click', () => {
+  if (targetZoom > 1.15) {
+    targetZoom = 1.0;
+    targetCamX = PW / 2;
+    targetCamY = PH / 2;
+    $('cam-reset').textContent = '1.3×';
+  } else {
+    targetZoom = 1.28;
+    targetCamX = 768;
+    targetCamY = 415;
+    $('cam-reset').textContent = '전체';
+  }
+  clampCamera();
+});
 
 canvas.addEventListener('mousemove', (e) => {
   if (!buildMode) { hoverCell = null; return; }
@@ -1448,6 +1600,7 @@ canvas.addEventListener('mousemove', (e) => {
 });
 
 canvas.addEventListener('click', (e) => {
+  if (dragMoved) { dragMoved = false; return; }
   const { x, y } = pixelPoint(e);
 
   if (buildMode) {
