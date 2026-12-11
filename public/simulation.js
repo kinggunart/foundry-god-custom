@@ -1,6 +1,7 @@
 import { loadAllAssets } from './sprites.js';
 import { createPixelAtlas } from './pixelArt.js';
 import { createChibiCharacterAtlas } from './pixelCharacters.js';
+import { sfx, setAudioMuffled } from './pixelAudio.js';
 import {
   MAP_ITEMS,
   INVADER_TYPES,
@@ -123,6 +124,7 @@ const DEFAULT_PLACED = [
 let assets = null;
 let pixelAtlas = null;
 let chibiAtlas = null;
+let cc0Assets = {};
 let state = {};
 let all = [];
 let residents = [];
@@ -596,25 +598,33 @@ function buildIsoFloorCache() {
 // ── 20x20 대형 플로어 100% 2:1 사선 일치 가구 배치 ──
 function getStaticProps() {
   const items = [
-    // 👑 대표실 (넓은 6x6 황금방)
+    // 👑 대표실 (넓은 6x6 황금방 + 황금 배너 + CC0 보물금고!)
     { gx: 1.8, gy: 1.8, draw: (p) => wctx.drawImage(pixelAtlas.props.server_rack, p.x - 22, p.y - 46) },
     { gx: 3.6, gy: 1.6, draw: (p) => wctx.drawImage(pixelAtlas.props.server_rack, p.x - 22, p.y - 46) },
     { gx: 5.2, gy: 1.8, draw: (p) => wctx.drawImage(pixelAtlas.props.server_rack, p.x - 22, p.y - 46) },
+    { gx: 1.4, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 16, p.y - 38) },
+    { gx: 5.5, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 16, p.y - 38) },
     { gx: 3.4, gy: 3.5, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_desk, p.x - 30, p.y - 44) },
+    { gx: 5.2, gy: 5.2, draw: (p) => cc0Assets.chest && wctx.drawImage(cc0Assets.chest, p.x - 16, p.y - 28, 32, 32) },
     { gx: 1.8, gy: 5.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) },
-    // ☕ 스낵바 (여유로운 6x6 카페)
+    // ☕ 스낵바 (여유로운 6x6 카페 + 원탁 + CC0 에너지 드링크!)
     { gx: 2.4, gy: 9.0, draw: (p) => wctx.drawImage(pixelAtlas.props.snack_bar, p.x - 28, p.y - 40) },
     { gx: 4.8, gy: 8.8, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 22, p.y - 46) },
     { gx: 5.6, gy: 9.8, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 22, p.y - 46) },
+    { gx: 4.4, gy: 11.8, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 22, p.y - 34) },
     { gx: 2.0, gy: 12.2, draw: (p) => wctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 38) },
+    { gx: 3.3, gy: 12.6, draw: (p) => cc0Assets.energyGreen && wctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
     // 🚻 화장실 (깔끔한 6x4 민트 욕실)
     { gx: 1.8, gy: 15.6, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_booth, p.x - 24, p.y - 44) },
     { gx: 1.8, gy: 16.8, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_booth, p.x - 24, p.y - 44) },
     { gx: 1.8, gy: 18.0, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_booth, p.x - 24, p.y - 44) },
     { gx: 5.2, gy: 15.8, draw: (p) => wctx.drawImage(pixelAtlas.props.sink, p.x - 22, p.y - 34) },
     { gx: 5.2, gy: 17.2, draw: (p) => wctx.drawImage(pixelAtlas.props.sink, p.x - 22, p.y - 34) },
-    // 🚪 회사 로비 장식
-    { gx: 17.5, gy: 2.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) },
+    // 💻 개발 사무실 벽면 화이트보드
+    { gx: 10.6, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 28, p.y - 38) },
+    // 🚪 회사 로비 안내 데스크 & 장식
+    { gx: 17.2, gy: 4.5, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_desk, p.x - 32, p.y - 40) },
+    { gx: 17.5, gy: 2.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) },
     { gx: 17.5, gy: 8.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 22, p.y - 40) }
   ];
 
@@ -838,6 +848,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
 
   inv.hp -= dmg;
   inv.hitFlash = 0.12;
+  sfx.hit(isCrit);
   addTrauma(isCrit ? 0.32 : 0.10);
 
   // @bobddadoo 히트스톱 3원칙: 무게에 맞는 짧은 길이 · 때린 자와 맞은 자 둘만 · 타격당 1회
@@ -857,6 +868,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
     if (inv.poise <= 0) {
       inv.brokenUntil = time + (inv.spec.isBoss ? 1.6 : 1.1);
       inv.poise = inv.maxPoise;
+      sfx.poiseBreak();
       addTrauma(0.45);
       spawnFloater(sp.x, sp.y - 44, '💥 BREAK!', '#38bdf8', '#0c1e38', 17);
       burstParticles(sp.x, sp.y - 14, '#38bdf8', 10);
@@ -874,6 +886,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
       const ny = inv.gy + (kdy / kdist) * knockback;
       if (tileType(Math.round(nx), Math.round(ny)) === 'wall') {
         inv.hp -= 8;
+        sfx.wallBounce();
         spawnFloater(sp.x, sp.y - 38, 'WALL! -8', '#fb7185', '#2a0510', 13);
         burstParticles(sp.x, sp.y - 8, '#cbd5e1', 6);
       } else {
@@ -888,6 +901,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
     if (idx !== -1) invaders.splice(idx, 1);
     waveKilled += 1;
     progress.gold += inv.spec.reward;
+    sfx.gold();
     saveProgress();
     if (inv.spec.isBoss) { addTrauma(0.75); triggerHitStop(0.08); }
     spawnFloater(sp.x, sp.y - 42, `+${inv.spec.reward}G`, '#ffe066', '#6b4200', 14);
@@ -1059,6 +1073,7 @@ function update(dt) {
           const base = atDesk(a.data) ? 14 : 10;
           const dmg = Math.round(base * deskBuff * (isCrit ? 1.8 : 1));
           const sp = toIso(a.gx, a.gy);
+          sfx.shoot();
           // 발사 순간 머즐 플래시 픽셀 파편 (3박자 손맛!)
           burstParticles(sp.x + (a.dir === 'right' ? 12 : -12), sp.y - 24, a.data.profile.cls.color, 3);
           projectiles.push({
@@ -1231,6 +1246,7 @@ function render(ts) {
 
 function choose(id) {
   selected = selected === id ? null : id;
+  setAudioMuffled(buildMode || Boolean(selected));
   renderUI();
 }
 
@@ -1278,6 +1294,7 @@ canvas.addEventListener('click', (e) => {
     progress.placed.push({ gx, gy, key: spec.key });
     progress.gold -= spec.cost;
     saveProgress();
+    sfx.build();
     updateHUD();
     spawnFloater(p.x, p.y - 12, `${spec.icon} 설치!`, '#ffe066', '#1c1124', 15);
     burstParticles(p.x, p.y, spec.color, 7);
@@ -1310,15 +1327,16 @@ window.addEventListener('keydown', (e) => {
     if (target) choose(target.id);
   } else if (e.key.toLowerCase() === 'b') {
     buildMode = !buildMode;
+    setAudioMuffled(buildMode || Boolean(selected));
     renderBuildBar();
   } else if (e.key === 'Escape') {
     if (selected) choose(null);
-    else if (buildMode) { buildMode = false; renderBuildBar(); }
+    else if (buildMode) { buildMode = false; setAudioMuffled(false); renderBuildBar(); }
   }
 });
 
-$('trigger-invasion').addEventListener('click', () => startInvasionEvent());
-$('build-toggle').addEventListener('click', () => { buildMode = !buildMode; renderBuildBar(); });
+$('trigger-invasion').addEventListener('click', () => { sfx.alarm(); startInvasionEvent(); });
+$('build-toggle').addEventListener('click', () => { buildMode = !buildMode; setAudioMuffled(buildMode || Boolean(selected)); renderBuildBar(); });
 $('build-items').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-build]');
   if (!btn) return;
@@ -1373,10 +1391,26 @@ function setConnection(on) {
   el.className = `connection ${on ? 'online' : 'offline'}`;
 }
 
+async function loadCC0Image(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 async function start() {
   try {
     pixelAtlas = createPixelAtlas();
     chibiAtlas = createChibiCharacterAtlas();
+    const [chest, energyGreen, energyRed, energyBlue] = await Promise.all([
+      loadCC0Image('./assets/cc0/treasure_chest.png'),
+      loadCC0Image('./assets/cc0/energy_green.png'),
+      loadCC0Image('./assets/cc0/energy_red.png'),
+      loadCC0Image('./assets/cc0/energy_blue.png')
+    ]);
+    cc0Assets = { chest, energyGreen, energyRed, energyBlue };
     assets = await loadAllAssets();
     await document.fonts.ready;
     $('loading').hidden = true;

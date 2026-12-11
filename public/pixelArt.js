@@ -468,6 +468,74 @@ export function createPixelAtlas() {
     props.bookshelf = c;
   }
 
+  // 5) 대표실 황금 배너 기둥 (마왕성 스토리 왕좌방 분위기!)
+  {
+    const { c, g } = makeCanvas(32, 44);
+    const { rect } = makePainter(g, 32, 44);
+    // 기둥대
+    rect(14, 8, 4, 32, '#1c1328');
+    rect(15, 9, 2, 30, '#f59e0b');
+    rect(11, 37, 10, 4, '#1c1328');
+    rect(12, 38, 8, 2, '#fcd34d');
+    // 붉은 황금 테두리 깃발
+    rect(8, 10, 16, 20, '#1c1328');
+    rect(9, 11, 14, 18, '#b91c1c');
+    rect(10, 12, 12, 16, '#dc2626');
+    rect(10, 12, 12, 2, '#facc15');
+    rect(14, 16, 4, 6, '#fde047');
+    rect(13, 18, 6, 2, '#fde047');
+    props.ceo_banner = c;
+  }
+
+  // 6) 개발 사무실 사선 화이트보드 (포스트잇 & 아키텍처 다이어그램!)
+  {
+    const { c, g } = makeCanvas(56, 48);
+    const { rect } = makePainter(g, 56, 48);
+    drawIsoBox(g, 18, 42, 12, 2, 22, {
+      outline: '#1e293b', top: '#cbd5e1', topAlt: '#94a3b8', topLight: '#ffffff',
+      left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
+      right: '#f8fafc', rightDark: '#e2e8f0', rightLight: '#ffffff'
+    });
+    // 포스트잇 & 그래프 선
+    rect(23, 24, 4, 4, '#facc15');
+    rect(29, 21, 4, 4, '#fb7185');
+    rect(35, 18, 4, 4, '#38bdf8');
+    rect(24, 31, 8, 1, '#64748b');
+    rect(28, 29, 9, 1, '#22c55e');
+    props.whiteboard = c;
+  }
+
+  // 7) 회사 로비 안내 데스크 (다크 슬레이트 + 골드 네온 로고)
+  {
+    const { c, g } = makeCanvas(64, 52);
+    const { rect } = makePainter(g, 64, 52);
+    drawIsoBox(g, 28, 44, 14, 6, 15, {
+      outline: '#141124', top: '#e2e8f0', topAlt: '#cbd5e1', topLight: '#ffffff',
+      left: '#312e81', leftDark: '#1e1b4b', leftLight: '#4338ca',
+      right: '#4338ca', rightDark: '#312e81', rightLight: '#6366f1', edge: '#818cf8'
+    });
+    rect(35, 31, 10, 3, '#fde047');
+    props.lobby_desk = c;
+  }
+
+  // 8) 스낵바 원목 카페 테이블
+  {
+    const { c, g } = makeCanvas(44, 42);
+    const { rect, disc } = makePainter(g, 44, 42);
+    rect(20, 26, 4, 12, '#1c1328');
+    rect(21, 27, 2, 10, '#64748b');
+    rect(16, 36, 12, 4, '#1c1328');
+    rect(17, 37, 10, 2, '#94a3b8');
+    disc(22, 22, 14, 7, '#f5d0a9', '#2b160a');
+    disc(22, 21, 12, 5.5, '#fae1c3');
+    // 커피잔 2개
+    rect(16, 19, 4, 4, '#1c1328');
+    rect(17, 20, 2, 2, '#ffffff');
+    rect(25, 20, 4, 4, '#1c1328');
+    rect(26, 21, 2, 2, '#f472b6');
+    props.cafe_table = c;
+  }
+
   // ── 4. 수제 픽셀 침공 몬스터 4종 (네모 박스 완전 폐기! Tiny Questers / 마왕성 스토리 스타일) ──
   const invaders = {};
 
