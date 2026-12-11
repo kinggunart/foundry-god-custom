@@ -678,21 +678,21 @@ function getStaticProps() {
     { gx: 5.4, gy: 15.5, draw: (p) => wctx.drawImage(pixelAtlas.props.bookshelf, p.x - 24, p.y - 24) },
     { gx: 1.4, gy: 18.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
 
-    // 🚻 화장실: 흰색 도자기 양변기 3대(오와 열!) + 투명 유리 샤워부스 2대 + [2x1] 대형 거울 세면대!
-    { gx: 1.4, gy: 20.3, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 24, p.y - 34) },
-    { gx: 2.6, gy: 20.3, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 24, p.y - 34) },
-    { gx: 3.8, gy: 20.3, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 24, p.y - 34) },
-    { gx: 5.4, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 24, p.y - 34) },
-    { gx: 5.4, gy: 21.8, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 24, p.y - 34) },
-    { gx: 2.4, gy: 22.0, draw: (p) => wctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 66) },
+    // 🚻 화장실: 2:1 사선 입체 양변기 부스 3대 + 유리 샤워 캐빈 2대 + [2x1] LED 거울 세면대!
+    { gx: 1.5, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
+    { gx: 2.7, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
+    { gx: 3.9, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 32, p.y - 48) },
+    { gx: 5.5, gy: 20.5, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
+    { gx: 5.5, gy: 21.9, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 34, p.y - 62) },
+    { gx: 2.4, gy: 22.1, draw: (p) => wctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 70) },
 
     // 💻 개발 사무실 뒤쪽 벽면 화이트보드 2대
     { gx: 10.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
     { gx: 14.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
 
-    // 📊 회의실: [2x2] 대형 회의 테이블 + [2x1] 프레젠테이션 차트 스크린 + 화분!
+    // 📊 회의실: [3x2] 초대형 컨퍼런스 테이블(의자 6개!) + [2x1] 프레젠테이션 차트 스크린 + 화분!
     { gx: 12.6, gy: 16.4, draw: (p) => wctx.drawImage(pixelAtlas.props.presentation_board_2x1, p.x - 48, p.y - 62) },
-    { gx: 12.8, gy: 19.2, draw: (p) => wctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 64, p.y - 68) },
+    { gx: 12.6, gy: 19.4, draw: (p) => wctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 90, p.y - 92) },
     { gx: 9.2, gy: 17.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
     { gx: 16.4, gy: 21.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
 
@@ -1397,6 +1397,16 @@ function render(ts) {
     wctx.fillStyle = pt.color;
     wctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
   }
+
+  // 카툰 렌더링 감성 따뜻한 대각선 햇살 라이팅 오버레이 (화사하고 입체적인 분위기!)
+  wctx.save();
+  const sun = wctx.createLinearGradient(0, 0, PW, PH);
+  sun.addColorStop(0, 'rgba(255, 244, 214, 0.12)');
+  sun.addColorStop(0.5, 'rgba(255, 255, 255, 0.0)');
+  sun.addColorStop(1, 'rgba(42, 30, 74, 0.14)');
+  wctx.fillStyle = sun;
+  wctx.fillRect(0, 0, PW, PH);
+  wctx.restore();
 
   // trauma^2 부드러운 사인합 카메라 쉐이크 (game-feel)
   const shake = trauma * trauma * 7;

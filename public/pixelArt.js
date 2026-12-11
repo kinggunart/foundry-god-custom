@@ -124,47 +124,52 @@ function buildArchWall(h, pal, brick = true) {
 }
 
 export function createPixelAtlas() {
-  // ── 1. 64x32 아이소메트릭 바닥 타일 7종 ──
+  // ── 1. 64x32 소프트 파스텔 고밀도 아이소메트릭 바닥 타일 8종 (캐릭터·가구가 확 살아나는 밸런스!) ──
   const tiles = {
+    // 👑 대표실: 고급 소프트 골드 대리석 + 은은한 인레이
     ceo: buildHighResTile((x, y, edge) => {
-      if (edge) return '#b5741c';
+      if (edge) return '#c9933b';
       const d = Math.abs(x - 32) / 2 + Math.abs(y - 16);
-      if (d < 4.5) return '#fff3b0';
-      if (d < 6.2) return '#d98f1e';
+      if (d < 3.5) return '#fff6cc';
       const sub = (Math.floor((x + y * 2) / 16) + Math.floor((x - y * 2 + 128) / 16)) % 2 === 0;
-      return sub ? '#f7ca4f' : '#ebaf34';
+      return sub ? '#f5d278' : '#ecc15e';
     }),
+    // 💻 개발 사무실: 따뜻한 내추럴 라이트 오크 마루 (부드러운 결)
     office: buildHighResTile((x, y, edge) => {
-      if (edge) return '#b88b5e';
+      if (edge) return '#cfa982';
       const u = x + y * 2;
       const v = x - y * 2 + 128;
-      if (u % 12 === 0) return '#c29467';
-      if (v % 26 === 0 && (Math.floor(u / 12) % 2 === 0)) return '#c29467';
-      if (u % 12 === 1) return '#f5dbb8';
-      return (Math.floor(u / 12) % 2 === 0) ? '#ebd0a7' : '#e3c396';
+      if (u % 14 === 0) return '#d4b08a';
+      if (v % 28 === 0 && (Math.floor(u / 14) % 2 === 0)) return '#d4b08a';
+      if (u % 14 === 1) return '#f7e5cc';
+      return (Math.floor(u / 14) % 2 === 0) ? '#f0d9b9' : '#ead0ac';
     }),
+    // ☕ 스낵바: 부드러운 크림 & 파스텔 피치-로즈 카페 타일
     snackbar: buildHighResTile((x, y, edge) => {
-      if (edge) return '#a85a6f';
+      if (edge) return '#c98b99';
       const u = Math.floor((x + y * 2) / 16);
       const v = Math.floor((x - y * 2 + 128) / 16);
-      return (u + v) % 2 === 0 ? '#fcf0ec' : '#e69aa9';
+      return (u + v) % 2 === 0 ? '#fdf3f0' : '#f0bcc6';
     }),
+    // 🚻 화장실: 호텔식 아쿠아-화이트 모자이크 세라믹 타일 (은은한 광택)
     restroom: buildHighResTile((x, y, edge) => {
-      if (edge) return '#6ba8a4';
+      if (edge) return '#8ec2c4';
       const u = Math.floor((x + y * 2) / 12);
       const v = Math.floor((x - y * 2 + 128) / 12);
-      if ((x + y * 2) % 12 === 0 || (x - y * 2 + 128) % 12 === 0) return '#9cd1cc';
-      return (u + v) % 2 === 0 ? '#f2fcfb' : '#c9eee8';
+      if ((x + y * 2) % 12 === 0 || (x - y * 2 + 128) % 12 === 0) return '#b5dede';
+      return (u + v) % 2 === 0 ? '#f5fdfd' : '#dcf2f2';
     }),
+    // 🚪 회사 로비: 모던 소프트 슬레이트 대리석
     lobby: buildHighResTile((x, y, edge) => {
-      if (edge) return '#3a3352';
+      if (edge) return '#4b4563';
       const u = Math.floor((x + y * 2) / 16);
       const v = Math.floor((x - y * 2 + 128) / 16);
-      if ((x + y) % 15 === 0 && x > 14 && x < 50 && y > 7 && y < 25) return '#787096';
-      return (u + v) % 2 === 0 ? '#625a80' : '#554e70';
+      if ((x + y) % 17 === 0 && x > 14 && x < 50 && y > 7 && y < 25) return '#827b9e';
+      return (u + v) % 2 === 0 ? '#6e678a' : '#635c7d';
     }),
+    // 출입구 레드 카펫 매트 (황금 테두리)
     gate: buildHighResTile((x, y, edge) => {
-      if (edge) return '#ffd15c';
+      if (edge) return '#ffd873';
       const d = Math.abs(x - 32) / 2 + Math.abs(y - 16);
       if (d > 11 && d < 13) return '#f59e0b';
       return (x + y) % 6 < 3 ? '#e11d48' : '#be123c';
@@ -175,19 +180,19 @@ export function createPixelAtlas() {
       if (d < 4) return '#fde047';
       return '#b91c1c';
     }),
-    // 📊 회의실 전용 모던 네이비-슬레이트 카펫 타일
+    // 📊 회의실 전용 모던 미드나잇 블루 카펫 타일
     meeting: buildHighResTile((x, y, edge) => {
-      if (edge) return '#27354d';
+      if (edge) return '#374866';
       const u = Math.floor((x + y * 2) / 16);
       const v = Math.floor((x - y * 2 + 128) / 16);
-      return (u + v) % 2 === 0 ? '#3b4e6e' : '#324361';
+      return (u + v) % 2 === 0 ? '#4d6082' : '#445675';
     }),
-    // 🛋️ 휴게실 전용 따뜻한 라벤더-베이지 라운지 카펫
+    // 🛋️ 휴게실 전용 포근한 파스텔 라벤더 카펫
     lounge: buildHighResTile((x, y, edge) => {
-      if (edge) return '#7c649c';
+      if (edge) return '#9c86b8';
       const u = Math.floor((x + y * 2) / 16);
       const v = Math.floor((x - y * 2 + 128) / 16);
-      return (u + v) % 2 === 0 ? '#d8c8eb' : '#cbb7e3';
+      return (u + v) % 2 === 0 ? '#e6daf5' : '#dacbe8';
     })
   };
 
@@ -324,29 +329,35 @@ export function createPixelAtlas() {
   props.dev_pod_on = makeDevPod2x1(true);
   props.dev_pod_off = makeDevPod2x1(false);
 
-  // [4칸 2x2] 개발 사무실 대형 회의 테이블 (4칸 우드 테이블 + 노트북 2대 + 설계 문서 + 의자 4개!)
+  // [6칸 3x2] 회의실 초대형 컨퍼런스 테이블 (의자 6개 + 노트북 3대 + 프로젝션 문서!)
   {
-    const { c, g } = makeCanvas(128, 92);
-    // 뒤쪽 의자 2개
-    for (const [cx, cy] of [[44, 48], [68, 36]]) {
-      drawIsoBox(g, cx, cy, 4, 4, 12, {
-        outline: '#1e293b', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
-        left: '#1d4ed8', leftDark: '#1e3a8a', leftLight: '#3b82f6',
-        right: '#3b82f6', rightDark: '#1d4ed8', rightLight: '#60a5fa'
-      });
+    const { c, g } = makeCanvas(180, 120);
+    const chairPal = {
+      outline: '#1e293b', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
+      left: '#1d4ed8', leftDark: '#1e3a8a', leftLight: '#3b82f6',
+      right: '#3b82f6', rightDark: '#1d4ed8', rightLight: '#60a5fa'
+    };
+    // 뒤쪽 의자 3개
+    for (const [cx, cy] of [[60, 62], [86, 49], [112, 36]]) {
+      drawIsoBox(g, cx, cy, 4, 4, 13, chairPal);
     }
-    // 테이블 다리
-    drawIsoBox(g, 64, 78, 4, 4, 12, slatePal);
-    // 2x2 대형 원목 회의 상판
-    drawIsoBox(g, 64, 72, 22, 14, 4, woodPal);
-    // 테이블 위 설계도 & 노트북 2대
-    drawIsoBox(g, 62, 54, 8, 6, 1, {
+    // 테이블 다리 2개
+    drawIsoBox(g, 74, 96, 4, 4, 13, slatePal);
+    drawIsoBox(g, 114, 76, 4, 4, 13, slatePal);
+    // 3x2 초대형 원목 컨퍼런스 상판
+    drawIsoBox(g, 88, 92, 34, 18, 5, woodPal);
+    // 중앙 회의용 설계도 & 노트북 3대
+    drawIsoBox(g, 86, 68, 12, 7, 1, {
       outline: '#0284c7', top: '#e0f2fe', topAlt: '#bae6fd', topLight: '#ffffff',
       left: '#0284c7', leftDark: '#0369a1', leftLight: '#38bdf8',
       right: '#38bdf8', rightDark: '#0284c7', rightLight: '#7dd3fc'
     });
-    for (const [lx, ly] of [[48, 60], [76, 46]]) {
+    for (const [lx, ly] of [[66, 78], [98, 60], [122, 50]]) {
       drawIsoBox(g, lx, ly, 4, 3, 5, slatePal);
+    }
+    // 앞쪽 의자 3개
+    for (const [cx, cy] of [[86, 108], [112, 95], [138, 82]]) {
+      drawIsoBox(g, cx, cy, 4, 4, 11, chairPal);
     }
     props.meeting_table_2x2 = c;
   }
@@ -441,64 +452,105 @@ export function createPixelAtlas() {
   props.workstation_on = makeWorkstation(true);
   props.workstation_off = makeWorkstation(false);
 
-  // [화장실 전용 1] 흰색 도자기 양변기 (물탱크 + 변기 시트 + 파란 물 + 옆 칸막이!)
-  props.toilet_wc = renderSpriteGrid([
-    '....WWWWWW......',
-    '...WwwwwwwW.....',
-    '...WwwsswwW.....',
-    '...WwwwwwwW.....',
-    '...WddddddW.....',
-    '..WWWWWWWWWW....',
-    '..WwBBBBBBwW....',
-    '..WwbBBBBbwW....',
-    '..WwBBBBBBwW....',
-    '...WwwwwwwW.....',
-    '....WddddW......',
-    '....WwwwwW......',
-    '...WWddddWW.....'
-  ], { W: '#f8fafc', w: '#e2e8f0', s: '#94a3b8', d: '#cbd5e1', B: '#38bdf8', b: '#bae6fd' }, '#1f2937', 3);
-
-  // [화장실 전용 2] 유리 샤워부스 (은색 샤워기 헤드 + 떨어지는 물줄기 + 배수구!)
-  props.shower_booth = renderSpriteGrid([
-    '..GGGGGGGGGG....',
-    '.GggSSSSSSggG...',
-    '.GggSssssSggG...',
-    '.Ggg..bb..ggG...',
-    '.Ggg.b..b.ggG...',
-    '.Ggg..bb..ggG...',
-    '.Ggg.b..b.ggG...',
-    '.Ggg..bb..ggG...',
-    '.Ggg.b..b.ggG...',
-    '.Ggg......ggG...',
-    '.Ggg..dd..ggG...',
-    '.GWWWWWWWWWWG...',
-    '..wwwwwwwwww....'
-  ], { G: '#67e8f9', g: '#cffafe', S: '#cbd5e1', s: '#64748b', b: '#38bdf8', d: '#475569', W: '#f8fafc', w: '#94a3b8' }, '#134e4a', 3);
-
-  // [화장실 전용 3] [2칸 2x1] 대형 거울 + 듀얼 세면대 + 비누 디스펜서
+  // [화장실 고밀도 사선 1] 100% 2:1 사선 입체 도자기 양변기 + 칸막이 벽 + 휴지걸이!
   {
-    const { c, g } = makeCanvas(96, 82);
-    // 뒤쪽 벽걸이 대형 거울 (반짝이는 대각선 광택)
-    drawIsoBox(g, 34, 48, 18, 2, 18, {
+    const { c, g } = makeCanvas(64, 62);
+    const ceramic = {
+      outline: '#334155', top: '#ffffff', topAlt: '#f1f5f9', topLight: '#ffffff',
+      left: '#cbd5e1', leftDark: '#94a3b8', leftLight: '#e2e8f0',
+      right: '#e2e8f0', rightDark: '#cbd5e1', rightLight: '#f8fafc', edge: '#ffffff'
+    };
+    const stallWall = {
+      outline: '#134e4a', top: '#99f6e4', topAlt: '#5eead4', topLight: '#ccfbf1',
+      left: '#14b8a6', leftDark: '#0f766e', leftLight: '#2dd4bf',
+      right: '#2dd4bf', rightDark: '#14b8a6', rightLight: '#5eead4'
+    };
+    // 좌측 사선 프라이버시 칸막이 파티션
+    drawIsoBox(g, 18, 44, 2, 11, 24, stallWall);
+    // 뒤쪽 도자기 물탱크 + 은색 물내림 레버
+    drawIsoBox(g, 28, 36, 7, 3, 14, ceramic);
+    g.fillStyle = '#64748b'; g.fillRect(36, 23, 3, 2);
+    // 하단 변기 받침대 & 도자기 시트 + 파란 물
+    drawIsoBox(g, 33, 47, 6, 6, 6, ceramic);
+    drawIsoBox(g, 33, 41, 7, 7, 3, ceramic);
+    drawIsoBox(g, 33, 38, 4, 4, 1, {
+      outline: '#0284c7', top: '#38bdf8', topAlt: '#7dd3fc', topLight: '#e0f2fe',
+      left: '#0284c7', leftDark: '#0369a1', leftLight: '#38bdf8',
+      right: '#38bdf8', rightDark: '#0284c7', rightLight: '#7dd3fc'
+    });
+    // 칸막이 벽에 걸린 두루마리 휴지!
+    drawIsoBox(g, 19, 34, 2, 2, 4, ceramic);
+    props.toilet_wc = c;
+  }
+
+  // [화장실 고밀도 사선 2] 100% 2:1 사선 입체 유리 샤워 캐빈 (샤워기 헤드 + 크롬 파이프 + 물줄기 + 유리 프레임 + 배수구!)
+  {
+    const { c, g } = makeCanvas(68, 76);
+    const glassFrame = {
+      outline: '#0f4c5c', top: '#e0f2fe', topAlt: '#bae6fd', topLight: '#ffffff',
+      left: '#38bdf8', leftDark: '#0284c7', leftLight: '#7dd3fc',
+      right: '#7dd3fc', rightDark: '#38bdf8', rightLight: '#e0f2fe'
+    };
+    // 바닥 흰색 사선 샤워 트레이 + 배수구
+    drawIsoBox(g, 34, 68, 13, 13, 4, {
+      outline: '#334155', top: '#f8fafc', topAlt: '#e2e8f0', topLight: '#ffffff',
+      left: '#94a3b8', leftDark: '#64748b', leftLight: '#cbd5e1',
+      right: '#cbd5e1', rightDark: '#94a3b8', rightLight: '#f1f5f9'
+    });
+    g.fillStyle = '#475569'; g.fillRect(32, 54, 4, 2);
+    // 뒤쪽 유리벽 (좌/우 2면)
+    drawIsoBox(g, 20, 56, 12, 1, 34, glassFrame);
+    drawIsoBox(g, 48, 56, 1, 12, 34, glassFrame);
+    // 크롬 샤워기 수직 파이프 + 샤워 헤드 + 온/냉 밸브
+    g.fillStyle = '#475569'; g.fillRect(30, 22, 3, 24);
+    g.fillStyle = '#f8fafc'; g.fillRect(31, 22, 1, 23);
+    g.fillStyle = '#ef4444'; g.fillRect(28, 36, 2, 2); // 온수
+    g.fillStyle = '#38bdf8'; g.fillRect(34, 36, 2, 2); // 냉수
+    drawIsoBox(g, 35, 25, 4, 3, 2, {
       outline: '#1e293b', top: '#e2e8f0', topAlt: '#cbd5e1', topLight: '#ffffff',
       left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
-      right: '#bae6fd', rightDark: '#7dd3fc', rightLight: '#f0f9ff'
+      right: '#94a3b8', rightDark: '#64748b', rightLight: '#e2e8f0'
+    });
+    // 떨어지는 반짝이는 픽셀 물줄기!
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+      g.fillRect(33 + (i % 3) * 2, 27 + i * 4, 1, 3);
+      g.fillRect(36 - (i % 2) * 2, 29 + i * 4, 1, 3);
+    }
+    // 앞쪽 투명 유리 프레임 기둥 (입체감!)
+    g.fillStyle = '#0284c7'; g.fillRect(10, 24, 2, 34);
+    g.fillStyle = '#0284c7'; g.fillRect(56, 24, 2, 34);
+    g.fillStyle = '#ffffffaa'; g.fillRect(16, 30, 2, 16);
+    props.shower_booth = c;
+  }
+
+  // [화장실 고밀도 사선 3] [2칸 2x1] LED 백라이트 대형 거울 + 대리석 듀얼 세면대 + 비누 디스펜서
+  {
+    const { c, g } = makeCanvas(96, 86);
+    // LED 백라이트 대형 거울
+    drawIsoBox(g, 34, 49, 18, 2, 20, {
+      outline: '#1e293b', top: '#fef08a', topAlt: '#fde047', topLight: '#ffffff',
+      left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
+      right: '#e0f2fe', rightDark: '#bae6fd', rightLight: '#ffffff'
     });
     g.fillStyle = '#ffffff';
-    g.fillRect(42, 34, 2, 10);
-    g.fillRect(58, 26, 2, 10);
-    // 하단 듀얼 세면대 카운터
-    drawIsoBox(g, 38, 72, 18, 6, 13, {
-      outline: '#1e293b', top: '#ffffff', topAlt: '#e0f2fe', topLight: '#ffffff',
+    g.fillRect(42, 32, 2, 12);
+    g.fillRect(58, 24, 2, 12);
+    // 하단 대리석 듀얼 세면대 카운터
+    drawIsoBox(g, 38, 74, 18, 6, 14, {
+      outline: '#1e293b', top: '#ffffff', topAlt: '#f1f5f9', topLight: '#ffffff',
       left: '#94a3b8', leftDark: '#64748b', leftLight: '#cbd5e1',
-      right: '#cbd5e1', rightDark: '#94a3b8', rightLight: '#f1f5f9', edge: '#ffffff'
+      right: '#cbd5e1', rightDark: '#94a3b8', rightLight: '#f8fafc', edge: '#ffffff'
     });
-    for (const [sx, sy] of [[44, 58], [58, 51]]) {
+    for (const [sx, sy] of [[44, 60], [58, 53]]) {
       drawIsoBox(g, sx, sy, 4, 3, 2, {
         outline: '#0284c7', top: '#38bdf8', topAlt: '#7dd3fc', topLight: '#e0f2fe',
         left: '#0284c7', leftDark: '#0369a1', leftLight: '#38bdf8',
         right: '#38bdf8', rightDark: '#0284c7', rightLight: '#7dd3fc'
       });
+      // 크롬 수도꼭지 & 핑크 비누 디스펜서
+      g.fillStyle = '#475569'; g.fillRect(sx - 2, sy - 5, 2, 4);
+      g.fillStyle = '#f472b6'; g.fillRect(sx + 6, sy - 4, 2, 3);
     }
     props.mirror_sink_2x1 = c;
   }

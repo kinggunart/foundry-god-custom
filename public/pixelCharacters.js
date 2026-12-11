@@ -1,14 +1,10 @@
-// 파스텔 소프트 모찌 픽셀 캐릭터 엔진 (사용자 첨부 레퍼런스 100% 반영!)
-// 핵심 귀염 포인트 5가지:
-// 1. 부드러운 컬러드 아웃라인(selout): 피부=#6e4945, 헤어=각 헤어색의 따뜻한 딥톤 (순수 검정/짙은 보라 X!)
-// 2. 입 생략 + 동글동글 모찌 볼살 + 양볼 복숭아 홍조(#f7b2ad) + 아래쪽에 모인 2x2 투톤 보석 눈!
-// 3. 뾰족 M자 앞머리 3가닥 + 양옆 폭신한 웨이브/트윈테일/단발/여우귀/베레모/미니햇/동그란 안경!
-// 4. 부드러운 파스텔 휴 시프팅 팔레트 (살구-오렌지 / 스카이-라벤더 / 민트-에메랄드)
-// 5. 24x32 고밀도 (SCALE=2 -> 48x64) 선명 정수 출력!
+// 네이티브 48x64 (픽셀 수 가로 2배 x 세로 2배 = 4배 고밀도!) 파스텔 모찌 픽셀 캐릭터 엔진
+// - 부드러운 컬러드 아웃라인(selout) + 4단계 파스텔 휴 시프팅 셰이딩
+// - 촘촘한 48x64 1도트=1px: 4x5 투톤 보석 눈(캐치라이트 2개), 5가닥 곡선 앞머리, 엔젤링 하이라이트
+// - 입체적인 3/4 측면(옆모습): 수직 반갈라짐 없이 둥근 뒤통수·볼선·귀 앞 S자 옆머리·입체 어깨 구현!
 
-const W = 24;
-const H = 32;
-const SCALE = 2; // 48x64 선명 픽셀!
+const W = 48;
+const H = 64;
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -27,14 +23,7 @@ function flipCanvas(src) {
   return c;
 }
 
-function scaleCanvas(src, factor) {
-  const { c, g } = makeCanvas(src.width * factor, src.height * factor);
-  g.imageSmoothingEnabled = false;
-  g.drawImage(src, 0, 0, src.width, src.height, 0, 0, src.width * factor, src.height * factor);
-  return c;
-}
-
-// 부드러운 컬러드 아웃라인 (인접 픽셀의 밝기/색상을 어둡고 따뜻하게 톤다운 -> 레퍼런스 특유의 말랑한 감성!)
+// 부드러운 컬러드 아웃라인 (Selout: 인접 색상을 따뜻하게 톤다운)
 function applySoftOutline(srcCanvas, fallbackHex = '#593d42') {
   const w = srcCanvas.width;
   const h = srcCanvas.height;
@@ -46,8 +35,8 @@ function applySoftOutline(srcCanvas, fallbackHex = '#593d42') {
   const fr = parseInt(fallbackHex.slice(1, 3), 16);
   const fg = parseInt(fallbackHex.slice(3, 5), 16);
   const fb = parseInt(fallbackHex.slice(5, 7), 16);
-
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = (y * w + x) * 4;
@@ -63,19 +52,14 @@ function applySoftOutline(srcCanvas, fallbackHex = '#593d42') {
           if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
             const nIdx = (ny * w + nx) * 4;
             if (srcData[nIdx + 3] > 20) {
-              nr += srcData[nIdx];
-              ng += srcData[nIdx + 1];
-              nb += srcData[nIdx + 2];
-              cnt += 1;
+              nr += srcData[nIdx]; ng += srcData[nIdx + 1]; nb += srcData[nIdx + 2]; cnt += 1;
             }
           }
         }
         if (cnt > 0) {
-          // 인접 색을 42%로 낮추고 따뜻한 코코아 톤과 블렌드 (Selout!)
-          const ar = nr / cnt; const ag = ng / cnt; const ab = nb / cnt;
-          d[idx] = Math.round(ar * 0.36 + fr * 0.38);
-          d[idx + 1] = Math.round(ag * 0.32 + fg * 0.35);
-          d[idx + 2] = Math.round(ab * 0.36 + fb * 0.38);
+          d[idx] = Math.round((nr / cnt) * 0.36 + fr * 0.36);
+          d[idx + 1] = Math.round((ng / cnt) * 0.32 + fg * 0.34);
+          d[idx + 2] = Math.round((nb / cnt) * 0.36 + fb * 0.36);
           d[idx + 3] = 255;
         }
       }
@@ -85,90 +69,85 @@ function applySoftOutline(srcCanvas, fallbackHex = '#593d42') {
   return c;
 }
 
-// 파스텔 소프트 9종 팔레트 (레퍼런스 시트 색감 그대로!)
 const PASTEL_PALETTES = {
-  // 🦊 클로드족 (따뜻한 살구·여우·크림 파스텔!)
   claude_architect: {
     o: '#5e3c38',
-    H: '#ffd8a8', h: '#f2a266', m: '#db7d48', d: '#b55936', // 레퍼런스 4행4열 주황 여우 컬러!
-    S: '#ffebd6', s: '#f0cbb0', b: '#f7aba6', w: '#fffaf5',
-    eTop: '#9c362e', eBot: '#e37754', // 보석 같은 투톤 호박 눈!
-    C: '#6b82b8', c: '#4d6296', k: '#364673', a: '#f06c6c',
-    P: '#52445e', p: '#3b3045', g: '#ffd670', t: '#7dd3fc'
+    H: '#ffe0b5', h: '#f5a96b', m: '#de814b', d: '#b85b37',
+    S: '#ffedd9', s: '#f0ccb3', b: '#f7a8a3', w: '#fffbf5',
+    eTop: '#8f3029', eMid: '#c95742', eBot: '#f0946c',
+    C: '#6d86bd', c: '#4d6399', k: '#354573', a: '#f06c6c',
+    P: '#52445e', p: '#392e42', g: '#ffd873', t: '#7dd3fc'
   },
   claude_knight: {
     o: '#5e393b',
-    H: '#ffe6c7', h: '#f7c58b', m: '#de9f62', d: '#b87644', // 레퍼런스 1행1열 크림 여우 컬러!
-    S: '#ffebd6', s: '#f0cbb0', b: '#f7aba6', w: '#fff9f2',
-    eTop: '#a6333d', eBot: '#eb6e78', // 루비 투톤 눈!
-    C: '#f07c74', c: '#d45858', k: '#9e3842', a: '#e2e8f0',
-    P: '#5c4654', p: '#402f3b', g: '#ffe07d', t: '#ffffff'
+    H: '#ffebd1', h: '#f7c88e', m: '#e0a265', d: '#ba7845',
+    S: '#ffedd9', s: '#f0ccb3', b: '#f7a8a3', w: '#fffaf2',
+    eTop: '#9c2d38', eMid: '#d4505e', eBot: '#f58c96',
+    C: '#f28078', c: '#d65a5a', k: '#9e3842', a: '#e2e8f0',
+    P: '#5c4654', p: '#402f3b', g: '#ffe280', t: '#ffffff'
   },
   claude_scholar: {
     o: '#573c36',
-    H: '#d9a482', h: '#b57b5c', m: '#945b42', d: '#6e4030', // 레퍼런스 5행2열 안경 브라운 컬러!
-    S: '#ffedd9', s: '#f0ccb3', b: '#f7aba6', w: '#fffdf7',
-    eTop: '#3e7844', eBot: '#7ac771', // 에메랄드 안경 눈!
-    C: '#f0d4b1', c: '#d4b087', k: '#a6825d', a: '#6e4f3a',
-    P: '#594847', p: '#3d3030', g: '#f5b951', t: '#fff3d6'
+    H: '#e0ae8b', h: '#ba8060', m: '#995f44', d: '#734332',
+    S: '#ffefe0', s: '#f0ccb3', b: '#f7a8a3', w: '#fffdf7',
+    eTop: '#336e3b', eMid: '#59a359', eBot: '#94db84',
+    C: '#f2d7b6', c: '#d6b289', k: '#a8845e', a: '#6e4f3a',
+    P: '#594847', p: '#3d3030', g: '#f5bc54', t: '#fff3d6'
   },
-
-  // ✨ 제미나이족 (파스텔 스카이·라벤더·코튼캔디!)
   gemini_mage: {
     o: '#423c63',
-    H: '#b8ecff', h: '#78c6ff', m: '#549ee8', d: '#3d74bd', // 레퍼런스 1행4열 스카이 단발 컬러!
-    S: '#fff0e6', s: '#edd0c7', b: '#f7adc0', w: '#ffffff',
-    eTop: '#7a3eb8', eBot: '#c77dff', // 보라 보석 눈!
-    C: '#8b9eff', c: '#6578e0', k: '#4755ad', a: '#e2d4ff',
+    H: '#c2f0ff', h: '#7ccaff', m: '#56a1eb', d: '#3d75bf',
+    S: '#fff1e8', s: '#edd0c7', b: '#f7abc0', w: '#ffffff',
+    eTop: '#6c32ab', eMid: '#9f5ce0', eBot: '#d99eff',
+    C: '#8fa2ff', c: '#677be3', k: '#4755ad', a: '#e5d6ff',
     P: '#474775', p: '#313157', g: '#a6e3ff', t: '#ffffff'
   },
   gemini_ranger: {
     o: '#3c4d66',
-    H: '#d6f9ff', h: '#96e4f7', m: '#6cc4e0', d: '#4c99ba', // 레퍼런스 3행5열 파스텔 트윈테일 민트-스카이!
-    S: '#fff0e6', s: '#edd0c7', b: '#f7adc0', w: '#f5fcff',
-    eTop: '#357ab8', eBot: '#7cc7ff',
-    C: '#78d9a6', c: '#52b886', k: '#3a8c67', a: '#8ce0ff',
+    H: '#dcfbff', h: '#99e6f7', m: '#6ec6e3', d: '#4d9bbd',
+    S: '#fff1e8', s: '#edd0c7', b: '#f7abc0', w: '#f5fcff',
+    eTop: '#2c6ead', eMid: '#54a2eb', eBot: '#99d9ff',
+    C: '#7cdca9', c: '#54ba88', k: '#3a8c67', a: '#8ce0ff',
     P: '#4d5d73', p: '#344154', g: '#ffe885', t: '#d6f5ff'
   },
   gemini_alchemist: {
     o: '#593b5c',
-    H: '#ffc7e2', h: '#ff94c8', m: '#e66ca8', d: '#ba4b84', // 레퍼런스 2행4열 핑크 웨이브 컬러!
-    S: '#fff0e6', s: '#edd0c7', b: '#f7adc0', w: '#fff7fb',
-    eTop: '#b03a68', eBot: '#ff80ab',
-    C: '#c9a6f7', c: '#a47ce0', k: '#7a55b8', a: '#ffe680',
+    H: '#ffd1e8', h: '#ff99cc', m: '#e870ab', d: '#bd4d87',
+    S: '#fff1e8', s: '#edd0c7', b: '#f7abc0', w: '#fff7fb',
+    eTop: '#a33160', eMid: '#de5b8d', eBot: '#ff9ec2',
+    C: '#cca9fa', c: '#a67ee3', k: '#7a55b8', a: '#ffe680',
     P: '#54416e', p: '#3a2b4f', g: '#ff85b3', t: '#e8d4ff'
   },
-
-  // 🤖 코덱스족 (파스텔 민트·세이지·포레스트!)
   codex_gunner: {
     o: '#2f4a45',
-    H: '#b3f2dc', h: '#72d4b8', m: '#4eb399', d: '#368776', // 레퍼런스 4행3열 민트 보브컷+미니햇!
-    S: '#fce8d9', s: '#e8c7b3', b: '#f5a9a9', w: '#f5fffc',
-    eTop: '#2b6e78', eBot: '#5cc7d6',
-    C: '#526175', c: '#3a4659', k: '#262f3d', a: '#7ef2b8',
+    H: '#bdf5e1', h: '#75d6bb', m: '#50b59b', d: '#368a78',
+    S: '#fce9da', s: '#e8c7b3', b: '#f5a7a7', w: '#f5fffc',
+    eTop: '#23616b', eMid: '#439ead', eBot: '#7ee0ed',
+    C: '#546478', c: '#3b485c', k: '#262f3d', a: '#7ef2b8',
     P: '#3c4a57', p: '#27323d', g: '#7ef2b8', t: '#fff2a6'
   },
   codex_guardian: {
     o: '#2f4a42',
-    H: '#99d9b4', h: '#62ad85', m: '#458a68', d: '#2f664d', // 레퍼런스 3행3열 포레스트 캣이어!
-    S: '#f5dcc8', s: '#deb99e', b: '#f2a49b', w: '#f2fff9',
-    eTop: '#b34d34', eBot: '#f08c5b',
-    C: '#7ee0c8', c: '#52baa4', k: '#368c7d', a: '#ffe27a',
+    H: '#a3deb9', h: '#65b088', m: '#468c6a', d: '#2f694f',
+    S: '#f5ddc9', s: '#deb99e', b: '#f2a49b', w: '#f2fff9',
+    eTop: '#a6432b', eMid: '#de7349', eBot: '#ffb37d',
+    C: '#82e3cb', c: '#54bca6', k: '#368c7d', a: '#ffe27a',
     P: '#3e5257', p: '#29383d', g: '#7dd3fc', t: '#ccf7ed'
   },
   codex_mechanic: {
     o: '#3d4d32',
-    H: '#d4f291', h: '#9fd968', m: '#79b84b', d: '#548c34', // 레퍼런스 4행1열 연두 숏컷!
-    S: '#fae6d4', s: '#e6c5ad', b: '#f5a9a9', w: '#fafff2',
-    eTop: '#3e733b', eBot: '#7ed16b',
-    C: '#64758a', c: '#48576b', k: '#313c4d', a: '#ffe070',
+    H: '#daf59a', h: '#a2db6b', m: '#7cba4d', d: '#558f34',
+    S: '#fae7d6', s: '#e6c5ad', b: '#f5a7a7', w: '#fafff2',
+    eTop: '#336630', eMid: '#5ba350', eBot: '#99e082',
+    C: '#66788d', c: '#4a596e', k: '#313c4d', a: '#ffe070',
     P: '#574a42', p: '#3d332d', g: '#7dd3fc', t: '#e2e8f0'
   }
 };
 
-function drawPastelCuteChibi(raceKey, clsKey, view, frame) {
+function drawHiResCuteChibi(raceKey, clsKey, view, frame) {
   const p = PASTEL_PALETTES[`${raceKey}_${clsKey}`] || PASTEL_PALETTES.codex_gunner;
   const { c, g } = makeCanvas(W, H);
+
   const px = (x, y, col) => {
     const rx = Math.round(x);
     const ry = Math.round(y);
@@ -180,215 +159,323 @@ function drawPastelCuteChibi(raceKey, clsKey, view, frame) {
     g.fillStyle = col;
     g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   };
+  const disc = (cx, cy, rx, ry, col) => {
+    const x0 = Math.floor(cx - rx);
+    const x1 = Math.ceil(cx + rx);
+    const y0 = Math.floor(cy - ry);
+    const y1 = Math.ceil(cy + ry);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) px(x, y, col);
+      }
+    }
+  };
+  // 뾰족한 머리카락 가닥 (위에서 아래로 가늘어지는 곡선 픽셀!)
+  const strand = (x, y, w, len, tilt, col, tipCol) => {
+    for (let i = 0; i < len; i++) {
+      const cw = Math.max(1, Math.round(w * (1 - i / (len + 1))));
+      const cxOff = Math.round((i / len) * tilt);
+      rect(x + cxOff - Math.floor(cw / 2), y + i, cw, 1, i >= len - 2 ? tipCol : col);
+    }
+  };
 
   const bob = frame === 'walk1' ? -1 : 0;
-  const legL = frame === 'walk1' ? -1 : frame === 'walk2' ? 1 : 0;
+  const legL = frame === 'walk1' ? -2 : frame === 'walk2' ? 2 : 0;
   const legR = -legL;
-  const armS = frame === 'attack' ? -2 : (frame === 'walk1' ? 1 : 0);
+  const armS = frame === 'attack' ? -3 : (frame === 'walk1' ? 2 : 0);
 
-  const cx = 11; // 중앙
-  const hy = 7 + bob; // 동글동글 모찌 머리 (행 7..17)
-  const by = 19 + bob; // 아담하고 귀여운 상체 (행 19..25)
+  const cx = 23;
+  const hy = 23 + bob; // 머리 중심 Y
+  const by = 37 + bob; // 상체 시작 Y
 
-  // ── 1. 뒷레이어: 폭신한 뒷머리(트윈테일/장발/웨이브) & 여우 꼬리 ──
+  // ── 1. 뒷레이어: 폭신한 뒷머리(웨이브/트윈테일) & 꼬리 & 망토 ──
   if (raceKey === 'claude') {
-    rect(view === 'right' ? 3 : 4, 22 + bob, 4, 3, p.h);
-    rect(view === 'right' ? 2 : 3, 21 + bob, 2, 2, p.w);
+    const tx = view === 'right' ? cx - 12 : cx - 10;
+    disc(tx, 46 + bob, 5.5, 3.8, p.h);
+    disc(tx - 2, 45 + bob, 3.2, 2.5, p.w);
+    px(tx - 3, 44 + bob, '#ffffff');
   }
+
   if (clsKey === 'mage' || clsKey === 'alchemist' || clsKey === 'scholar') {
-    // 폭신한 웨이브/장발 뒷머리
-    rect(cx - 6, hy + 4, 13, 10, p.m);
-    rect(cx - 7, hy + 7, 2, 6, p.h);
-    rect(cx + 6, hy + 7, 2, 6, p.h);
-    px(cx - 7, hy + 12, p.d);
-    px(cx + 7, hy + 12, p.d);
+    // 풍성한 웨이브 뒷머리 (좌우 곡선 퍼짐!)
+    const shift = view === 'right' ? -3 : 0;
+    disc(cx + shift, hy + 8, 13.5, 11.5, p.m);
+    disc(cx + shift - 8, hy + 13, 5.0, 5.5, p.h);
+    disc(cx + shift + 8, hy + 13, 5.0, 5.5, p.h);
+    disc(cx + shift - 9, hy + 16, 3.5, 3.5, p.d);
+    disc(cx + shift + 9, hy + 16, 3.5, 3.5, p.d);
   } else if (clsKey === 'ranger') {
-    // 레퍼런스 3행5열 스타일 양갈래 트윈테일!
-    rect(cx - 8, hy + 7, 3, 5, p.h);
-    rect(cx - 9, hy + 10, 2, 3, p.m);
-    px(cx - 7, hy + 7, p.g); // 노란 머리끈!
-    rect(cx + 6, hy + 7, 3, 5, p.h);
-    rect(cx + 8, hy + 10, 2, 3, p.m);
-    px(cx + 7, hy + 7, p.g);
+    // 찰랑이는 양갈래 트윈테일 + 노란 리본!
+    const drawTail = (tx, dir) => {
+      disc(tx, hy + 7, 4.5, 5.5, p.h);
+      disc(tx + dir * 2, hy + 13, 4.0, 5.5, p.m);
+      disc(tx + dir * 3, hy + 17, 2.5, 2.5, p.d);
+      rect(tx - dir, hy + 3, 3, 3, p.g);
+    };
+    if (view === 'right') {
+      drawTail(cx - 12, -1);
+      drawTail(cx - 6, -1);
+    } else {
+      drawTail(cx - 12, -1);
+      drawTail(cx + 12, 1);
+    }
   }
 
-  // ── 2. 슬림하고 귀여운 다리 & 구두 ──
-  rect(cx - 3, 25 + legL, 3, 4, p.P);
-  rect(cx - 3, 28 + legL, 3, 2, p.p);
-  rect(cx + 1, 25 + legR, 3, 4, p.P);
-  rect(cx + 1, 28 + legR, 3, 2, p.p);
+  if (clsKey === 'knight' || clsKey === 'mage') {
+    const shift = view === 'right' ? -2 : 0;
+    disc(cx + shift, by + 10, 9.5, 9.0, p.k);
+    disc(cx + shift, by + 9, 8.2, 7.8, p.c);
+  }
 
-  // ── 3. 아담하고 세련된 상체 의상 (폭 8px 슬림!) ──
-  rect(cx - 4, by, 9, 7, p.c);
-  rect(cx - 3, by, 7, 2, p.C);
-  rect(cx - 4, by + 6, 9, 1, p.k);
+  // ── 2. 아담하고 날씬한 다리 & 구두 (전신 레퍼런스 비율!) ──
+  const lx = view === 'right' ? cx - 3 : cx - 4;
+  const rx = view === 'right' ? cx + 2 : cx + 3;
+  // 왼다리
+  rect(lx - 1, 49 + legL, 4, 8, p.P);
+  rect(lx - 1, 55 + legL, 4, 3, p.p);
+  px(lx, 55 + legL, p.w);
+  // 오른다리
+  rect(rx - 1, 49 + legR, 4, 8, p.P);
+  rect(rx - 1, 55 + legR, 4, 3, p.p);
+  px(rx, 55 + legR, p.w);
 
+  // ── 3. 아담하고 세련된 상체 의상 (머리보다 좁은 귀여운 치비 몸통!) ──
+  // 뒤쪽 팔 (측면일 때 몸통 뒤로!)
+  if (view === 'right') {
+    rect(cx + 4, by + 3 - armS, 3, 8, p.k);
+    disc(cx + 5, by + 11 - armS, 2.0, 2.0, p.s);
+  }
+
+  // 상체 튜닉/자켓/원피스
+  disc(cx, by + 6, 7.5, 6.8, p.c);
+  rect(cx - 6, by + 3, 13, 10, p.c);
+  rect(cx - 5, by + 1, 11, 3, p.C);
+  rect(cx - 7, by + 11, 15, 2, p.k); // 살짝 퍼지는 밑단 주름!
+  rect(cx - 5, by + 11, 11, 1, p.C);
+
+  // 클래스별 의상 디테일
   if (clsKey === 'architect') {
     if (view !== 'back') {
-      rect(cx - 1, by, 3, 5, p.w);
-      rect(cx, by + 1, 1, 4, p.a);
+      const fx = view === 'right' ? cx + 1 : cx;
+      rect(fx - 2, by + 1, 5, 9, p.w);
+      rect(fx, by + 2, 1, 7, p.a);
+      rect(fx + 3, by + 5, 2, 3, p.t);
     }
   } else if (clsKey === 'knight' || clsKey === 'guardian') {
-    rect(cx - 3, by + 1, 7, 4, p.a);
-    rect(cx - 2, by + 1, 5, 1, p.w);
-    px(cx, by + 2, p.g);
+    rect(cx - 5, by + 2, 11, 7, p.a);
+    rect(cx - 4, by + 2, 9, 2, p.w);
+    rect(cx - 1, by + 4, 3, 4, p.g);
   } else if (clsKey === 'alchemist' || clsKey === 'scholar') {
     if (view !== 'back') {
-      rect(cx - 2, by + 1, 5, 5, p.w);
-      rect(cx - 1, by, 3, 2, p.a);
+      const fx = view === 'right' ? cx + 1 : cx;
+      rect(fx - 3, by + 2, 7, 9, p.w);
+      rect(fx - 2, by + 1, 5, 2, p.a);
     }
   } else if (clsKey === 'ranger') {
-    rect(cx - 4, by, 9, 2, p.a);
+    rect(cx - 6, by + 1, 13, 3, p.a);
+    rect(cx - 2, by + 3, 5, 4, p.a);
   } else if (clsKey === 'mechanic') {
     if (view !== 'back') {
-      rect(cx - 2, by, 1, 5, p.a);
-      rect(cx + 2, by, 1, 5, p.a);
-      rect(cx - 4, by + 5, 9, 1, '#925a38');
+      rect(cx - 3, by + 1, 2, 9, p.a);
+      rect(cx + 2, by + 1, 2, 9, p.a);
+      rect(cx - 6, by + 9, 13, 2, '#925a38');
+      rect(cx - 1, by + 9, 3, 2, '#ffe070');
     }
   } else if (clsKey === 'gunner') {
-    if (view !== 'back') rect(cx, by + 1, 1, 5, p.a);
+    if (view !== 'back') {
+      const fx = view === 'right' ? cx + 1 : cx;
+      rect(fx - 1, by + 2, 3, 8, p.a);
+      rect(fx, by + 2, 1, 8, p.k);
+    }
   }
 
-  // 귀여운 팔 & 작은 손
-  rect(cx - 6, by + 1 + armS, 2, 4, p.c);
-  rect(cx - 6, by + 5 + armS, 2, 2, p.S);
-  rect(cx + 5, by + 1 - armS, 2, 4, p.c);
-  rect(cx + 5, by + 5 - armS, 2, 2, p.S);
-
-  // ── 4. 레퍼런스 핵심: 동글동글 파스텔 모찌 머리 (입 생략 + 2x2 투톤 보석 눈 + 볼 홍조!) ──
-  if (view === 'back') {
-    rect(cx - 5, hy + 1, 11, 10, p.h);
-    rect(cx - 4, hy, 9, 2, p.H);
-    rect(cx - 5, hy + 9, 11, 2, p.m);
-  } else if (view === 'right') {
-    rect(cx - 4, hy + 3, 9, 8, p.S);
-    rect(cx - 3, hy + 10, 7, 1, p.s);
-    // 측면 2x2 투톤 보석 눈
-    px(cx + 2, hy + 7, p.eTop); px(cx + 3, hy + 7, p.eTop);
-    px(cx + 2, hy + 8, p.eBot); px(cx + 3, hy + 8, p.eBot);
-    px(cx + 1, hy + 9, p.b);
-    // 폭신한 측면 헤어
-    rect(cx - 6, hy + 1, 11, 5, p.h);
-    rect(cx - 4, hy, 8, 2, p.H);
-    rect(cx - 6, hy + 5, 6, 6, p.h);
-    rect(cx - 6, hy + 9, 5, 2, p.m);
-    px(cx + 4, hy + 5, p.h);
+  // 앞쪽 팔 & 작은 손
+  if (view === 'right') {
+    rect(cx - 5, by + 3 + armS, 4, 8, p.C);
+    disc(cx - 3, by + 11 + armS, 2.2, 2.0, p.S);
   } else {
-    // 모찌 얼굴 윤곽 (가로 10px, 둥글게 모서리 1px 컷!)
-    rect(cx - 5, hy + 3, 11, 7, p.S);
-    rect(cx - 4, hy + 10, 9, 1, p.S);
-    rect(cx - 3, hy + 10, 7, 1, p.s); // 부드러운 턱 그림자
-    // 귀
-    px(cx - 6, hy + 7, p.s);
-    px(cx + 6, hy + 7, p.s);
-    // 양볼 1x1 복숭아 홍조 (레퍼런스 감성!)
-    px(cx - 4, hy + 9, p.b);
-    px(cx + 4, hy + 9, p.b);
+    rect(cx - 9, by + 3 + armS, 3, 8, p.c);
+    disc(cx - 8, by + 11 + armS, 2.2, 2.0, p.S);
+    rect(cx + 7, by + 3 - armS, 3, 8, p.c);
+    disc(cx + 8, by + 11 - armS, 2.2, 2.0, p.S);
+  }
 
-    // 2x2 투톤 보석 눈 (입 없음! 아래쪽에 모여 있어 극강 귀여움!)
+  // ── 4. 촘촘한 48x64 모찌 얼굴 & 입체 헤어 (정면 / 입체 3/4 측면 / 후면!) ──
+  const drawJewelEye = (ex, ey) => {
+    // 4x5 초롱초롱한 3톤 보석 눈 + 2개 캐치라이트!
+    rect(ex, ey, 4, 2, p.eTop);
+    rect(ex, ey + 2, 4, 2, p.eMid);
+    rect(ex + 1, ey + 4, 2, 1, p.eBot);
+    rect(ex, ey, 2, 2, '#ffffff');
+    px(ex + 3, ey + 3, '#ffffff');
+  };
+
+  if (view === 'back') {
+    // 풍성한 둥근 뒤통수 + 레이어드 뒷머리 결!
+    disc(cx, hy, 12.5, 11.2, p.h);
+    disc(cx, hy - 3, 10.5, 6.5, p.H);
+    disc(cx, hy + 5, 11.8, 6.5, p.h);
+    rect(cx - 9, hy + 9, 19, 3, p.m);
+    strand(cx - 7, hy + 7, 4, 6, -1, p.m, p.d);
+    strand(cx, hy + 8, 5, 6, 0, p.m, p.d);
+    strand(cx + 7, hy + 7, 4, 6, 1, p.m, p.d);
+  } else if (view === 'right') {
+    // ★ 입체 3/4 측면(옆모습): 수직 반갈라짐 완전 폐기!
+    // 1) 뒤통수 풍성한 둥근 볼륨
+    disc(cx - 3, hy - 1, 11.5, 10.5, p.h);
+    disc(cx - 5, hy + 4, 9.5, 7.5, p.m);
+    // 2) 앞쪽으로 살짝 나온 둥근 볼·얼굴 윤곽 (이마->볼->턱선 곡선!)
+    disc(cx + 3, hy + 3, 8.8, 8.2, p.S);
+    disc(cx + 6, hy + 5, 5.2, 4.5, p.S); // 귀여운 볼살 돌출!
+    disc(cx + 2, hy + 10, 7.2, 2.2, p.s); // 부드러운 턱 음영
+    // 3) 입체 3/4 눈 (앞쪽 큰 눈 + 반대편 살짝 보이는 작은 눈!)
+    drawJewelEye(cx + 4, hy + 2);
+    rect(cx + 10, hy + 3, 2, 4, p.eTop);
+    px(cx + 10, hy + 3, '#ffffff');
+    px(cx + 11, hy + 6, p.eBot);
+    // 복숭아 볼 홍조
+    rect(cx + 2, hy + 7, 3, 2, p.b);
+    // 4) 윗머리 크라운 + 엔젤링 하이라이트 + 이마 위로 흐르는 입체 앞머리!
+    disc(cx - 1, hy - 5, 12.2, 6.8, p.h);
+    disc(cx - 2, hy - 7, 9.5, 4.2, p.H);
+    // 엔젤링 반짝임 아치
+    rect(cx - 7, hy - 7, 5, 2, p.H);
+    rect(cx + 1, hy - 8, 5, 2, p.H);
+    // 이마 앞쪽으로 자연스럽게 갈라져 내리는 앞머리 가닥들
+    strand(cx + 3, hy - 4, 5, 7, 2, p.h, p.m);
+    strand(cx + 8, hy - 3, 4, 6, 3, p.h, p.m);
+    // 5) 귀 앞쪽으로 S자 곡선으로 흐르는 입체 옆머리 (얼굴과 뒤통수를 자연스럽게 연결!)
+    disc(cx - 2, hy + 3, 4.2, 6.5, p.h);
+    strand(cx - 1, hy + 4, 5, 10, 2, p.h, p.m);
+    strand(cx - 6, hy + 5, 5, 9, -2, p.m, p.d);
+    // 귀 살짝 보이기
+    disc(cx - 3, hy + 5, 1.8, 2.2, p.s);
+  } else {
+    // ★ 정면: 동글동글 파스텔 모찌 얼굴 (입 생략 + 4x5 투톤 보석 눈 + 5가닥 곡선 앞머리!)
+    disc(cx, hy + 3, 11.2, 9.2, p.S);
+    disc(cx, hy + 10.5, 8.8, 2.2, p.s); // 부드러운 턱 그림자
+    disc(cx, hy + 2, 10.4, 8.2, p.S);
+    // 귀
+    disc(cx - 11, hy + 4, 2.0, 2.5, p.s);
+    disc(cx + 11, hy + 4, 2.0, 2.5, p.s);
+    // 양볼 복숭아 홍조
+    rect(cx - 9, hy + 7, 3, 2, p.b);
+    rect(cx + 7, hy + 7, 3, 2, p.b);
+    // 4x5 투톤 보석 눈 좌/우 (아래쪽에 배치해 극강 귀여움!)
     if (frame === 'attack') {
-      // 공격 시 반짝이는 `> <` 또는 힘준 눈!
-      rect(cx - 3, hy + 7, 2, 1, p.eTop); px(cx - 3, hy + 8, p.eBot); px(cx - 2, hy + 8, '#ffffff');
-      rect(cx + 2, hy + 7, 2, 1, p.eTop); px(cx + 2, hy + 8, '#ffffff'); px(cx + 3, hy + 8, p.eBot);
+      rect(cx - 7, hy + 3, 4, 2, p.eTop); rect(cx - 7, hy + 5, 4, 2, p.eBot); rect(cx - 7, hy + 3, 2, 2, '#ffffff');
+      rect(cx + 4, hy + 3, 4, 2, p.eTop); rect(cx + 4, hy + 5, 4, 2, p.eBot); rect(cx + 4, hy + 3, 2, 2, '#ffffff');
     } else {
-      px(cx - 3, hy + 7, p.eTop); px(cx - 2, hy + 7, p.eTop);
-      px(cx - 3, hy + 8, p.eBot); px(cx - 2, hy + 8, p.eBot);
-      px(cx + 2, hy + 7, p.eTop); px(cx + 3, hy + 7, p.eTop);
-      px(cx + 2, hy + 8, p.eBot); px(cx + 3, hy + 8, p.eBot);
+      drawJewelEye(cx - 7, hy + 2);
+      drawJewelEye(cx + 4, hy + 2);
     }
 
-    // 폭신한 윗머리 크라운 + 부드러운 파스텔 하이라이트 + 뾰족 M자 앞머리 3가닥!
-    rect(cx - 6, hy + 2, 13, 4, p.h);
-    rect(cx - 5, hy + 1, 11, 2, p.h);
-    rect(cx - 4, hy, 9, 2, p.H);
-    rect(cx - 3, hy + 2, 3, 1, p.H);
-    rect(cx + 1, hy + 2, 3, 1, p.H);
+    // 폭신한 윗머리 크라운 + 엔젤링 하이라이트 밴드
+    disc(cx, hy - 5, 12.8, 7.2, p.h);
+    disc(cx, hy - 7, 10.5, 4.5, p.H);
+    rect(cx - 8, hy - 7, 5, 2, p.H);
+    rect(cx - 1, hy - 8, 5, 2, p.H);
+    rect(cx + 5, hy - 7, 4, 2, p.H);
     // 정수리 귀여운 바보털
-    px(cx, hy - 1, p.H);
-    // 폭신하게 얼굴을 감싸는 옆머리 (끝이 살짝 안으로 말림!)
-    rect(cx - 6, hy + 5, 2, 5, p.h);
-    px(cx - 5, hy + 10, p.m);
-    rect(cx + 5, hy + 5, 2, 5, p.h);
-    px(cx + 5, hy + 10, p.m);
-    // 뾰족 앞머리 3가닥 (레퍼런스 시트 특유의 M자 뱅!)
-    px(cx - 4, hy + 6, p.m);
-    rect(cx - 1, hy + 5, 3, 2, p.h);
-    px(cx, hy + 7, p.m);
-    px(cx + 4, hy + 6, p.m);
+    strand(cx, hy - 14, 2, 4, 2, p.H, p.h);
+    // 얼굴을 폭신하게 감싸는 좌우 옆머리 곡선
+    strand(cx - 11, hy - 2, 5, 14, -1, p.h, p.m);
+    strand(cx + 11, hy - 2, 5, 14, 1, p.h, p.m);
+    // 뾰족 5가닥 곡선 앞머리 (레퍼런스 시트 특유의 정교한 뱅!)
+    strand(cx - 8, hy - 3, 4, 7, -1, p.h, p.m);
+    strand(cx - 4, hy - 3, 4, 6, 0, p.h, p.m);
+    strand(cx, hy - 3, 5, 8, 0, p.h, p.m);
+    strand(cx + 4, hy - 3, 4, 6, 0, p.h, p.m);
+    strand(cx + 8, hy - 3, 4, 7, 1, p.h, p.m);
   }
 
-  // ── 5. 종족·클래스별 초귀여운 머리 장식 (레퍼런스 시트 오마주!) ──
+  // ── 5. 종족·클래스별 초귀여운 머리 장식 ──
+  const earShift = view === 'right' ? -1 : 0;
   if (raceKey === 'claude') {
-    // 1행1열 / 4행4열 스타일 둥글고 폭신한 여우/고양이 귀!
-    rect(cx - 6, hy - 1, 4, 3, p.h);
-    rect(cx - 5, hy - 2, 2, 2, p.H);
-    px(cx - 5, hy, p.w);
-    rect(cx + 3, hy - 1, 4, 3, p.h);
-    rect(cx + 4, hy - 2, 2, 2, p.H);
-    px(cx + 5, hy, p.w);
+    // 둥글고 폭신한 여우 귀 좌/우
+    const drawFoxEar = (ex, flip) => {
+      for (let i = 0; i < 8; i++) {
+        const w = Math.max(2, 8 - i);
+        rect(ex + (flip ? i * 0.4 : -w + 2), hy - 9 - i, w, 1, i > 5 ? p.H : p.h);
+        if (i >= 1 && i <= 4) rect(ex + (flip ? i * 0.4 + 1 : -w + 4), hy - 9 - i, Math.max(1, w - 4), 1, p.w);
+      }
+    };
+    drawFoxEar(cx - 6 + earShift, false);
+    drawFoxEar(cx + 6 + earShift, true);
   } else if (raceKey === 'gemini') {
     if (clsKey === 'alchemist') {
-      // 2행4열 스타일 토끼 귀 머리띠/리본!
-      rect(cx - 3, hy - 3, 2, 4, p.w); px(cx - 2, hy - 2, p.h);
-      rect(cx + 2, hy - 3, 2, 4, p.w); px(cx + 2, hy - 2, p.h);
+      // 귀여운 토끼 귀 머리띠
+      disc(cx - 4 + earShift, hy - 14, 2.5, 5.5, p.w);
+      disc(cx - 4 + earShift, hy - 14, 1.2, 3.5, p.h);
+      disc(cx + 4 + earShift, hy - 14, 2.5, 5.5, p.w);
+      disc(cx + 4 + earShift, hy - 14, 1.2, 3.5, p.h);
     } else if (clsKey === 'mage') {
-      // 2행1열 스타일 작은 황금 티아라 + 별빛!
-      rect(cx - 2, hy - 2, 5, 2, '#ffe07d');
-      px(cx, hy - 3, '#ffffff');
+      // 작은 황금 티아라 + 보석
+      rect(cx - 5 + earShift, hy - 12, 11, 3, '#ffe07d');
+      rect(cx - 1 + earShift, hy - 15, 3, 4, '#fff6c2');
+      px(cx + earShift, hy - 13, '#7dd3fc');
     } else {
-      // 1행4열 스타일 상단 빨간 리본/핀!
-      rect(cx - 2, hy - 2, 5, 2, '#f06c7a');
-      px(cx, hy - 1, '#ffd670');
+      // 상단 코랄 리본
+      disc(cx - 3 + earShift, hy - 12, 3.2, 2.2, '#f06c7a');
+      disc(cx + 3 + earShift, hy - 12, 3.2, 2.2, '#f06c7a');
+      rect(cx - 1 + earShift, hy - 13, 3, 2, '#ffd670');
     }
   } else {
     if (clsKey === 'gunner') {
-      // 4행3열 스타일 비스듬한 미니 탑햇!
-      rect(cx + 1, hy - 3, 5, 3, '#3c4a57');
-      rect(cx, hy - 1, 7, 1, '#7ef2b8');
+      // 비스듬한 미니 탑햇 + 민트 리본
+      rect(cx + 1 + earShift, hy - 17, 9, 6, '#3c4a57');
+      rect(cx - 1 + earShift, hy - 12, 13, 2, '#546478');
+      rect(cx + 1 + earShift, hy - 13, 9, 2, '#7ef2b8');
     } else if (clsKey === 'guardian') {
-      // 3행3열 스타일 폭신한 캣-메카 귀!
-      rect(cx - 6, hy - 1, 3, 3, p.h); px(cx - 5, hy, p.a);
-      rect(cx + 4, hy - 1, 3, 3, p.h); px(cx + 5, hy, p.a);
+      // 포레스트 캣-메카 귀
+      disc(cx - 9 + earShift, hy - 10, 3.8, 3.8, p.h);
+      disc(cx - 9 + earShift, hy - 10, 1.8, 2.0, p.a);
+      disc(cx + 9 + earShift, hy - 10, 3.8, 3.8, p.h);
+      disc(cx + 9 + earShift, hy - 10, 1.8, 2.0, p.a);
     } else {
-      // 이마에 얹은 파스텔 하늘 고글!
-      rect(cx - 4, hy + 2, 3, 2, p.g); px(cx - 3, hy + 2, '#ffffff');
-      rect(cx + 2, hy + 2, 3, 2, p.g); px(cx + 3, hy + 2, '#ffffff');
+      // 이마 파스텔 하늘 고글
+      disc(cx - 5 + earShift, hy - 5, 3.2, 2.5, p.g);
+      px(cx - 6 + earShift, hy - 6, '#ffffff');
+      disc(cx + 5 + earShift, hy - 5, 3.2, 2.5, p.g);
+      px(cx + 4 + earShift, hy - 6, '#ffffff');
+      rect(cx - 2 + earShift, hy - 5, 5, 1, p.a);
     }
   }
 
-  // 리서처 동그란 안경 (5행2열 스타일!)
+  // 리서처 동그란 안경
   if (clsKey === 'scholar' && view === 'front') {
-    rect(cx - 4, hy + 6, 4, 1, p.a); rect(cx - 4, hy + 9, 4, 1, p.a);
-    rect(cx + 1, hy + 6, 4, 1, p.a); rect(cx + 1, hy + 9, 4, 1, p.a);
-    px(cx, hy + 7, p.a);
+    rect(cx - 8, hy + 1, 6, 1, p.a); rect(cx - 8, hy + 7, 6, 1, p.a);
+    rect(cx - 8, hy + 2, 1, 5, p.a); rect(cx - 3, hy + 2, 1, 5, p.a);
+    rect(cx + 3, hy + 1, 6, 1, p.a); rect(cx + 3, hy + 7, 6, 1, p.a);
+    rect(cx + 3, hy + 2, 1, 5, p.a); rect(cx + 8, hy + 2, 1, 5, p.a);
+    rect(cx - 2, hy + 4, 5, 1, p.a);
   }
 
-  // ── 6. 클래스별 귀여운 소품/무기 ──
-  const wx = cx + 7;
-  const wy = by + (frame === 'attack' ? -3 : 0);
+  // ── 6. 클래스별 소품/무기 ──
+  const wx = view === 'right' ? cx + 9 : cx + 11;
+  const wy = by + (frame === 'attack' ? -5 : 0);
   if (clsKey === 'architect') {
-    rect(wx, wy - 1, 2, 7, p.g); px(wx, wy - 2, '#ffffff');
+    rect(wx, wy - 2, 3, 13, p.g); rect(wx, wy - 5, 3, 3, '#ffffff');
   } else if (clsKey === 'knight') {
-    rect(wx, wy - 5, 2, 10, '#f8fafc'); rect(wx - 1, wy + 3, 4, 2, p.g);
+    rect(wx, wy - 9, 3, 17, '#f8fafc'); rect(wx - 2, wy + 5, 7, 3, p.g);
   } else if (clsKey === 'scholar') {
-    rect(wx - 1, wy + 1, 4, 5, p.g); rect(wx, wy + 2, 2, 3, p.t);
+    rect(wx - 2, wy + 2, 7, 9, p.g); rect(wx - 1, wy + 3, 5, 7, p.t);
   } else if (clsKey === 'mage') {
-    rect(wx, wy - 1, 2, 10, '#9b7be8'); rect(wx - 1, wy - 4, 4, 3, p.g); px(wx, wy - 3, '#ffffff');
+    rect(wx, wy - 2, 3, 17, '#9b7be8'); disc(wx + 1, wy - 5, 3.8, 3.8, p.g); disc(wx + 1, wy - 6, 1.8, 1.8, '#ffffff');
   } else if (clsKey === 'ranger') {
-    rect(wx, wy - 3, 2, 9, p.a);
-    if (frame === 'attack') rect(wx + 2, wy + 1, 4, 1, p.g);
+    rect(wx, wy - 6, 3, 15, p.a);
+    if (frame === 'attack') rect(wx + 3, wy + 1, 6, 2, p.g);
   } else if (clsKey === 'alchemist') {
-    rect(wx, wy - 1, 2, 9, '#d99e62'); rect(wx - 1, wy - 3, 3, 3, p.g);
+    rect(wx, wy - 2, 3, 15, '#d99e62'); disc(wx + 1, wy - 5, 3.2, 3.5, p.g);
   } else if (clsKey === 'gunner') {
-    rect(wx - 1, wy + 2, 5, 3, p.c); rect(wx, wy + 2, 4, 1, p.a);
+    rect(wx - 2, wy + 4, 8, 5, p.c); rect(wx - 1, wy + 5, 6, 2, p.a);
   } else if (clsKey === 'guardian') {
-    rect(wx - 1, wy, 4, 8, p.c); rect(wx, wy + 2, 2, 3, p.a);
+    rect(wx - 2, wy, 7, 13, p.c); rect(wx, wy + 3, 3, 5, p.a);
   } else {
-    rect(wx, wy - 1, 2, 8, p.t); rect(wx - 1, wy - 3, 4, 3, p.H);
+    rect(wx, wy - 2, 3, 13, p.t); disc(wx + 1, wy - 4, 3.8, 3.0, p.H);
   }
 
-  const outlined = applySoftOutline(c, p.o);
-  return scaleCanvas(outlined, SCALE); // 48x64 초귀여운 파스텔 픽셀!
+  return applySoftOutline(c, p.o);
 }
 
 export function createChibiCharacterAtlas() {
@@ -405,9 +492,9 @@ export function createChibiCharacterAtlas() {
       const key = `${race}_${cls}`;
       atlas[key] = { front: {}, back: {}, right: {}, left: {}, portrait: '' };
       for (const f of frames) {
-        const front = drawPastelCuteChibi(race, cls, 'front', f);
-        const back = drawPastelCuteChibi(race, cls, 'back', f);
-        const right = drawPastelCuteChibi(race, cls, 'right', f);
+        const front = drawHiResCuteChibi(race, cls, 'front', f);
+        const back = drawHiResCuteChibi(race, cls, 'back', f);
+        const right = drawHiResCuteChibi(race, cls, 'right', f);
         atlas[key].front[f] = front;
         atlas[key].back[f] = back;
         atlas[key].right[f] = f === 'idle' ? front : right;
