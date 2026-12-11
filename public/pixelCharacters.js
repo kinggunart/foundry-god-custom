@@ -1,12 +1,11 @@
-// 16x18 정교한 찐 손도트 픽셀 캐릭터 엔진 (pixel-art-studio researcher / ranger / adventurer 스타일!)
-// - 굵고 깔끔한 1px 플럼-다크 외곽선(#2b1f38)
-// - 1x1 미니멀 도트 눈, 2~3톤 휴 시프팅 클러스터 셰이딩, 군더더기 없는 귀여운 비율
-// - 3대 종족(클로드 여우족 / 제미나이 정령족 / 코덱스 메카족) x 각 3클래스 = 9종 고유 헤어·모자·의상·무기
-// - 4방향(front, back, right, left) + 4프레임(idle, walk1, walk2, attack) -> 3배 정수(48x54) 선명 출력!
+// 고밀도 슬림 24x34 (SCALE=2 -> 48x68, 픽셀 수 3배 증가!) 프로 픽셀 캐릭터 엔진
+// - 통통한 비율 완전 폐기 -> 날씬한 2.6등신 (머리 12x11, 목 4x1, 슬림 몸통 8x10, 늘씬한 다리 7px!)
+// - 1px 플럼-다크 유기적 실루엣 외곽선 + 3~4톤 휴 시프팅 클러스터 셰이딩
+// - 3종족 x 3클래스 = 9명 전부 고유 헤어·의상·무기 + 4방향/4프레임
 
-const W = 16;
-const H = 18;
-const SCALE = 3; // 16x18 -> 48x54 (선명한 정수 픽셀!)
+const W = 24;
+const H = 34;
+const SCALE = 2; // 24x34 -> 48x68 선명 정수 출력!
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -32,357 +31,346 @@ function scaleCanvas(src, factor) {
   return c;
 }
 
-// 1px 자동 플럼-다크 실루엣 외곽선 (researcher/adventurer 핵심 스타일!)
-function renderGrid(grid, pal, outlineHex = '#2a1f36') {
-  const { c, g } = makeCanvas(W, H);
-  const filled = (x, y) => {
-    if (y < 0 || y >= H || x < 0 || x >= W) return false;
-    const ch = grid[y]?.[x];
-    return ch && ch !== '.';
-  };
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const ch = grid[y]?.[x] || '.';
-      if (ch !== '.') {
-        const col = pal[ch];
-        if (col) {
-          g.fillStyle = col;
-          g.fillRect(x, y, 1, 1);
-        }
-      } else if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) {
-        g.fillStyle = outlineHex;
-        g.fillRect(x, y, 1, 1);
+function applyOutline(srcCanvas, outlineHex) {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const { c, g } = makeCanvas(w, h);
+  const srcData = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = g.createImageData(w, h);
+  const d = out.data;
+
+  const or = parseInt(outlineHex.slice(1, 3), 16);
+  const og = parseInt(outlineHex.slice(3, 5), 16);
+  const ob = parseInt(outlineHex.slice(5, 7), 16);
+
+  const has = (x, y) => x >= 0 && y >= 0 && x < w && y < h && srcData[(y * w + x) * 4 + 3] > 20;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      if (srcData[idx + 3] > 20) {
+        d[idx] = srcData[idx];
+        d[idx + 1] = srcData[idx + 1];
+        d[idx + 2] = srcData[idx + 2];
+        d[idx + 3] = srcData[idx + 3];
+      } else if (has(x - 1, y) || has(x + 1, y) || has(x, y - 1) || has(x, y + 1)) {
+        d[idx] = or;
+        d[idx + 1] = og;
+        d[idx + 2] = ob;
+        d[idx + 3] = 255;
       }
     }
   }
+  g.putImageData(out, 0, 0);
   return c;
 }
 
-// 문자열 행 배열을 편집 가능한 2D 문자 배열로 변환
-function toGrid(rows) {
-  return rows.map((r) => r.padEnd(W, '.').slice(0, W).split(''));
-}
-
-function setPx(grid, x, y, ch) {
-  if (y >= 0 && y < H && x >= 0 && x < W) grid[y][x] = ch;
-}
-
-// ── 9종 클래스별 팔레트 (휴 시프팅 3톤 + 짙은 플럼 외곽선) ──
-const CLASS_PALETTES = {
-  // 🦊 클로드족 (테라코타 여우 수인)
+const PALETTES = {
   claude_architect: {
-    o: '#2a1c2b', // 외곽선/눈
-    H: '#ffad78', h: '#e36e3b', d: '#9c3b1e', // 헤어 (하이라이트/메인/섀도우)
-    S: '#ffe0c4', s: '#dfa785', // 피부 (밝음/음영)
-    w: '#ffffff', // 흰자/셔츠/귀안
-    C: '#4a6499', c: '#334873', k: '#222f4d', // 네이비 블레이저
-    a: '#ef4444', // 빨간 넥타이
-    P: '#3c3147', p: '#292133', // 바지/신발
-    g: '#ffd15c', b: '#38bdf8' // 황금 만년필 / 설계도
+    o: '#241522', H: '#ffb380', h: '#e36e3b', m: '#c24e24', d: '#8a2f18',
+    S: '#ffe3cc', s: '#e0a988', b: '#ff968a', w: '#ffffff',
+    C: '#486399', c: '#2f436e', k: '#1e2b4a', a: '#ef4444',
+    P: '#342b42', p: '#20192b', e: '#3b1814', g: '#ffd15c', t: '#38bdf8'
   },
   claude_knight: {
-    o: '#2a1c2b',
-    H: '#ff9e66', h: '#d9572b', d: '#8f2d16',
-    S: '#ffe0c4', s: '#dfa785',
-    w: '#fff3e6',
-    C: '#e85d4a', c: '#b8352a', k: '#7d1e1c', // 전사 붉은 갑옷/망토
-    a: '#cbd5e1', // 은색 흉갑/검
-    P: '#473642', p: '#2b1e29',
-    g: '#facc15', b: '#f8fafc'
+    o: '#241522', H: '#ffa36b', h: '#d9572b', m: '#b33b1b', d: '#7d2414',
+    S: '#ffe3cc', s: '#e0a988', b: '#ff968a', w: '#fff5eb',
+    C: '#e85d4a', c: '#b8352a', k: '#781d1c', a: '#cbd5e1',
+    P: '#3d2e3b', p: '#241924', e: '#3b1814', g: '#facc15', t: '#f8fafc'
   },
   claude_scholar: {
-    o: '#2a1c2b',
-    H: '#ffb685', h: '#e07a47', d: '#a14623',
-    S: '#ffe4cc', s: '#e0ad8b',
-    w: '#fff9f0',
-    C: '#e8c499', c: '#c99c6b', k: '#8f653c', // 베이지 학자 코트
-    a: '#4a6b8a', // 안경테/리본
-    P: '#4a3a3e', p: '#2e2228',
-    g: '#f59e0b', b: '#fef3c7'
+    o: '#241522', H: '#ffbc8f', h: '#e07a47', m: '#bd5a2b', d: '#8a391c',
+    S: '#ffe6d1', s: '#e0ad8b', b: '#ff9e94', w: '#fffaf2',
+    C: '#e8c499', c: '#c79765', k: '#8c6138', a: '#4a6b8a',
+    P: '#45363d', p: '#291e24', e: '#3b1814', g: '#f59e0b', t: '#fef3c7'
   },
-
-  // ✨ 제미나이족 (스타라이트 정령)
   gemini_mage: {
-    o: '#1f1c36',
-    H: '#a8d5ff', h: '#528eff', d: '#2c53b8',
-    S: '#ffefe6', s: '#dbb4b4',
-    w: '#ffffff',
-    C: '#7485ff', c: '#4854bd', k: '#2c3282', // 별자리 마법 로브
-    a: '#c4b5fd', // 라벤더 장식
-    P: '#2c2e5c', p: '#1b1d3d',
-    g: '#7dd3fc', b: '#e0f2fe'
+    o: '#18162e', H: '#add8ff', h: '#4f8eff', m: '#316be0', d: '#1e3a8a',
+    S: '#fff0e8', s: '#dab3b5', b: '#f48fb1', w: '#ffffff',
+    C: '#6e7eff', c: '#4450bd', k: '#282f7d', a: '#c4b5fd',
+    P: '#282a54', p: '#171938', e: '#182c70', g: '#7dd3fc', t: '#e0f2fe'
   },
   gemini_ranger: {
-    o: '#1f1c36',
-    H: '#8ee6ff', h: '#38bdf8', d: '#1d76b8',
-    S: '#ffefe6', s: '#dbb4b4',
-    w: '#f0f9ff',
-    C: '#4ade80', c: '#299c62', k: '#1a6646', // 레인저 튜닉 (ranger 오마주!)
-    a: '#38bdf8', // 시안 스카프
-    P: '#3b4a5e', p: '#232c3d',
-    g: '#fde047', b: '#bae6fd'
+    o: '#18162e', H: '#94ebff', h: '#38bdf8', m: '#1f8ed1', d: '#145a96',
+    S: '#fff0e8', s: '#dab3b5', b: '#f48fb1', w: '#f0f9ff',
+    C: '#4ade80', c: '#279960', k: '#166343', a: '#38bdf8',
+    P: '#344357', p: '#1f2838', e: '#182c70', g: '#fde047', t: '#bae6fd'
   },
   gemini_alchemist: {
-    o: '#1f1c36',
-    H: '#c4b5fd', h: '#8b5cf6', d: '#5b21b6',
-    S: '#ffefe6', s: '#dbb4b4',
-    w: '#fff5fa',
-    C: '#f472b6', c: '#db2777', k: '#9d174d', // 크리에이터 코트
-    a: '#fde047', // 골드 단추/리본
-    P: '#3b2b54', p: '#241838',
-    g: '#ec4899', b: '#a855f7'
+    o: '#18162e', H: '#cbbcff', h: '#8b5cf6', m: '#6d36db', d: '#4c1d95',
+    S: '#fff0e8', s: '#dab3b5', b: '#f48fb1', w: '#fff5fa',
+    C: '#f472b6', c: '#d92677', k: '#96154c', a: '#fde047',
+    P: '#37284f', p: '#201533', e: '#2d1866', g: '#ec4899', t: '#a855f7'
   },
-
-  // 🤖 코덱스족 (에메랄드 메카)
   codex_gunner: {
-    o: '#152424',
-    H: '#86efac', h: '#22c55e', d: '#127a3d',
-    S: '#f7e0cc', s: '#cfa488',
-    w: '#ecfdf5',
-    C: '#334155', c: '#1e293b', k: '#0f172a', // 다크 테크웨어
-    a: '#4ade80', // 네온 바이저 & 라인
-    P: '#26343d', p: '#161f26',
-    g: '#4ade80', b: '#fef08a'
+    o: '#102020', H: '#8cf2b0', h: '#22c55e', m: '#169646', d: '#0d5e2e',
+    S: '#f9e2cf', s: '#cfa488', b: '#f29494', w: '#ecfdf5',
+    C: '#38475c', c: '#222d3d', k: '#111824', a: '#4ade80',
+    P: '#23313b', p: '#131b21', e: '#084735', g: '#4ade80', t: '#fef08a'
   },
   codex_guardian: {
-    o: '#152424',
-    H: '#99f6e4', h: '#14b8a6', d: '#0f766e',
-    S: '#f7e0cc', s: '#cfa488',
-    w: '#f0fdfa',
-    C: '#5eead4', c: '#14b8a6', k: '#0d6e66', // 민트 중장갑 아머
-    a: '#facc15', // 코어 라이트
-    P: '#2c3d42', p: '#182429',
-    g: '#38bdf8', b: '#99f6e4'
+    o: '#102020', H: '#9ef7e6', h: '#14b8a6', m: '#0e8c7f', d: '#0a5c56',
+    S: '#f9e2cf', s: '#cfa488', b: '#f29494', w: '#f0fdfa',
+    C: '#5eead4', c: '#14b8a6', k: '#0c6b64', a: '#facc15',
+    P: '#28383d', p: '#152126', e: '#084735', g: '#38bdf8', t: '#99f6e4'
   },
   codex_mechanic: {
-    o: '#152424',
-    H: '#bef264', h: '#65a30d', d: '#3f6212',
-    S: '#f7e0cc', s: '#cfa488',
-    w: '#f7fee7',
-    C: '#475569', c: '#334155', k: '#1e293b', // 작업복
-    a: '#facc15', // 노란 멜빵
-    P: '#3d332c', p: '#241d18',
-    g: '#38bdf8', b: '#cbd5e1' // 이마 고글 / 렌치
+    o: '#102020', H: '#c5f56e', h: '#65a30d', m: '#4c7d0b', d: '#34570a',
+    S: '#f9e2cf', s: '#cfa488', b: '#f29494', w: '#f7fee7',
+    C: '#4c5c70', c: '#334155', k: '#1c2633', a: '#facc15',
+    P: '#3a3029', p: '#211b16', e: '#084735', g: '#38bdf8', t: '#cbd5e1'
   }
 };
 
-// ── 16x18 정면/우측/후면 베이스 템플릿 (researcher & adventurer 비율 100% 기반!) ──
-function buildSprite(raceKey, clsKey, view, frame) {
-  const key = `${raceKey}_${clsKey}`;
-  const pal = CLASS_PALETTES[key] || CLASS_PALETTES.codex_gunner;
-  const bob = frame === 'walk1' ? -1 : 0;
+function drawSlimHiRes(raceKey, clsKey, view, frame) {
+  const p = PALETTES[`${raceKey}_${clsKey}`] || PALETTES.codex_gunner;
+  const { c, g } = makeCanvas(W, H);
+  const px = (x, y, col) => {
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    if (rx < 1 || ry < 1 || rx >= W - 1 || ry >= H - 1) return;
+    g.fillStyle = col;
+    g.fillRect(rx, ry, 1, 1);
+  };
+  const rect = (x, y, w, h, col) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  };
 
-  // 기본 16x18 그리드 (행 0~1: 귀/헤일로/안테나, 행 2~9: 머리/얼굴, 행 10~14: 몸통/팔, 행 15~16: 다리)
-  let base;
-  if (view === 'right') {
-    base = toGrid([
-      '................',
-      '................',
-      '.....HHHHH......',
-      '....Hhhhhhh.....',
-      '....hhhhhSS.....',
-      '....hhhSSoS.....',
-      '....hhhSSSs.....',
-      '....ddhssss.....',
-      '.....d..ss......',
-      '....dCCCCCC.....',
-      '....CCCCCCCC....',
-      '....CCCcCCCS....',
-      '....cCCccCC.....',
-      '.....kkkkkk.....',
-      '.....PP..PP.....',
-      '.....pp..pp.....',
-      '................',
-      '................'
-    ]);
-  } else if (view === 'back') {
-    base = toGrid([
-      '................',
-      '................',
-      '.....HHHHHH.....',
-      '....HhhhhhhH....',
-      '....hhhhhhhh....',
-      '....hhhhhhhh....',
-      '....hhhhhhhh....',
-      '....ddhhhhdd....',
-      '.....dddddd.....',
-      '....CCCCCCCC....',
-      '...SCCCCCCCCS...',
-      '...SCCCCCCCCS...',
-      '....cCCCCCCc....',
-      '.....kkkkkk.....',
-      '.....PP..PP.....',
-      '.....pp..pp.....',
-      '................',
-      '................'
-    ]);
-  } else {
-    // front (researcher / ranger 정면 감성!)
-    base = toGrid([
-      '................',
-      '................',
-      '.....HHHHHH.....',
-      '....HhhhhhhH....',
-      '....hhHhhHhh....',
-      '....hSSooSSh....', // 눈 위치 아래에서 덮어씀
-      '....hSSSSSSh....',
-      '....dsSSSSsd....',
-      '.....dssssd.....',
-      '....CCCCCCCC....',
-      '...SCCCCCCCCS...',
-      '...SCCCCCCCCS...',
-      '....cCCCCCCc....',
-      '.....kkkkkk.....',
-      '.....PP..PP.....',
-      '.....pp..pp.....',
-      '................',
-      '................'
-    ]);
-    // 정면 눈: 깔끔한 1x1 도트 눈 2개!
-    setPx(base, 5, 5, 'S');
-    setPx(base, 6, 5, 'o');
-    setPx(base, 7, 5, 'S');
-    setPx(base, 8, 5, 'S');
-    setPx(base, 9, 5, 'o');
-    setPx(base, 10, 5, 'S');
+  const bob = frame === 'walk1' ? -1 : 0;
+  const legL = frame === 'walk1' ? -2 : frame === 'walk2' ? 1 : 0;
+  const legR = -legL;
+  const armS = frame === 'attack' ? -2 : (frame === 'walk1' ? 1 : 0);
+
+  const cx = 11; // 24px 중앙
+  const hy = 6 + bob; // 머리 시작 (행 6..16)
+  const by = 18 + bob; // 몸통 시작 (행 18..25)
+
+  // ── 1. 뒷레이어: 꼬리 / 장발 / 망토 ──
+  if (raceKey === 'claude') {
+    if (view === 'right') {
+      rect(3, 22 + bob, 4, 3, p.h);
+      rect(2, 21 + bob, 2, 2, p.w);
+      px(3, 21 + bob, p.H);
+    } else {
+      rect(5, 22 + bob, 3, 3, p.h);
+      rect(4, 22 + bob, 2, 2, p.w);
+    }
+  }
+  if (clsKey === 'scholar' || clsKey === 'mage') {
+    rect(cx - 5, hy + 5, 11, 11, p.d);
+    rect(cx - 4, hy + 5, 9, 9, p.m);
+  }
+  if (clsKey === 'ranger' && view === 'right') {
+    rect(cx - 7, hy + 3, 3, 6, p.m);
+    rect(cx - 8, hy + 5, 2, 4, p.h);
+    px(cx - 5, hy + 3, p.a);
+  }
+  if (clsKey === 'knight' || clsKey === 'mage') {
+    rect(cx - 5, by + 1, 11, 8, p.k);
+    rect(cx - 4, by + 1, 9, 7, p.c);
   }
 
-  // ── 1. 종족 시그니처 (머리 위 2px 여유 공간에 또렷하게!) ──
+  // ── 2. 늘씬한 다리 & 구두 (7px 길이, 슬림 폭 2px!) ──
+  // 왼다리
+  rect(cx - 3, 25 + legL, 3, 5, p.P);
+  rect(cx - 3, 25 + legL, 1, 4, p.p);
+  rect(cx - 3, 29 + legL, 3, 2, p.p);
+  px(cx - 2, 29 + legL, '#64748b');
+  // 오른다리
+  rect(cx + 1, 25 + legR, 3, 5, p.P);
+  rect(cx + 3, 25 + legR, 1, 4, p.p);
+  rect(cx + 1, 29 + legR, 3, 2, p.p);
+  px(cx + 2, 29 + legR, '#64748b');
+
+  // ── 3. 슬림 몸통 (폭 8px, 허리 라인 들어가게!) ──
+  // 목
+  rect(cx - 1, hy + 11, 3, 2, p.s);
+  // 상체 재킷/튜닉
+  rect(cx - 4, by, 9, 8, p.c);
+  rect(cx - 3, by, 7, 2, p.C);
+  rect(cx - 4, by + 7, 9, 1, p.k);
+  // 허리 잘록하게 1px 음영
+  px(cx - 4, by + 5, p.k);
+  px(cx + 4, by + 5, p.k);
+
+  // 클래스별 의상 디테일 (고밀도!)
+  if (clsKey === 'architect') {
+    if (view !== 'back') {
+      rect(cx - 1, by, 3, 6, p.w);
+      rect(cx, by + 1, 1, 5, p.a);
+      px(cx + 2, by + 3, p.t);
+    }
+  } else if (clsKey === 'knight' || clsKey === 'guardian') {
+    rect(cx - 3, by + 1, 7, 4, '#cbd5e1');
+    rect(cx - 2, by + 1, 5, 1, '#ffffff');
+    rect(cx, by + 2, 1, 3, p.g);
+    rect(cx - 5, by, 2, 3, p.C);
+    rect(cx + 4, by, 2, 3, p.C);
+  } else if (clsKey === 'scholar' || clsKey === 'mage') {
+    if (view !== 'back') {
+      rect(cx - 1, by, 3, 7, p.w);
+      rect(cx, by + 1, 1, 6, p.a);
+    }
+  } else if (clsKey === 'ranger') {
+    rect(cx - 4, by, 9, 2, p.a);
+    if (view !== 'back') rect(cx - 2, by + 2, 5, 5, p.C);
+  } else if (clsKey === 'alchemist') {
+    if (view !== 'back') {
+      rect(cx - 3, by + 2, 7, 5, p.w);
+      rect(cx - 1, by + 1, 3, 2, p.a);
+    }
+  } else if (clsKey === 'mechanic') {
+    if (view !== 'back') {
+      rect(cx - 2, by, 1, 6, p.a);
+      rect(cx + 2, by, 1, 6, p.a);
+      rect(cx - 4, by + 6, 9, 1, '#92400e');
+      px(cx, by + 6, '#fde047');
+    }
+  } else if (clsKey === 'gunner') {
+    if (view !== 'back') {
+      rect(cx - 1, by + 1, 3, 5, p.a);
+      rect(cx, by + 1, 1, 5, p.k);
+    }
+  }
+
+  // 슬림 팔 & 손 (폭 2px!)
+  rect(cx - 6, by + 1 + armS, 2, 5, p.c);
+  rect(cx - 6, by + 6 + armS, 2, 2, p.S);
+  rect(cx + 5, by + 1 - armS, 2, 5, p.c);
+  rect(cx + 5, by + 6 - armS, 2, 2, p.S);
+
+  // ── 4. 슬림 둥근 머리 & 고밀도 얼굴 (폭 10px, 높이 10px!) ──
+  if (view === 'back') {
+    rect(cx - 5, hy + 1, 11, 9, p.h);
+    rect(cx - 4, hy, 9, 2, p.H);
+    rect(cx - 5, hy + 8, 11, 2, p.d);
+  } else if (view === 'right') {
+    // 측면 얼굴
+    rect(cx - 4, hy + 2, 9, 9, p.S);
+    rect(cx - 3, hy + 10, 7, 1, p.s);
+    // 측면 눈 (2x3)
+    rect(cx + 2, hy + 5, 2, 3, p.e);
+    px(cx + 2, hy + 5, '#ffffff');
+    px(cx + 3, hy + 8, p.b);
+    // 측면 헤어
+    rect(cx - 5, hy + 1, 10, 4, p.h);
+    rect(cx - 4, hy, 8, 2, p.H);
+    rect(cx - 5, hy + 4, 5, 6, p.h);
+    rect(cx - 5, hy + 8, 4, 2, p.d);
+  } else {
+    // 정면 얼굴 (턱선 1px 컷으로 갸름하고 예쁘게!)
+    rect(cx - 4, hy + 2, 9, 8, p.S);
+    rect(cx - 3, hy + 10, 7, 1, p.s);
+    // 볼터치
+    rect(cx - 4, hy + 8, 2, 1, p.b);
+    rect(cx + 3, hy + 8, 2, 1, p.b);
+    // 2x3 또렷하고 초롱초롱한 픽셀 눈!
+    rect(cx - 3, hy + 5, 2, 3, p.e);
+    px(cx - 3, hy + 5, '#ffffff');
+    rect(cx + 2, hy + 5, 2, 3, p.e);
+    px(cx + 2, hy + 5, '#ffffff');
+    // 입
+    if (frame === 'attack') {
+      rect(cx - 1, hy + 9, 3, 1, '#b91c1c');
+    } else {
+      px(cx, hy + 9, '#b56d5e');
+    }
+    // 풍성한 윗머리 + 앞머리 결 + 하이라이트 아치
+    rect(cx - 5, hy + 1, 11, 4, p.h);
+    rect(cx - 4, hy, 9, 2, p.H);
+    rect(cx - 3, hy + 2, 3, 1, p.H);
+    rect(cx + 1, hy + 2, 3, 1, p.H);
+    // 옆머리 내려오기 (갸름한 윤곽!)
+    rect(cx - 5, hy + 4, 2, 6, p.h);
+    px(cx - 5, hy + 9, p.d);
+    rect(cx + 4, hy + 4, 2, 6, p.h);
+    px(cx + 5, hy + 9, p.d);
+    // 앞머리 갈래
+    px(cx - 2, hy + 4, p.m);
+    rect(cx, hy + 4, 2, 1, p.h);
+    px(cx + 3, hy + 4, p.m);
+  }
+
+  // ── 5. 종족 시그니처 (여우 귀 / 별빛 헤일로 / 에메랄드 안테나) ──
   if (raceKey === 'claude') {
-    // 뾰족한 여우 귀 좌/우 (2x2)
-    setPx(base, 4, 1, 'h'); setPx(base, 5, 1, 'H'); setPx(base, 4, 2, 'w');
-    setPx(base, 10, 1, 'H'); setPx(base, 11, 1, 'h'); setPx(base, 11, 2, 'w');
-    if (view === 'right') {
-      // 측면 여우 꼬리
-      setPx(base, 2, 12, 'h'); setPx(base, 3, 12, 'h');
-      setPx(base, 1, 11, 'w'); setPx(base, 2, 11, 'H');
+    for (let i = 0; i < 4; i++) {
+      rect(cx - 5, hy - i, 4 - i, 1, i > 2 ? p.H : p.h);
+      if (i === 1 || i === 2) px(cx - 4, hy - i, p.w);
+      rect(cx + 2 + i, hy - i, 4 - i, 1, i > 2 ? p.H : p.h);
+      if (i === 1 || i === 2) px(cx + 4, hy - i, p.w);
     }
   } else if (raceKey === 'gemini') {
-    // 머리 위 떠 있는 별빛 헤일로
-    setPx(base, 6, 0, 'g'); setPx(base, 7, 0, 'w'); setPx(base, 8, 0, 'w'); setPx(base, 9, 0, 'g');
+    rect(cx - 3, hy - 3, 7, 1, p.g);
+    rect(cx - 2, hy - 3, 5, 1, '#ffffff');
+    rect(cx, hy - 5, 1, 4, '#ffffff');
+    rect(cx - 1, hy - 4, 3, 1, p.g);
   } else {
-    // 에메랄드 메카 안테나
-    setPx(base, 7, 0, 'H'); setPx(base, 8, 0, 'w');
-    setPx(base, 7, 1, 'd'); setPx(base, 8, 1, 'h');
+    rect(cx, hy - 4, 1, 4, p.d);
+    rect(cx - 1, hy - 5, 3, 2, p.H);
+    px(cx, hy - 5, '#ffffff');
   }
 
-  // ── 2. 클래스별 고유 헤어·안경·모자·의상 디테일 ──
+  // ── 6. 클래스별 고유 액세서리 & 무기 ──
+  const wx = cx + 7;
+  const wy = by + (frame === 'attack' ? -3 : 0);
+
   if (clsKey === 'architect') {
-    if (view === 'front') {
-      setPx(base, 7, 9, 'w'); setPx(base, 8, 9, 'w');
-      setPx(base, 7, 10, 'a'); setPx(base, 8, 10, 'w');
-      setPx(base, 7, 11, 'a'); setPx(base, 8, 11, 'w');
-    }
-    // 황금 만년필 (우측 손)
-    setPx(base, 12, 9, 'w'); setPx(base, 12, 10, 'g'); setPx(base, 12, 11, 'g'); setPx(base, 12, 12, 'g');
+    rect(wx, wy - 2, 2, 9, p.g);
+    rect(wx, wy - 4, 2, 2, '#ffffff');
+    rect(cx - 8, by + 2, 3, 6, p.t);
   } else if (clsKey === 'knight') {
-    // 은색 흉갑 + 대검
-    if (view === 'front') {
-      setPx(base, 6, 10, 'a'); setPx(base, 7, 10, 'b'); setPx(base, 8, 10, 'b'); setPx(base, 9, 10, 'a');
-      setPx(base, 7, 11, 'g'); setPx(base, 8, 11, 'g');
-    }
-    // 우측 대검
-    setPx(base, 13, 7, 'b'); setPx(base, 13, 8, 'b'); setPx(base, 13, 9, 'a');
-    setPx(base, 12, 10, 'g'); setPx(base, 13, 10, 'g'); setPx(base, 14, 10, 'g');
-    setPx(base, 13, 11, 'k');
+    rect(wx, wy - 7, 2, 12, '#f8fafc');
+    rect(wx - 1, wy + 3, 4, 2, p.g);
+    rect(cx - 8, by + 2, 4, 6, '#b45309');
+    rect(cx - 7, by + 3, 2, 4, p.g);
   } else if (clsKey === 'scholar') {
-    // researcher 스타일 가로 안경 + 긴 옆머리
     if (view === 'front') {
-      setPx(base, 5, 5, 'w'); setPx(base, 6, 5, 'o'); setPx(base, 7, 5, 'a');
-      setPx(base, 8, 5, 'a'); setPx(base, 9, 5, 'o'); setPx(base, 10, 5, 'w');
-      setPx(base, 7, 10, 'w'); setPx(base, 8, 10, 'w');
-      setPx(base, 7, 11, 'w'); setPx(base, 8, 11, 'w');
+      rect(cx - 4, hy + 5, 4, 1, p.g);
+      rect(cx + 1, hy + 5, 4, 1, p.g);
+      px(cx, hy + 6, p.g);
     }
-    // 긴 옆머리
-    setPx(base, 4, 8, 'd'); setPx(base, 11, 8, 'd');
-    // 고서
-    setPx(base, 12, 10, 'g'); setPx(base, 13, 10, 'b');
-    setPx(base, 12, 11, 'g'); setPx(base, 13, 11, 'b');
+    rect(wx - 1, wy + 2, 4, 5, p.g);
+    rect(wx, wy + 3, 2, 3, p.t);
   } else if (clsKey === 'mage') {
-    // 긴 은하수 생머리 + 프리즘 지팡이
-    setPx(base, 3, 6, 'h'); setPx(base, 3, 7, 'd'); setPx(base, 3, 8, 'd');
-    setPx(base, 12, 6, 'h'); setPx(base, 12, 7, 'd'); setPx(base, 12, 8, 'd');
-    if (view === 'front') {
-      setPx(base, 7, 10, 'a'); setPx(base, 8, 10, 'a'); setPx(base, 7, 11, 'w'); setPx(base, 8, 11, 'w');
-    }
-    setPx(base, 13, 7, 'b'); setPx(base, 13, 8, 'g'); setPx(base, 13, 9, 'a');
-    setPx(base, 13, 10, 'k'); setPx(base, 13, 11, 'k'); setPx(base, 13, 12, 'k');
+    rect(wx, wy - 2, 2, 12, '#7c3aed');
+    rect(wx - 1, wy - 5, 4, 4, p.g);
+    rect(wx, wy - 4, 2, 2, '#ffffff');
   } else if (clsKey === 'ranger') {
-    // ranger 스타일 캡 모자 챙 + 시안 스카프 + 포니테일
-    setPx(base, 4, 3, 'a'); setPx(base, 11, 3, 'a');
-    if (view === 'right') {
-      setPx(base, 11, 3, 'a'); setPx(base, 12, 3, 'a'); // 캡 챙
-      setPx(base, 2, 5, 'h'); setPx(base, 2, 6, 'd'); setPx(base, 3, 6, 'h'); // 포니테일
-    }
-    for (let x = 5; x <= 10; x++) setPx(base, x, 9, 'a'); // 시안 스카프
-    setPx(base, 13, 8, 'g'); setPx(base, 13, 9, 'a'); setPx(base, 13, 10, 'a'); setPx(base, 13, 11, 'g');
+    if (view === 'right') rect(cx + 3, hy + 2, 4, 1, p.a);
+    rect(wx, wy - 4, 2, 11, p.a);
+    px(wx - 1, wy - 3, p.t); px(wx - 1, wy + 5, p.t);
+    if (frame === 'attack') rect(wx + 2, wy + 1, 4, 1, p.g);
   } else if (clsKey === 'alchemist') {
-    // 보라 화가 베레모 + 앞치마 + 핑크 붓
-    for (let x = 4; x <= 11; x++) setPx(base, x, 2, 'b');
-    for (let x = 5; x <= 10; x++) setPx(base, x, 1, 'H');
-    if (view === 'front') {
-      setPx(base, 6, 10, 'w'); setPx(base, 7, 10, 'w'); setPx(base, 8, 10, 'w'); setPx(base, 9, 10, 'w');
-      setPx(base, 6, 11, 'w'); setPx(base, 7, 11, 'a'); setPx(base, 8, 11, 'a'); setPx(base, 9, 11, 'w');
-    }
-    setPx(base, 13, 8, 'g'); setPx(base, 13, 9, 'g'); setPx(base, 13, 10, 'a'); setPx(base, 13, 11, 'k');
+    rect(cx - 5, hy - 2, 11, 3, '#9333ea');
+    rect(cx - 4, hy - 3, 9, 2, '#c084fc');
+    rect(wx, wy - 2, 2, 11, '#d97706');
+    rect(wx - 1, wy - 4, 3, 3, p.g);
   } else if (clsKey === 'gunner') {
-    // 네온 바이저(1px 깔끔한 고글 선!) + 블래스터
-    if (view === 'front') {
-      for (let x = 5; x <= 10; x++) setPx(base, x, 5, x === 6 ? 'w' : 'a');
-    } else if (view === 'right') {
-      setPx(base, 9, 5, 'a'); setPx(base, 10, 5, 'w');
+    if (view !== 'back') {
+      rect(cx - 4, hy + 5, 9, 2, p.a);
+      rect(cx - 3, hy + 5, 3, 1, '#ffffff');
     }
-    if (view === 'front') {
-      setPx(base, 7, 10, 'a'); setPx(base, 8, 10, 'a');
-    }
-    setPx(base, 12, 10, 'g'); setPx(base, 13, 10, 'g'); setPx(base, 14, 10, 'w');
-    setPx(base, 12, 11, 'k');
+    rect(wx - 1, wy + 2, 5, 3, p.d);
+    rect(wx, wy + 2, 4, 1, p.a);
+    if (frame === 'attack') rect(wx + 4, wy + 1, 2, 3, p.t);
   } else if (clsKey === 'guardian') {
-    // 중장갑 어깨 + 대형 서버 방패
-    setPx(base, 4, 9, 'C'); setPx(base, 11, 9, 'C');
-    if (view === 'front') {
-      setPx(base, 7, 10, 'a'); setPx(base, 8, 10, 'a');
-    }
-    // 우측 대형 방패
-    setPx(base, 12, 9, 'C'); setPx(base, 13, 9, 'b');
-    setPx(base, 12, 10, 'c'); setPx(base, 13, 10, 'g');
-    setPx(base, 12, 11, 'c'); setPx(base, 13, 11, 'a');
-    setPx(base, 12, 12, 'k'); setPx(base, 13, 12, 'c');
+    rect(wx - 1, wy, 4, 9, p.c);
+    rect(wx, wy + 1, 2, 2, p.t);
+    rect(wx, wy + 5, 2, 2, p.a);
   } else {
-    // 빌드 메카닉: 이마 파란 고글 + 노란 멜빵 + 대형 렌치
     if (view === 'front') {
-      setPx(base, 5, 3, 'g'); setPx(base, 6, 3, 'w'); setPx(base, 9, 3, 'g'); setPx(base, 10, 3, 'w');
-      setPx(base, 6, 10, 'a'); setPx(base, 9, 10, 'a');
-      setPx(base, 6, 11, 'a'); setPx(base, 9, 11, 'a');
+      rect(cx - 4, hy + 2, 3, 2, p.g);
+      rect(cx + 2, hy + 2, 3, 2, p.g);
+      px(cx - 3, hy + 2, '#ffffff');
+      px(cx + 3, hy + 2, '#ffffff');
     }
-    setPx(base, 12, 8, 'H'); setPx(base, 13, 8, 'b'); setPx(base, 14, 8, 'H');
-    setPx(base, 13, 9, 'b'); setPx(base, 13, 10, 'b'); setPx(base, 13, 11, 'b');
+    rect(wx, wy - 2, 2, 10, p.t);
+    rect(wx - 1, wy - 4, 4, 3, p.H);
   }
 
-  // ── 3. 걷기 & 공격 프레임 모션 (1px 정교한 스텝!) ──
-  if (frame === 'walk1') {
-    // 왼발 들기
-    setPx(base, 5, 15, '.'); setPx(base, 6, 15, '.');
-    setPx(base, 5, 14, 'p'); setPx(base, 6, 14, 'p');
-  } else if (frame === 'walk2') {
-    // 오른발 들기
-    setPx(base, 9, 15, '.'); setPx(base, 10, 15, '.');
-    setPx(base, 9, 14, 'p'); setPx(base, 10, 14, 'p');
-  } else if (frame === 'attack') {
-    // 무기 반짝임/전진 스파크
-    setPx(base, 14, 9, 'g');
-    setPx(base, 15, 9, 'w');
-    setPx(base, 14, 10, 'w');
-  }
-
-  // bob(-1px) 적용 시 전체 1px 위로 이동
-  if (bob === -1) {
-    base.shift();
-    base.push(Array(W).fill('.'));
-  }
-
-  const raw = renderGrid(base, pal, pal.o);
-  return scaleCanvas(raw, SCALE); // 48x54 선명한 정수 픽셀!
+  const outlined = applyOutline(c, p.o);
+  return scaleCanvas(outlined, SCALE); // 48x68 선명 슬림 픽셀!
 }
 
 export function createChibiCharacterAtlas() {
@@ -399,18 +387,17 @@ export function createChibiCharacterAtlas() {
       const key = `${race}_${cls}`;
       atlas[key] = { front: {}, back: {}, right: {}, left: {}, portrait: '' };
       for (const f of frames) {
-        const front = buildSprite(race, cls, 'front', f);
-        const back = buildSprite(race, cls, 'back', f);
-        const right = buildSprite(race, cls, 'right', f);
-        // 맵 위에서는 기본 정면(front)이 가장 귀엽고 잘 읽히므로 right/left에 정면-측면 조합 제공
+        const front = drawSlimHiRes(race, cls, 'front', f);
+        const back = drawSlimHiRes(race, cls, 'back', f);
+        const right = drawSlimHiRes(race, cls, 'right', f);
         atlas[key].front[f] = front;
         atlas[key].back[f] = back;
         atlas[key].right[f] = f === 'idle' ? front : right;
         atlas[key].left[f] = f === 'idle' ? flipCanvas(front) : flipCanvas(right);
       }
-      // 48x48 초상화 (정면 idle 깔끔하게 크롭!)
+      // 48x48 상반신 초상화 (얼굴 중심 깔끔하게 크롭!)
       const { c, g } = makeCanvas(48, 48);
-      g.drawImage(atlas[key].front.idle, 0, 0, 48, 48, 0, 0, 48, 48);
+      g.drawImage(atlas[key].front.idle, 0, 2, 48, 48, 0, 0, 48, 48);
       atlas[key].portrait = c.toDataURL();
     }
   }

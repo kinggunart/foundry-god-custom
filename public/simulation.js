@@ -40,6 +40,7 @@ const ORIGIN_X = 640;
 const ORIGIN_Y = 44;
 const STORAGE_KEY = 'foundry_pixel_company_v6';
 const DEMO_MODE = new URLSearchParams(location.search).get('demo');
+const AUTO_INVASION = new URLSearchParams(location.search).get('invasion') === '1';
 const INVASION_INTERVAL = 38;
 const REDUCED_MOTION = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
 
@@ -354,6 +355,8 @@ function synchronizeActors() {
         workTick: 2 + (hash(data.id) % 4),
         recoil: 0,
         hitStop: 0,
+        ultCharge: 0,
+        kills: 0,
         cheerUntil: 0,
         wanderWait: 4,
         mood: '',
@@ -384,6 +387,8 @@ function synchronizeActors() {
         workTick: 5,
         recoil: 0,
         hitStop: 0,
+        ultCharge: 0,
+        kills: 0,
         cheerUntil: 0,
         wanderWait: 3 + (hash(data.id) % 5),
         mood: spot.mood,
@@ -395,8 +400,32 @@ function synchronizeActors() {
   });
 }
 
+// 활성 종족 시너지 계산 (같은 종족 2명 이상 출근 시 자동 발동!)
+function getActiveSynergies() {
+  const counts = { claude: 0, gemini: 0, codex: 0 };
+  for (const r of residents) {
+    const k = r.profile?.race?.key;
+    if (k && counts[k] !== undefined) counts[k] += 1;
+  }
+  return {
+    claude: counts.claude >= 2,
+    gemini: counts.gemini >= 2,
+    codex: counts.codex >= 2,
+    counts
+  };
+}
+
 // ── HUD 렌더링 ──
 function updateHUD() {
+  const syn = getActiveSynergies();
+  const synEl = $('synergy-pills');
+  if (synEl) {
+    const tags = [];
+    if (syn.claude) tags.push('<span class="synergy-pill" title="클로드족 2+: 치명타율 +15% · 치명타 피해 +25%">🦊 치명타+</span>');
+    if (syn.gemini) tags.push('<span class="synergy-pill" title="제미나이족 2+: 별빛 체인 스플래시 +50%">✨ 체인+</span>');
+    if (syn.codex) tags.push('<span class="synergy-pill" title="코덱스족 2+: 트랩 피해 +35% · 공속 +15%">🤖 트랩·공속+</span>');
+    synEl.innerHTML = tags.join('');
+  }
   const banner = $('stage-banner');
   banner.classList.toggle('boss', mode === 'invasion');
 
@@ -730,9 +759,9 @@ function drawActorPixel(a) {
       : moving
         ? (Math.floor(time * 7) % 2 === 0 ? 'walk1' : 'walk2')
         : (busy && mode === 'peaceful' && Math.floor(time * 3) % 2 === 0 ? 'walk1' : 'idle');
-    // 네이티브 48x56 (1도트 = 1px!) 확대/믹셀 0%
+    // 48x68 슬림 고밀도 캐릭터 (발밑 정확 정렬!)
     const img = dirSet[frameKey] || dirSet.idle;
-    wctx.drawImage(img, x - 24, y - 50);
+    wctx.drawImage(img, x - Math.round(img.width / 2), y - img.height + 6);
   }
 }
 
@@ -905,6 +934,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
   if (inv.hp <= 0) {
     const idx = invaders.indexOf(inv);
     if (idx !== -1) invaders.splice(idx, 1);
+    if (attacker) attacker.kills = (attacker.kills || 0) + 1;
     waveKilled += 1;
     progress.gold += inv.spec.reward;
     sfx.gold();
@@ -965,7 +995,14 @@ function update(dt) {
             const cdKey = `${p.gx},${p.gy}`;
             if ((trapCooldowns.get(cdKey) || 0) <= time) {
               trapCooldowns.set(cdKey, time + 1.15);
-              damageInvader(inv, 18, '#facc15', true, { poiseDmg: 22, knockback: 0.18 });
+              const syn = getActiveSynergies();
+              const isSlowed = time < inv.slowUntil;
+              const trapBase = Math.round(18 * (syn.codex ? 1.35 : 1) * (isSlowed ? 2 : 1));
+              if (isSlowed) {
+                const sp = toIso(inv.gx, inv.gy);
+                spawnFloater(sp.x, sp.y - 44, '⚡ COMBO ×2!', '#38bdf8', '#0c1e38', 15);
+              }
+              damageInvader(inv, trapBase, '#facc15', true, { poiseDmg: isSlowed ? 36 : 22, knockback: 0.18 });
               if (inv.hp <= 0) break;
             }
           }
@@ -1068,30 +1105,53 @@ function update(dt) {
       if (target) {
         const nearDesks = progress.placed.filter((p) => p.key === 'desk' && Math.hypot(p.gx - a.gx, p.gy - a.gy) <= 3.0).length;
         const deskBuff = 1 + nearDesks * 0.20;
+        const syn = getActiveSynergies();
+        const raceKey = a.data.profile.race.key;
+        const codexSpd = syn.codex ? 1.15 : 1;
         a.dir = (target.gx - target.gy) >= (a.gx - a.gy) ? 'right' : 'left';
-        a.cooldown -= dt * coffeeSpeed;
+        a.cooldown -= dt * coffeeSpeed * codexSpd;
         if (a.cooldown <= 0) {
           const clsKey = a.data.profile.cls.key;
           const isBreaker = clsKey === 'knight' || clsKey === 'guardian';
           a.cooldown = (atDesk(a.data) ? 0.85 : 1.55) + Math.random() * 0.35;
           a.recoil = 1;
-          const isCrit = Math.random() < 0.24;
+          a.ultCharge = (a.ultCharge || 0) + 1;
+          const isUlt = a.ultCharge >= 5;
+          if (isUlt) a.ultCharge = 0;
+
+          const critChance = 0.24 + (syn.claude ? 0.15 : 0);
+          const isCrit = isUlt || Math.random() < critChance;
+          const critMult = syn.claude ? 2.05 : 1.8;
           const base = atDesk(a.data) ? 14 : 10;
-          const dmg = Math.round(base * deskBuff * (isCrit ? 1.8 : 1));
+          const dmg = Math.round(base * deskBuff * (isCrit ? critMult : 1) * (isUlt ? 1.35 : 1));
           const sp = toIso(a.gx, a.gy);
           sfx.shoot();
-          // 발사 순간 머즐 플래시 픽셀 파편 (3박자 손맛!)
-          burstParticles(sp.x + (a.dir === 'right' ? 12 : -12), sp.y - 24, a.data.profile.cls.color, 3);
+          burstParticles(sp.x + (a.dir === 'right' ? 12 : -12), sp.y - 26, a.data.profile.cls.color, isUlt ? 8 : 3);
+          if (isUlt) {
+            const ultLabel = raceKey === 'claude' ? '🔥 아키텍처 브레이크!' : raceKey === 'gemini' ? '✦ 스타라이트 레인!' : '⚡ 오버클럭 배러지!';
+            spawnFloater(sp.x, sp.y - 52, ultLabel, '#ffe066', '#241300', 14);
+            addTrauma(0.38);
+          }
           projectiles.push({
-            x: sp.x, y: sp.y - 24,
+            x: sp.x, y: sp.y - 26,
             attacker: a,
             target,
-            color: a.data.profile.cls.color,
-            dmg, isCrit,
-            poiseDmg: isBreaker ? 32 : 14,
-            knockback: isBreaker ? 0.25 : 0.1,
+            raceKey,
+            color: isUlt ? '#ffe066' : a.data.profile.cls.color,
+            dmg, isCrit, isUlt,
+            chainSplash: syn.gemini || (isUlt && raceKey === 'gemini'),
+            poiseDmg: (isBreaker ? 32 : 14) * (isUlt ? 1.8 : 1),
+            knockback: (isBreaker ? 0.25 : 0.1) * (isUlt ? 1.6 : 1),
             t: 0, speed: 4.0
           });
+          // 코덱스 필살기: 추가 연사!
+          if (isUlt && raceKey === 'codex') {
+            projectiles.push({
+              x: sp.x, y: sp.y - 30, attacker: a, target, raceKey,
+              color: '#4ade80', dmg: Math.round(dmg * 0.6), isCrit: false, isUlt: false,
+              poiseDmg: 16, knockback: 0.08, t: -0.18, speed: 4.5
+            });
+          }
         }
       }
     }
@@ -1107,6 +1167,15 @@ function update(dt) {
           poiseDmg: pr.poiseDmg,
           knockback: pr.knockback
         });
+        // 제미나이 시너지 / 필살기: 주변 적 별빛 체인 스플래시!
+        if (pr.chainSplash) {
+          const others = invaders
+            .filter((o) => o !== pr.target && Math.hypot(o.gx - pr.target.gx, o.gy - pr.target.gy) <= 3.2)
+            .slice(0, pr.isUlt ? 2 : 1);
+          for (const o of others) {
+            damageInvader(o, Math.round(pr.dmg * 0.5), '#7dd3fc', false, { attacker: pr.attacker, poiseDmg: 10, knockback: 0.05 });
+          }
+        }
       }
       projectiles.splice(i, 1);
     }
@@ -1154,24 +1223,70 @@ function render(ts) {
   wctx.clearRect(0, 0, PW, PH);
   wctx.drawImage(floorCache, 0, 0);
 
+  // 침공 이벤트 중 바닥 침공 경로 점선 가이드 (마왕성 스토리 가시성!)
+  if (mode === 'invasion') {
+    wctx.save();
+    wctx.strokeStyle = '#fb7185aa';
+    wctx.lineWidth = 3;
+    wctx.setLineDash([6, 6]);
+    wctx.lineDashOffset = -time * 24;
+    wctx.beginPath();
+    INVASION_PATH.forEach((pt, idx) => {
+      const sp = toIso(pt.gx, pt.gy);
+      if (idx === 0) wctx.moveTo(sp.x, sp.y);
+      else wctx.lineTo(sp.x, sp.y);
+    });
+    wctx.stroke();
+    wctx.restore();
+  }
+
+  // 스낵바 커피 머신 픽셀 김 애니메이션 FX
+  {
+    const steamBase = toIso(2.3, 9.0);
+    for (let i = 0; i < 3; i++) {
+      const phase = (time * 1.4 + i * 0.33) % 1;
+      const sx = Math.round(steamBase.x - 14 + Math.sin(phase * 6 + i) * 3);
+      const sy = Math.round(steamBase.y - 36 - phase * 16);
+      wctx.fillStyle = phase < 0.7 ? '#ffffff99' : '#ffffff44';
+      wctx.fillRect(sx, sy, 3, 3);
+    }
+  }
+
+  // 맵 꾸미기 모드: 정확한 2:1 사선 마름모 하이라이트!
   if (buildMode) {
+    const drawIsoDiamond = (cx, cy, fill, stroke = null) => {
+      wctx.beginPath();
+      wctx.moveTo(cx, cy - 14);
+      wctx.lineTo(cx + 28, cy);
+      wctx.lineTo(cx, cy + 14);
+      wctx.lineTo(cx - 28, cy);
+      wctx.closePath();
+      wctx.fillStyle = fill;
+      wctx.fill();
+      if (stroke) {
+        wctx.strokeStyle = stroke;
+        wctx.lineWidth = 2;
+        wctx.stroke();
+      }
+    };
     for (let gy = 1; gy < MAP_SIZE - 1; gy++) {
       for (let gx = 1; gx < MAP_SIZE - 1; gx++) {
         const t = tileType(gx, gy);
         if (t === 'office' || t === 'lobby') {
           const p = toIso(gx, gy);
-          wctx.fillStyle = '#ffd15c26';
-          wctx.fillRect(p.x - 10, p.y - 4, 20, 8);
+          drawIsoDiamond(p.x, p.y, '#ffd15c1e');
         }
       }
     }
     if (hoverCell) {
       const t = tileType(hoverCell.gx, hoverCell.gy);
-      if (t === 'office' || t === 'lobby') {
-        const p = toIso(hoverCell.gx, hoverCell.gy);
-        wctx.fillStyle = selectedBuildKey === 'erase' ? '#fb718588' : '#ffd15c88';
-        wctx.fillRect(p.x - 16, p.y - 6, 32, 12);
-      }
+      const valid = t === 'office' || t === 'lobby';
+      const p = toIso(hoverCell.gx, hoverCell.gy);
+      drawIsoDiamond(
+        p.x, p.y,
+        !valid ? '#ef444455' : selectedBuildKey === 'erase' ? '#fb718577' : '#ffd15c77',
+        !valid ? '#ef4444' : '#fff3b0'
+      );
     }
   }
 
@@ -1213,6 +1328,7 @@ function render(ts) {
   for (const d of drawables) d.draw();
 
   for (const pr of projectiles) {
+    if (pr.t < 0) continue;
     const tp = toIso(pr.target.gx, pr.target.gy);
     // 비행 픽셀 잔상 2단계 (@bobddadoo 3박자 손맛!)
     for (let s = 2; s >= 1; s--) {
@@ -1429,6 +1545,7 @@ async function start() {
       let tick = 0;
       applyState(buildFixtureState(tick, DEMO_MODE));
       $('connection').textContent = '테스트 데이터';
+      if (AUTO_INVASION) startInvasionEvent();
       setInterval(() => applyState(buildFixtureState(++tick, DEMO_MODE)), 6500);
       return;
     }
