@@ -17,10 +17,9 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('office-canvas');
 const ctx = canvas.getContext('2d');
 
-// 대형 20x20 판 + 고밀도 1280x720 네이티브 픽셀 버퍼 -> 1920x1080+ 선명 출력!
-// 가로 20 * 64 = 1280px, 세로 20 * 32 = 640px로 화면을 시원하게 가득 채움!
-const PW = 1280;
-const PH = 720;
+// 초대형 24x24 7섹션 회사 캠퍼스 (1536x840 논리 버퍼 -> 1920x1080+ 초고선명 출력!)
+const PW = 1536;
+const PH = 840;
 const DPR = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
 const W = Math.round(PW * DPR);
 const H = Math.round(PH * DPR);
@@ -33,12 +32,12 @@ worldCanvas.height = PH;
 const wctx = worldCanvas.getContext('2d');
 wctx.imageSmoothingEnabled = false;
 
-const MAP_SIZE = 20;
+const MAP_SIZE = 24;
 const TILE_W = 64;
 const TILE_H = 32;
-const ORIGIN_X = 640;
-const ORIGIN_Y = 44;
-const STORAGE_KEY = 'foundry_pixel_company_v6';
+const ORIGIN_X = 768;
+const ORIGIN_Y = 38;
+const STORAGE_KEY = 'foundry_pixel_company_v7';
 const DEMO_MODE = new URLSearchParams(location.search).get('demo');
 const AUTO_INVASION = new URLSearchParams(location.search).get('invasion') === '1';
 const INVASION_INTERVAL = 38;
@@ -66,46 +65,59 @@ function fromIso(px, py) {
   return { gx: Math.round(gx), gy: Math.round(gy) };
 }
 
-// 20x20 대형 5섹션 회사 플로어 구획:
-// ceo(대표실 1..6, 1..6) / snackbar(스낵바 1..6, 8..13) / restroom(화장실 1..6, 15..18)
-// office(개발 사무실 8..14, 1..18) / lobby(회사 로비 16..18, 1..18)
+// 24x24 초대형 7섹션 회사 캠퍼스 평면도:
+// 좌측 라인(1..6): 대표실(1..6) / 스낵바(8..13) / 휴게실(15..18) / 화장실(20..22)
+// 중앙 라인(8..17): 개발 사무실(1..14, 오와 열 12석!) / 회의실(16..22, 대형 회의 테이블+스크린!)
+// 우측 라인(19..22): 회사 로비(1..22, 3칸 리셉션+대기 소파+출입구)
 function tileType(gx, gy) {
   if (gx < 0 || gy < 0 || gx >= MAP_SIZE || gy >= MAP_SIZE) return 'void';
   if (gx === 0 || gy === 0 || gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1) {
-    if (gx === MAP_SIZE - 1 && (gy === 15 || gy === 16)) return 'gate';
+    if (gx === MAP_SIZE - 1 && (gy === 18 || gy === 19)) return 'gate';
     return 'wall';
   }
   // 내부 구획 파티션 (넓은 2타일 출입문 개방)
-  if (gx === 7 && gy !== 3 && gy !== 4 && gy !== 10 && gy !== 11 && gy !== 16) return 'wall';
+  if (gx === 7 && gy !== 3 && gy !== 4 && gy !== 10 && gy !== 11 && gy !== 16 && gy !== 17 && gy !== 21) return 'wall';
   if (gy === 7 && gx >= 1 && gx <= 6 && gx !== 3 && gx !== 4) return 'wall';
   if (gy === 14 && gx >= 1 && gx <= 6 && gx !== 3 && gx !== 4) return 'wall';
-  if (gx === 15 && gy !== 5 && gy !== 6 && gy !== 12 && gy !== 13 && gy !== 16) return 'wall';
+  if (gy === 19 && gx >= 1 && gx <= 6 && gx !== 3 && gx !== 4) return 'wall';
+  // 개발 사무실 <-> 회의실 구획 벽 (gy = 15)
+  if (gy === 15 && gx >= 8 && gx <= 17 && gx !== 12 && gx !== 13) return 'wall';
+  // 중앙 <-> 회사 로비 구획 벽 (gx = 18)
+  if (gx === 18 && gy !== 5 && gy !== 6 && gy !== 12 && gy !== 13 && gy !== 18 && gy !== 19) return 'wall';
 
   if (gx <= 6 && gy <= 6) return 'ceo';
   if (gx <= 6 && gy >= 8 && gy <= 13) return 'snackbar';
-  if (gx <= 6 && gy >= 15) return 'restroom';
-  if (gx >= 16) return 'lobby';
+  if (gx <= 6 && gy >= 15 && gy <= 18) return 'lounge';
+  if (gx <= 6 && gy >= 20) return 'restroom';
+  if (gx >= 19) return 'lobby';
+  if (gy >= 16) return 'meeting';
   return 'office';
 }
 
-// 멀티타일 대형 사물 점유 타일 (2x1, 3x1, 2x2) — 이동 경로 및 트랩 설치 겹침 방지!
+// 멀티타일 & 주요 사물 점유 타일 — 이동 경로 및 트랩 설치 겹침 방지!
 const STATIC_OCCUPIED = new Set([
   // 대표실 2x2 집무 세트 & 2x1 서버 뱅크
   '3,3', '4,3', '3,4', '4,4', '2,1', '3,1', '5,1', '6,1',
-  // 개발 사무실 2x1 워크스테이션 포드 4세트 & 2x2 대형 회의 테이블
-  '10,2', '11,2', '10,7', '11,7', '10,11', '11,11', '12,15', '13,15',
-  '13,9', '14,9', '13,10', '14,10',
   // 스낵바 3x1 카운터
   '2,9', '3,9', '4,9',
-  // 화장실 3x1 부스 & 2x1 세면대
-  '2,16', '2,17', '2,18', '5,16', '5,17',
-  // 회사 로비 3x1 리셉션 카운터
-  '17,4', '17,5', '17,6'
+  // 휴게실 2x1 소파
+  '2,16', '3,16', '4,17', '5,17',
+  // 화장실 양변기 3대 & 샤워부스 2대 & 거울 세면대
+  '1,20', '1,21', '1,22', '5,20', '5,21',
+  // 개발 사무실 오와 열 12개 개인 책상 (사원은 바로 앞 gy+1 좌석에 착석!)
+  '9,2', '12,2', '15,2',
+  '9,5', '12,5', '15,5',
+  '9,8', '12,8', '15,8',
+  '9,11', '12,11', '15,11',
+  // 회의실 2x2 대형 회의 테이블
+  '12,18', '13,18', '12,19', '13,19',
+  // 회사 로비 3x1 리셉션 & 2x1 소파
+  '20,5', '20,6', '20,7', '20,12', '20,13'
 ]);
 
 function canPlaceAt(gx, gy) {
   const t = tileType(gx, gy);
-  return (t === 'office' || t === 'lobby') && !STATIC_OCCUPIED.has(`${gx},${gy}`);
+  return (t === 'office' || t === 'lobby' || t === 'meeting') && !STATIC_OCCUPIED.has(`${gx},${gy}`);
 }
 
 const NAV_GRID = Array.from({ length: MAP_SIZE }, (_, gy) =>
@@ -113,39 +125,29 @@ const NAV_GRID = Array.from({ length: MAP_SIZE }, (_, gy) =>
 );
 
 const INVASION_PATH = [
-  { gx: 18.8, gy: 15.5 },
-  { gx: 17.0, gy: 15.5 },
-  { gx: 17.0, gy: 12.5 },
-  { gx: 13.0, gy: 12.5 },
-  { gx: 13.0, gy: 5.5 },
-  { gx: 9.0, gy: 5.5 },
-  { gx: 9.0, gy: 3.5 },
+  { gx: 22.8, gy: 18.5 },
+  { gx: 20.5, gy: 18.5 },
+  { gx: 20.5, gy: 12.5 },
+  { gx: 16.5, gy: 12.5 },
+  { gx: 16.5, gy: 6.5 },
+  { gx: 10.5, gy: 6.5 },
+  { gx: 10.5, gy: 3.5 },
   { gx: 3.5, gy: 3.5 }
 ];
 
-// 넓은 개발 사무실 2인 연결 포드 4세트 = 8개 업무 좌석 (멀티타일 사물 정렬!)
-const DEV_PODS = [
-  { gx: 10.2, gy: 2.8 },
-  { gx: 10.2, gy: 7.4 },
-  { gx: 10.2, gy: 11.8 },
-  { gx: 12.4, gy: 15.8 }
-];
+// 💻 개발 사무실: 오와 열 딱 맞춘 3열 × 4행 = 12개 개인 워크스테이션!
 const OFFICE_DESKS = [
-  { gx: 9.4, gy: 3.8 },
-  { gx: 11.0, gy: 3.4 },
-  { gx: 9.4, gy: 8.4 },
-  { gx: 11.0, gy: 8.0 },
-  { gx: 9.4, gy: 12.8 },
-  { gx: 11.0, gy: 12.4 },
-  { gx: 11.6, gy: 16.8 },
-  { gx: 13.2, gy: 16.4 }
+  { gx: 9, gy: 2 }, { gx: 12, gy: 2 }, { gx: 15, gy: 2 },
+  { gx: 9, gy: 5 }, { gx: 12, gy: 5 }, { gx: 15, gy: 5 },
+  { gx: 9, gy: 8 }, { gx: 12, gy: 8 }, { gx: 15, gy: 8 },
+  { gx: 9, gy: 11 }, { gx: 12, gy: 11 }, { gx: 15, gy: 11 }
 ];
 
 const DEFAULT_PLACED = [
-  { gx: 17, gy: 14, key: 'shock_trap' },
-  { gx: 17, gy: 12, key: 'plant_trap' },
-  { gx: 13, gy: 9, key: 'coffee' },
-  { gx: 11, gy: 5, key: 'desk' }
+  { gx: 20, gy: 16, key: 'shock_trap' },
+  { gx: 20, gy: 14, key: 'plant_trap' },
+  { gx: 16, gy: 9, key: 'coffee' },
+  { gx: 10, gy: 6, key: 'bookshelf' }
 ];
 
 let assets = null;
@@ -251,7 +253,9 @@ function setActorGoal(a, gx, gy) {
 function zoneNameAt(gx, gy) {
   const t = tileType(Math.round(gx), Math.round(gy));
   if (t === 'restroom') return '화장실';
+  if (t === 'lounge') return '휴게실';
   if (t === 'snackbar') return '스낵바';
+  if (t === 'meeting') return '회의실';
   if (t === 'lobby') return '로비';
   if (t === 'ceo') return '대표실';
   return '사무실';
@@ -263,13 +267,14 @@ function portraitFor(agent) {
 
 function restSpotFor(id, salt = 0) {
   const spots = [
-    { gx: 2.5, gy: 10.2, mood: '커피 휴식' },
-    { gx: 4.5, gy: 11.0, mood: '간식 타임' },
-    { gx: 3.0, gy: 12.2, mood: '회복 중' },
-    { gx: 3.5, gy: 16.5, mood: '손 씻는 중' },
-    { gx: 5.0, gy: 17.2, mood: '화장실' },
-    { gx: 17.0, gy: 6.5, mood: '로비 산책' },
-    { gx: 17.0, gy: 10.0, mood: '대기 중' }
+    { gx: 2.5, gy: 10.5, mood: '커피 휴식' },
+    { gx: 4.4, gy: 11.2, mood: '간식 타임' },
+    { gx: 3.5, gy: 16.8, mood: '소파 휴식' },
+    { gx: 1.8, gy: 17.2, mood: '휴게실 힐링' },
+    { gx: 3.5, gy: 21.5, mood: '손 씻는 중' },
+    { gx: 4.4, gy: 21.2, mood: '화장실' },
+    { gx: 10.5, gy: 18.8, mood: '회의실 브레인스토밍' },
+    { gx: 21.2, gy: 10.5, mood: '로비 산책' }
   ];
   return spots[hash(`${id}:${salt}`) % spots.length];
 }
@@ -646,10 +651,10 @@ function buildIsoFloorCache() {
   return off;
 }
 
-// ── 20x20 대형 플로어 멀티타일(2칸·3칸·4칸) 대형 회사 사물 배치! ──
+// ── 24x24 7섹션 회사 캠퍼스 사물 배치 (오와 열 사무실·회의실·휴게실·진짜 화장실!) ──
 function getStaticProps() {
   const items = [
-    // 👑 대표실: [4칸 2x2] 황금 집무 세트 + [2칸 2x1] 서버 뱅크 + 황금 배너 + CC0 보물금고
+    // 👑 대표실: [2x2] 황금 집무 세트 + [2x1] 서버 뱅크 + 황금 배너 + CC0 보물금고
     { gx: 2.6, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
     { gx: 5.0, gy: 1.5, draw: (p) => wctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
     { gx: 1.3, gy: 3.6, draw: (p) => wctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
@@ -658,35 +663,54 @@ function getStaticProps() {
     { gx: 5.2, gy: 5.4, draw: (p) => cc0Assets.chest && wctx.drawImage(cc0Assets.chest, p.x - 16, p.y - 28, 32, 32) },
     { gx: 1.8, gy: 5.4, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
 
-    // ☕ 스낵바: [3칸 3x1] 대형 카페 바 카운터 + 자판기 + 카페 원탁 + CC0 에너지 드링크
+    // ☕ 스낵바: [3x1] 대형 카페 바 카운터 + 자판기 2대 + 카페 원탁 + CC0 에너지 드링크
     { gx: 3.2, gy: 9.1, draw: (p) => wctx.drawImage(pixelAtlas.props.snack_counter_3x1, p.x - 76, p.y - 78) },
-    { gx: 5.6, gy: 9.8, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
-    { gx: 3.6, gy: 12.1, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
-    { gx: 1.9, gy: 12.0, draw: (p) => wctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 24) },
-    { gx: 4.9, gy: 12.4, draw: (p) => cc0Assets.energyGreen && wctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
+    { gx: 5.6, gy: 9.4, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
+    { gx: 5.6, gy: 11.2, draw: (p) => wctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
+    { gx: 3.4, gy: 12.1, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
+    { gx: 1.8, gy: 12.0, draw: (p) => wctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 24) },
+    { gx: 4.6, gy: 12.4, draw: (p) => cc0Assets.energyGreen && wctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
 
-    // 🚻 화장실: [3칸 3x1] 연결 민트 부스 + [2칸 2x1] 듀얼 세면대
-    { gx: 2.3, gy: 16.8, draw: (p) => wctx.drawImage(pixelAtlas.props.restroom_stalls_3x1, p.x - 72, p.y - 80) },
-    { gx: 5.2, gy: 16.6, draw: (p) => wctx.drawImage(pixelAtlas.props.sink_counter_2x1, p.x - 48, p.y - 54) },
+    // 🛋️ 휴게실: [2x1] 편안한 라운지 소파 2대 + 원목 티 테이블 + 책장 + 화분
+    { gx: 2.5, gy: 15.8, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 4.8, gy: 17.4, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 2.6, gy: 17.5, draw: (p) => wctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
+    { gx: 5.4, gy: 15.5, draw: (p) => wctx.drawImage(pixelAtlas.props.bookshelf, p.x - 24, p.y - 24) },
+    { gx: 1.4, gy: 18.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
 
-    // 💻 개발 사무실: [4칸 2x2] 대형 회의 테이블 + 벽면 화이트보드
-    { gx: 10.4, gy: 1.2, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
-    { gx: 13.4, gy: 9.6, draw: (p) => wctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 64, p.y - 68) },
+    // 🚻 화장실: 흰색 도자기 양변기 3대(오와 열!) + 투명 유리 샤워부스 2대 + [2x1] 대형 거울 세면대!
+    { gx: 1.4, gy: 20.3, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 24, p.y - 34) },
+    { gx: 2.6, gy: 20.3, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 24, p.y - 34) },
+    { gx: 3.8, gy: 20.3, draw: (p) => wctx.drawImage(pixelAtlas.props.toilet_wc, p.x - 24, p.y - 34) },
+    { gx: 5.4, gy: 20.4, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 24, p.y - 34) },
+    { gx: 5.4, gy: 21.8, draw: (p) => wctx.drawImage(pixelAtlas.props.shower_booth, p.x - 24, p.y - 34) },
+    { gx: 2.4, gy: 22.0, draw: (p) => wctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 66) },
 
-    // 🚪 회사 로비: [3칸 3x1] 대형 리셉션 카운터 + 대형 화분
-    { gx: 17.2, gy: 4.8, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_reception_3x1, p.x - 76, p.y - 78) },
-    { gx: 17.4, gy: 1.9, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
-    { gx: 17.4, gy: 8.6, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) }
+    // 💻 개발 사무실 뒤쪽 벽면 화이트보드 2대
+    { gx: 10.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
+    { gx: 14.5, gy: 1.1, draw: (p) => wctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
+
+    // 📊 회의실: [2x2] 대형 회의 테이블 + [2x1] 프레젠테이션 차트 스크린 + 화분!
+    { gx: 12.6, gy: 16.4, draw: (p) => wctx.drawImage(pixelAtlas.props.presentation_board_2x1, p.x - 48, p.y - 62) },
+    { gx: 12.8, gy: 19.2, draw: (p) => wctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 64, p.y - 68) },
+    { gx: 9.2, gy: 17.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 16.4, gy: 21.2, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+
+    // 🚪 회사 로비: [3x1] 대형 리셉션 카운터 + [2x1] 방문객 대기 소파 + 대형 화분
+    { gx: 20.6, gy: 6.0, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_reception_3x1, p.x - 76, p.y - 78) },
+    { gx: 20.6, gy: 12.8, draw: (p) => wctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 21.0, gy: 2.0, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 21.0, gy: 9.6, draw: (p) => wctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) }
   ];
 
-  // 💻 개발 사무실: [2칸 2x1] 2인 연결 워크스테이션 포드 4세트 (=8석!)
+  // 💻 개발 사무실: 오와 열 딱 맞춘 3열 × 4행 = 12개 개인 워크스테이션 (책상+컴퓨터+의자+파티션!)
   const workingCount = residents.filter(atDesk).length;
-  DEV_PODS.forEach((pod, idx) => {
-    const active = idx * 2 < workingCount;
+  OFFICE_DESKS.forEach((d, idx) => {
+    const active = idx < workingCount;
     items.push({
-      gx: pod.gx,
-      gy: pod.gy,
-      draw: (p) => wctx.drawImage(active ? pixelAtlas.props.dev_pod_on : pixelAtlas.props.dev_pod_off, p.x - 60, p.y - 62)
+      gx: d.gx,
+      gy: d.gy,
+      draw: (p) => wctx.drawImage(active ? pixelAtlas.props.workstation_on : pixelAtlas.props.workstation_off, p.x - 36, p.y - 46)
     });
   });
 
@@ -852,10 +876,12 @@ function drawHighResOverlays(shakeX, shakeY) {
   };
   drawTag(3.0, 0.9, '👑 대표실(HQ)', '#854d0ef0');
   drawTag(3.0, 7.8, '☕ 스낵바', '#881337f0');
-  drawTag(3.0, 14.8, '🚻 화장실', '#0f766ef0');
-  drawTag(11.0, 0.9, '💻 개발 사무실', '#1e3a8af0');
-  drawTag(17.5, 1.4, '🚪 회사 로비', '#312e81f0');
-  if (mode === 'invasion') drawTag(18.8, 16.5, '🚨 침공 출입구', '#be123cf5');
+  drawTag(3.0, 14.8, '🛋️ 휴게실', '#5b21b6f0');
+  drawTag(3.0, 19.8, '🚻 화장실', '#0f766ef0');
+  drawTag(12.5, 0.9, '💻 개발 사무실', '#1e3a8af0');
+  drawTag(12.5, 15.8, '📊 회의실', '#1e293bf0');
+  drawTag(20.6, 1.4, '🚪 회사 로비', '#312e81f0');
+  if (mode === 'invasion') drawTag(22.6, 19.2, '🚨 침공 출입구', '#be123cf5');
 
   for (const fl of floaters) {
     ctx.globalAlpha = Math.min(1, (fl.life / fl.maxLife) * 1.6);
@@ -1317,8 +1343,8 @@ function render(ts) {
         const isOuter = gx === 0 || gy === 0 || gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1;
         const isFrontEdge = gx === MAP_SIZE - 1 || gy === MAP_SIZE - 1;
         const isCeoWall = (gx === 7 && gy <= 7) || (gy === 7 && gx <= 7);
-        const isRestWall = (gy === 14 && gx <= 7) || (gx === 7 && gy >= 14);
-        const isSnackWall = gx === 7 && gy > 7 && gy < 14;
+        const isSnackWall = (gx === 7 && gy > 7 && gy <= 14) || (gy === 14 && gx <= 7);
+        const isRestWall = (gy === 19 && gx <= 7) || (gx === 7 && gy >= 19);
         const wallImg = isFrontEdge ? pixelAtlas.walls.front
           : isCeoWall ? pixelAtlas.walls.ceoInner
             : isRestWall ? pixelAtlas.walls.restInner

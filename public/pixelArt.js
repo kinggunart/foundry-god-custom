@@ -174,6 +174,20 @@ export function createPixelAtlas() {
       const d = Math.abs(x - 32) / 2 + Math.abs(y - 16);
       if (d < 4) return '#fde047';
       return '#b91c1c';
+    }),
+    // 📊 회의실 전용 모던 네이비-슬레이트 카펫 타일
+    meeting: buildHighResTile((x, y, edge) => {
+      if (edge) return '#27354d';
+      const u = Math.floor((x + y * 2) / 16);
+      const v = Math.floor((x - y * 2 + 128) / 16);
+      return (u + v) % 2 === 0 ? '#3b4e6e' : '#324361';
+    }),
+    // 🛋️ 휴게실 전용 따뜻한 라벤더-베이지 라운지 카펫
+    lounge: buildHighResTile((x, y, edge) => {
+      if (edge) return '#7c649c';
+      const u = Math.floor((x + y * 2) / 16);
+      const v = Math.floor((x - y * 2 + 128) / 16);
+      return (u + v) % 2 === 0 ? '#d8c8eb' : '#cbb7e3';
     })
   };
 
@@ -377,6 +391,148 @@ export function createPixelAtlas() {
       right: '#facc15', rightDark: '#ca8a04', rightLight: '#fef08a'
     });
     props.lobby_reception_3x1 = c;
+  }
+
+  // [1칸] 오와 열 맞춘 개인 워크스테이션 (사선 책상 + 듀얼 모니터 + 키보드 + 오피스 회전의자 + 파티션!)
+  const makeWorkstation = (screenOn) => {
+    const { c, g } = makeCanvas(72, 64);
+    // 뒤쪽 낮은 블루 파티션 칸막이
+    drawIsoBox(g, 24, 42, 13, 2, 14, {
+      outline: '#1e293b', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
+      left: '#1e3a8a', leftDark: '#172554', leftLight: '#2563eb',
+      right: '#3b82f6', rightDark: '#2563eb', rightLight: '#93c5fd'
+    });
+    // 책상 다리
+    drawIsoBox(g, 22, 50, 2, 2, 11, slatePal);
+    drawIsoBox(g, 44, 39, 2, 2, 11, slatePal);
+    // 사선 개인 책상 상판
+    drawIsoBox(g, 30, 44, 13, 7, 4, woodPal);
+    // 와이드 듀얼 모니터
+    drawIsoBox(g, 27, 32, 9, 2, 11, {
+      outline: '#141124', top: '#475569', topAlt: '#334155', topLight: '#94a3b8',
+      left: '#1e293b', leftDark: '#0f172a', leftLight: '#334155',
+      right: screenOn ? '#38bdf8' : '#334155', rightDark: screenOn ? '#0284c7' : '#1e293b', rightLight: screenOn ? '#bae6fd' : '#475569'
+    });
+    if (screenOn) {
+      g.fillStyle = '#f0f9ff'; g.fillRect(31, 24, 6, 1);
+      g.fillStyle = '#4ade80'; g.fillRect(33, 26, 7, 1);
+      g.fillStyle = '#fde047'; g.fillRect(32, 28, 5, 1);
+    }
+    // 키보드 & 마우스
+    drawIsoBox(g, 35, 38, 4, 2, 2, {
+      outline: '#1e293b', top: '#f1f5f9', topAlt: '#cbd5e1', topLight: '#ffffff',
+      left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
+      right: '#94a3b8', rightDark: '#64748b', rightLight: '#cbd5e1'
+    });
+    // 앞쪽 오피스 회전의자 (등받이 + 시트 + 바퀴다리)
+    drawIsoBox(g, 45, 57, 2, 2, 6, slatePal);
+    drawIsoBox(g, 45, 51, 5, 5, 3, {
+      outline: '#141124', top: '#475569', topAlt: '#334155', topLight: '#94a3b8',
+      left: '#1e293b', leftDark: '#0f172a', leftLight: '#334155',
+      right: '#334155', rightDark: '#1e293b', rightLight: '#475569'
+    });
+    drawIsoBox(g, 49, 49, 2, 5, 10, {
+      outline: '#141124', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
+      left: '#1e3a8a', leftDark: '#172554', leftLight: '#2563eb',
+      right: '#2563eb', rightDark: '#1d4ed8', rightLight: '#60a5fa'
+    });
+    return c;
+  };
+  props.workstation_on = makeWorkstation(true);
+  props.workstation_off = makeWorkstation(false);
+
+  // [화장실 전용 1] 흰색 도자기 양변기 (물탱크 + 변기 시트 + 파란 물 + 옆 칸막이!)
+  props.toilet_wc = renderSpriteGrid([
+    '....WWWWWW......',
+    '...WwwwwwwW.....',
+    '...WwwsswwW.....',
+    '...WwwwwwwW.....',
+    '...WddddddW.....',
+    '..WWWWWWWWWW....',
+    '..WwBBBBBBwW....',
+    '..WwbBBBBbwW....',
+    '..WwBBBBBBwW....',
+    '...WwwwwwwW.....',
+    '....WddddW......',
+    '....WwwwwW......',
+    '...WWddddWW.....'
+  ], { W: '#f8fafc', w: '#e2e8f0', s: '#94a3b8', d: '#cbd5e1', B: '#38bdf8', b: '#bae6fd' }, '#1f2937', 3);
+
+  // [화장실 전용 2] 유리 샤워부스 (은색 샤워기 헤드 + 떨어지는 물줄기 + 배수구!)
+  props.shower_booth = renderSpriteGrid([
+    '..GGGGGGGGGG....',
+    '.GggSSSSSSggG...',
+    '.GggSssssSggG...',
+    '.Ggg..bb..ggG...',
+    '.Ggg.b..b.ggG...',
+    '.Ggg..bb..ggG...',
+    '.Ggg.b..b.ggG...',
+    '.Ggg..bb..ggG...',
+    '.Ggg.b..b.ggG...',
+    '.Ggg......ggG...',
+    '.Ggg..dd..ggG...',
+    '.GWWWWWWWWWWG...',
+    '..wwwwwwwwww....'
+  ], { G: '#67e8f9', g: '#cffafe', S: '#cbd5e1', s: '#64748b', b: '#38bdf8', d: '#475569', W: '#f8fafc', w: '#94a3b8' }, '#134e4a', 3);
+
+  // [화장실 전용 3] [2칸 2x1] 대형 거울 + 듀얼 세면대 + 비누 디스펜서
+  {
+    const { c, g } = makeCanvas(96, 82);
+    // 뒤쪽 벽걸이 대형 거울 (반짝이는 대각선 광택)
+    drawIsoBox(g, 34, 48, 18, 2, 18, {
+      outline: '#1e293b', top: '#e2e8f0', topAlt: '#cbd5e1', topLight: '#ffffff',
+      left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
+      right: '#bae6fd', rightDark: '#7dd3fc', rightLight: '#f0f9ff'
+    });
+    g.fillStyle = '#ffffff';
+    g.fillRect(42, 34, 2, 10);
+    g.fillRect(58, 26, 2, 10);
+    // 하단 듀얼 세면대 카운터
+    drawIsoBox(g, 38, 72, 18, 6, 13, {
+      outline: '#1e293b', top: '#ffffff', topAlt: '#e0f2fe', topLight: '#ffffff',
+      left: '#94a3b8', leftDark: '#64748b', leftLight: '#cbd5e1',
+      right: '#cbd5e1', rightDark: '#94a3b8', rightLight: '#f1f5f9', edge: '#ffffff'
+    });
+    for (const [sx, sy] of [[44, 58], [58, 51]]) {
+      drawIsoBox(g, sx, sy, 4, 3, 2, {
+        outline: '#0284c7', top: '#38bdf8', topAlt: '#7dd3fc', topLight: '#e0f2fe',
+        left: '#0284c7', leftDark: '#0369a1', leftLight: '#38bdf8',
+        right: '#38bdf8', rightDark: '#0284c7', rightLight: '#7dd3fc'
+      });
+    }
+    props.mirror_sink_2x1 = c;
+  }
+
+  // [회의실 전용] [2칸 2x1] 대형 프레젠테이션 스크린/차트 보드
+  {
+    const { c, g } = makeCanvas(96, 76);
+    drawIsoBox(g, 36, 66, 20, 2, 24, {
+      outline: '#1e293b', top: '#cbd5e1', topAlt: '#94a3b8', topLight: '#ffffff',
+      left: '#475569', leftDark: '#334155', leftLight: '#64748b',
+      right: '#f8fafc', rightDark: '#e2e8f0', rightLight: '#ffffff'
+    });
+    // 컬러 막대 그래프 & 로드맵 차트
+    g.fillStyle = '#38bdf8'; g.fillRect(42, 48, 3, 9);
+    g.fillStyle = '#4ade80'; g.fillRect(47, 43, 3, 12);
+    g.fillStyle = '#facc15'; g.fillRect(52, 44, 3, 9);
+    g.fillStyle = '#fb7185'; g.fillRect(57, 36, 3, 15);
+    props.presentation_board_2x1 = c;
+  }
+
+  // [로비 전용] [2칸 2x1] 방문객 대기 소파
+  {
+    const { c, g } = makeCanvas(96, 70);
+    drawIsoBox(g, 38, 60, 18, 7, 10, {
+      outline: '#1e1b4b', top: '#818cf8', topAlt: '#6366f1', topLight: '#c7d2fe',
+      left: '#3730a3', leftDark: '#312e81', leftLight: '#4f46e5',
+      right: '#4f46e5', rightDark: '#3730a3', rightLight: '#818cf8'
+    });
+    drawIsoBox(g, 32, 48, 18, 3, 11, {
+      outline: '#1e1b4b', top: '#a5b4fc', topAlt: '#818cf8', topLight: '#e0e7ff',
+      left: '#312e81', leftDark: '#1e1b4b', leftLight: '#4338ca',
+      right: '#6366f1', rightDark: '#4f46e5', rightLight: '#a5b4fc'
+    });
+    props.lobby_sofa_2x1 = c;
   }
 
   // [3칸 3x1] 화장실 3연결 민트 부스 & [2칸 2x1] 듀얼 세면대
