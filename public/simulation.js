@@ -88,8 +88,28 @@ function tileType(gx, gy) {
   return 'office';
 }
 
+// 멀티타일 대형 사물 점유 타일 (2x1, 3x1, 2x2) — 이동 경로 및 트랩 설치 겹침 방지!
+const STATIC_OCCUPIED = new Set([
+  // 대표실 2x2 집무 세트 & 2x1 서버 뱅크
+  '3,3', '4,3', '3,4', '4,4', '2,1', '3,1', '5,1', '6,1',
+  // 개발 사무실 2x1 워크스테이션 포드 4세트 & 2x2 대형 회의 테이블
+  '10,2', '11,2', '10,7', '11,7', '10,11', '11,11', '12,15', '13,15',
+  '13,9', '14,9', '13,10', '14,10',
+  // 스낵바 3x1 카운터
+  '2,9', '3,9', '4,9',
+  // 화장실 3x1 부스 & 2x1 세면대
+  '2,16', '2,17', '2,18', '5,16', '5,17',
+  // 회사 로비 3x1 리셉션 카운터
+  '17,4', '17,5', '17,6'
+]);
+
+function canPlaceAt(gx, gy) {
+  const t = tileType(gx, gy);
+  return (t === 'office' || t === 'lobby') && !STATIC_OCCUPIED.has(`${gx},${gy}`);
+}
+
 const NAV_GRID = Array.from({ length: MAP_SIZE }, (_, gy) =>
-  Array.from({ length: MAP_SIZE }, (_, gx) => (tileType(gx, gy) === 'wall' ? 1 : 0))
+  Array.from({ length: MAP_SIZE }, (_, gx) => (tileType(gx, gy) === 'wall' || STATIC_OCCUPIED.has(`${gx},${gy}`) ? 1 : 0))
 );
 
 const INVASION_PATH = [
@@ -148,18 +168,14 @@ let lastListMarkup = '';
 let lastSourceMarkup = '';
 let floorCache = null;
 
-// game-feel 트라우마 쉐이크 & 히트스톱 상태
+// game-feel 트라우마 쉐이크 상태 (대상 한정 히트스톱 사용 -> 전역 화면 정지 없음!)
 let trauma = 0;
-let hitStopTimer = 0;
+let lastShakeX = 0;
+let lastShakeY = 0;
 
 function addTrauma(amount) {
   if (REDUCED_MOTION) return;
   trauma = Math.min(1, trauma + amount);
-}
-
-function triggerHitStop(duration = 0.05) {
-  if (REDUCED_MOTION) return;
-  hitStopTimer = Math.max(hitStopTimer, duration);
 }
 
 function loadProgress() {
@@ -897,12 +913,14 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
   spawnFloater(sp.x, sp.y - 24, isCrit ? `⚡${dmg}!` : `${dmg}`, isCrit ? '#ffe066' : '#ffffff', isCrit ? '#991b1b' : '#1c1124', isCrit ? 20 : 15);
   burstParticles(sp.x, sp.y - 10, color, isCrit ? 9 : 4);
 
-  // @bobddadoo 포이즈(Poise) 누적 & 브레이크 + 월 바운스(Wall Bounce) 넉백!
+  // @bobddadoo 포이즈(Poise) 누적 & 브레이크 + 공격자 밀어내기 방향 월 바운스(Wall Bounce)!
+  let justBroke = false;
   if (!broken) {
     inv.poise -= poiseDmg * (isCrit ? 1.4 : 1);
     if (inv.poise <= 0) {
       inv.brokenUntil = time + (inv.spec.isBoss ? 1.6 : 1.1);
       inv.poise = inv.maxPoise;
+      justBroke = true;
       sfx.poiseBreak();
       addTrauma(0.45);
       spawnFloater(sp.x, sp.y - 44, '💥 BREAK!', '#38bdf8', '#0c1e38', 17);
@@ -910,12 +928,12 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
     }
   }
 
-  // 넉백 & 벽 충돌(Wall Bounce) 추가 피해 (포이즈가 낮거나 브레이크 상태일 때)
-  if ((broken || (!inv.spec.isBoss && inv.spec.role !== 'tank')) && knockback > 0) {
-    const prevWp = INVASION_PATH[Math.max(0, inv.wp - 1)];
-    if (prevWp) {
-      const kdx = prevWp.gx - inv.gx;
-      const kdy = prevWp.gy - inv.gy;
+  // 넉백 & 벽 충돌(Wall Bounce) 추가 피해 (방금 브레이크된 타격 포함!)
+  if ((broken || justBroke || (!inv.spec.isBoss && inv.spec.role !== 'tank')) && knockback > 0) {
+    const pushFrom = attacker || INVASION_PATH[Math.min(INVASION_PATH.length - 1, inv.wp)];
+    if (pushFrom) {
+      const kdx = inv.gx - pushFrom.gx;
+      const kdy = inv.gy - pushFrom.gy;
       const kdist = Math.hypot(kdx, kdy) || 1;
       const nx = inv.gx + (kdx / kdist) * knockback;
       const ny = inv.gy + (kdy / kdist) * knockback;
@@ -924,7 +942,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
         sfx.wallBounce();
         spawnFloater(sp.x, sp.y - 38, 'WALL! -8', '#fb7185', '#2a0510', 13);
         burstParticles(sp.x, sp.y - 8, '#cbd5e1', 6);
-      } else {
+      } else if (!STATIC_OCCUPIED.has(`${Math.round(nx)},${Math.round(ny)}`)) {
         inv.gx = nx;
         inv.gy = ny;
       }
@@ -939,7 +957,7 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
     progress.gold += inv.spec.reward;
     sfx.gold();
     saveProgress();
-    if (inv.spec.isBoss) { addTrauma(0.75); triggerHitStop(0.08); }
+    if (inv.spec.isBoss) addTrauma(0.75);
     spawnFloater(sp.x, sp.y - 42, `+${inv.spec.reward}G`, '#ffe066', '#6b4200', 14);
     burstParticles(sp.x, sp.y - 12, '#ffd15c', 12);
     updateHUD();
@@ -950,12 +968,8 @@ function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
 }
 
 function update(dt) {
-  // 트라우마 쉐이크는 히트스톱 중에도 리얼타임으로 감쇠 (game-feel 원칙!)
+  // 트라우마 쉐이크 감쇠 (전역 정지 없이 대상 한정 히트스톱만 적용!)
   if (trauma > 0) trauma = Math.max(0, trauma - dt * 1.4);
-  if (hitStopTimer > 0) {
-    hitStopTimer = Math.max(0, hitStopTimer - dt);
-    return;
-  }
 
   time += dt;
   if (bannerHideAt > 0 && time >= bannerHideAt) {
@@ -984,27 +998,31 @@ function update(dt) {
         continue;
       }
 
+      // 트랩 2패스: 설치 순서와 무관하게 슬로우 먼저 적용 -> 감전 콤보 일관성 보장!
       for (const p of progress.placed) {
         const spec = MAP_ITEMS.find((m) => m.key === p.key);
-        if (!spec || (spec.kind !== 'damage' && spec.kind !== 'slow')) continue;
+        if (!spec || spec.kind !== 'slow') continue;
         if (Math.hypot(inv.gx - p.gx, inv.gy - p.gy) < 0.95) {
-          if (spec.kind === 'slow') {
-            const slowDur = 1.4 * (1 - (inv.spec.slowResist || 0));
-            inv.slowUntil = Math.max(inv.slowUntil, time + slowDur);
-          } else if (spec.kind === 'damage') {
-            const cdKey = `${p.gx},${p.gy}`;
-            if ((trapCooldowns.get(cdKey) || 0) <= time) {
-              trapCooldowns.set(cdKey, time + 1.15);
-              const syn = getActiveSynergies();
-              const isSlowed = time < inv.slowUntil;
-              const trapBase = Math.round(18 * (syn.codex ? 1.35 : 1) * (isSlowed ? 2 : 1));
-              if (isSlowed) {
-                const sp = toIso(inv.gx, inv.gy);
-                spawnFloater(sp.x, sp.y - 44, '⚡ COMBO ×2!', '#38bdf8', '#0c1e38', 15);
-              }
-              damageInvader(inv, trapBase, '#facc15', true, { poiseDmg: isSlowed ? 36 : 22, knockback: 0.18 });
-              if (inv.hp <= 0) break;
+          const slowDur = 1.4 * (1 - (inv.spec.slowResist || 0));
+          inv.slowUntil = Math.max(inv.slowUntil, time + slowDur);
+        }
+      }
+      for (const p of progress.placed) {
+        const spec = MAP_ITEMS.find((m) => m.key === p.key);
+        if (!spec || spec.kind !== 'damage') continue;
+        if (Math.hypot(inv.gx - p.gx, inv.gy - p.gy) < 0.95) {
+          const cdKey = `${p.gx},${p.gy}`;
+          if ((trapCooldowns.get(cdKey) || 0) <= time) {
+            trapCooldowns.set(cdKey, time + 1.15);
+            const syn = getActiveSynergies();
+            const isSlowed = time < inv.slowUntil;
+            const trapBase = Math.round(18 * (syn.codex ? 1.35 : 1) * (isSlowed ? 2 : 1));
+            if (isSlowed) {
+              const sp = toIso(inv.gx, inv.gy);
+              spawnFloater(sp.x, sp.y - 44, '⚡ COMBO ×2!', '#38bdf8', '#0c1e38', 15);
             }
+            damageInvader(inv, trapBase, '#facc15', true, { poiseDmg: isSlowed ? 36 : 22, knockback: 0.18 });
+            if (inv.hp <= 0) break;
           }
         }
       }
@@ -1161,16 +1179,20 @@ function update(dt) {
     const pr = projectiles[i];
     pr.t += dt * pr.speed;
     if (pr.t >= 1) {
-      if (invaders.includes(pr.target)) {
-        damageInvader(pr.target, pr.dmg, pr.color, pr.isCrit, {
+      let hitTarget = invaders.includes(pr.target) ? pr.target : null;
+      // 필살기 대상이 먼저 처치/이탈했을 경우 가장 가까운 생존 침공자에게 자동 리다이렉트!
+      if (!hitTarget && pr.isUlt && invaders.length > 0) {
+        hitTarget = invaders.slice().sort((u, v) => Math.hypot(u.gx - pr.target.gx, u.gy - pr.target.gy) - Math.hypot(v.gx - pr.target.gx, v.gy - pr.target.gy))[0];
+      }
+      if (hitTarget) {
+        damageInvader(hitTarget, pr.dmg, pr.color, pr.isCrit, {
           attacker: pr.attacker,
           poiseDmg: pr.poiseDmg,
           knockback: pr.knockback
         });
-        // 제미나이 시너지 / 필살기: 주변 적 별빛 체인 스플래시!
         if (pr.chainSplash) {
           const others = invaders
-            .filter((o) => o !== pr.target && Math.hypot(o.gx - pr.target.gx, o.gy - pr.target.gy) <= 3.2)
+            .filter((o) => o !== hitTarget && Math.hypot(o.gx - hitTarget.gx, o.gy - hitTarget.gy) <= 3.2)
             .slice(0, pr.isUlt ? 2 : 1);
           for (const o of others) {
             damageInvader(o, Math.round(pr.dmg * 0.5), '#7dd3fc', false, { attacker: pr.attacker, poiseDmg: 10, knockback: 0.05 });
@@ -1271,16 +1293,14 @@ function render(ts) {
     };
     for (let gy = 1; gy < MAP_SIZE - 1; gy++) {
       for (let gx = 1; gx < MAP_SIZE - 1; gx++) {
-        const t = tileType(gx, gy);
-        if (t === 'office' || t === 'lobby') {
+        if (canPlaceAt(gx, gy)) {
           const p = toIso(gx, gy);
           drawIsoDiamond(p.x, p.y, '#ffd15c1e');
         }
       }
     }
     if (hoverCell) {
-      const t = tileType(hoverCell.gx, hoverCell.gy);
-      const valid = t === 'office' || t === 'lobby';
+      const valid = canPlaceAt(hoverCell.gx, hoverCell.gy);
       const p = toIso(hoverCell.gx, hoverCell.gy);
       drawIsoDiamond(
         p.x, p.y,
@@ -1356,6 +1376,8 @@ function render(ts) {
   const shake = trauma * trauma * 7;
   const shakeX = shake > 0.05 ? Math.sin(ts * 0.051) * shake : 0;
   const shakeY = shake > 0.05 ? Math.sin(ts * 0.069) * shake : 0;
+  lastShakeX = shakeX;
+  lastShakeY = shakeY;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -1378,8 +1400,8 @@ function pixelPoint(e) {
   const offsetX = (rect.width - PW * scale) / 2;
   const offsetY = (rect.height - PH * scale) / 2;
   return {
-    x: (e.clientX - rect.left - offsetX) / scale,
-    y: (e.clientY - rect.top - offsetY) / scale
+    x: (e.clientX - rect.left - offsetX) / scale - lastShakeX,
+    y: (e.clientY - rect.top - offsetY) / scale - lastShakeY
   };
 }
 
@@ -1394,8 +1416,7 @@ canvas.addEventListener('click', (e) => {
 
   if (buildMode) {
     const { gx, gy } = fromIso(x, y);
-    const t = tileType(gx, gy);
-    if (t !== 'office' && t !== 'lobby') return;
+    if (!canPlaceAt(gx, gy)) return;
     const p = toIso(gx, gy);
     const existingIdx = progress.placed.findIndex((item) => item.gx === gx && item.gy === gy);
     if (selectedBuildKey === 'erase') {
