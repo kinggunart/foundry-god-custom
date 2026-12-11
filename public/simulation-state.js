@@ -61,12 +61,12 @@ export const MAP_ITEMS = [
   { key: 'erase', name: '철거', icon: '🧹', cost: 0, desc: '설치한 시설 제거', kind: 'erase', color: '#fb7185', furn: null }
 ];
 
-// 침공자(모험가/감사단) 타입
+// 침공자(모험가/감사단) 타입 — @bobddadoo 역할 분화 & 포이즈(Poise) 설계
 export const INVADER_TYPES = [
-  { key: 'bug_goblin', name: '버그 고블린', hp: 42, speed: 46, reward: 12, color: '#ef4444', icon: '🐞', size: 1.0 },
-  { key: 'qa_knight', name: 'QA 용사 기사', hp: 78, speed: 32, reward: 20, color: '#f59e0b', icon: '🛡️', size: 1.12 },
-  { key: 'client_mage', name: '수정요청 마도사', hp: 56, speed: 38, reward: 18, color: '#a855f7', icon: '🧙', size: 1.05 },
-  { key: 'deadline_boss', name: '마감 대용사 보스', hp: 220, speed: 22, reward: 65, color: '#e11d48', icon: '👑', size: 1.42, isBoss: true }
+  { key: 'bug_goblin', name: '버그 슬라임', role: 'rusher', hp: 40, speed: 52, poise: 24, reward: 12, color: '#ef4444', icon: '🐞', size: 1.0 },
+  { key: 'qa_knight', name: 'QA 갑옷 기사', role: 'tank', hp: 86, speed: 30, poise: 95, armor: 0.2, reward: 22, color: '#3b82f6', icon: '🛡️', size: 1.12 },
+  { key: 'client_mage', name: '수정요청 마도사', role: 'disruptor', hp: 56, speed: 40, poise: 42, slowResist: 0.5, reward: 18, color: '#a855f7', icon: '🧙', size: 1.05 },
+  { key: 'deadline_boss', name: '마감 드래곤 보스', role: 'boss', hp: 240, speed: 22, poise: 160, armor: 0.15, reward: 70, color: '#e11d48', icon: '👑', size: 1.42, isBoss: true }
 ];
 
 // 사무실/회사 스테이지 테마 (3웨이브 = 1층, 3번째 웨이브는 마감 보스 침공!)

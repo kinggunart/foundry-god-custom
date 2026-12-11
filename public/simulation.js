@@ -313,8 +313,12 @@ function spawnInvader() {
     wp: 1,
     hp: maxHp,
     maxHp,
+    poise: spec.poise || 30,
+    maxPoise: spec.poise || 30,
+    brokenUntil: 0,
     slowUntil: 0,
     hitFlash: 0,
+    hitStop: 0,
     dir: 'left'
   });
 }
@@ -341,6 +345,7 @@ function synchronizeActors() {
         cooldown: 0.5 + (hash(data.id) % 6) * 0.12,
         workTick: 2 + (hash(data.id) % 4),
         recoil: 0,
+        hitStop: 0,
         cheerUntil: 0,
         wanderWait: 4,
         mood: '',
@@ -370,6 +375,7 @@ function synchronizeActors() {
         cooldown: 1.5,
         workTick: 5,
         recoil: 0,
+        hitStop: 0,
         cheerUntil: 0,
         wanderWait: 3 + (hash(data.id) % 5),
         mood: spot.mood,
@@ -554,8 +560,33 @@ function buildIsoFloorCache() {
     for (let gx = 0; gx < MAP_SIZE; gx++) {
       const t = tileType(gx, gy);
       const p = toIso(gx, gy);
-      const tileImg = pixelAtlas.tiles[t] || pixelAtlas.tiles.lobby;
+      const isCeoCarpet = t === 'ceo' && gx >= 2 && gx <= 4 && gy >= 2 && gy <= 4;
+      const tileImg = isCeoCarpet ? pixelAtlas.tiles.carpet : (pixelAtlas.tiles[t] || pixelAtlas.tiles.lobby);
       g.drawImage(tileImg, p.x - 32, p.y - 16);
+
+      // 벽 바로 아래 바닥 접지 그림자(Ambient Occlusion) — 마왕성 스토리 깊이감!
+      if (t !== 'wall' && t !== 'void') {
+        if (tileType(gx - 1, gy) === 'wall') {
+          g.fillStyle = '#140d2042';
+          g.beginPath();
+          g.moveTo(p.x, p.y - 16);
+          g.lineTo(p.x - 32, p.y);
+          g.lineTo(p.x - 20, p.y + 6);
+          g.lineTo(p.x + 12, p.y - 10);
+          g.closePath();
+          g.fill();
+        }
+        if (tileType(gx, gy - 1) === 'wall') {
+          g.fillStyle = '#140d2038';
+          g.beginPath();
+          g.moveTo(p.x, p.y - 16);
+          g.lineTo(p.x + 32, p.y);
+          g.lineTo(p.x + 20, p.y + 6);
+          g.lineTo(p.x - 12, p.y - 10);
+          g.closePath();
+          g.fill();
+        }
+      }
     }
   }
 
@@ -606,32 +637,49 @@ function drawPlacedItemPixel(item) {
   const sprite = item.key === 'shock_trap' ? pixelAtlas.props.shock_trap
     : item.key === 'plant_trap' ? pixelAtlas.props.plant_trap
       : item.key === 'coffee' ? pixelAtlas.props.coffee_bar
-        : pixelAtlas.props.desk_on;
+        : item.key === 'bookshelf' ? pixelAtlas.props.bookshelf
+          : pixelAtlas.props.desk_on;
   wctx.drawImage(sprite, p.x - Math.round(sprite.width / 2), p.y - sprite.height + 8);
 }
 
 function drawInvaderPixel(inv) {
   const { spec } = inv;
   const sp = toIso(inv.gx, inv.gy);
-  const hop = Math.round(Math.abs(Math.sin(time * 9 + inv.gx * 2)) * 4);
-  const x = sp.x;
+  const broken = time < inv.brokenUntil;
+  const hop = broken || inv.hitStop > 0 ? 0 : Math.round(Math.abs(Math.sin(time * 9 + inv.gx * 2)) * 4);
+  const shakeX = inv.hitStop > 0 ? (Math.floor(time * 60) % 2 === 0 ? -2 : 2) : 0;
+  const x = sp.x + shakeX;
   const y = sp.y - hop;
 
   wctx.fillStyle = '#140d2066';
-  wctx.fillRect(sp.x - 10, sp.y + 1, 20, 5);
+  wctx.fillRect(sp.x - 12, sp.y + 1, 24, 5);
 
   const spr = pixelAtlas.invaders[spec.key] || pixelAtlas.invaders.bug_goblin;
   wctx.save();
-  if (inv.hitFlash > 0) wctx.filter = 'brightness(2.2)';
+  if (inv.hitFlash > 0) wctx.filter = 'brightness(2.3)';
+  else if (broken) wctx.filter = 'sepia(0.8) saturate(2.5)';
   else if (time < inv.slowUntil) wctx.filter = 'hue-rotate(170deg) saturate(1.4)';
   wctx.drawImage(spr, x - Math.round(spr.width / 2), y - spr.height + 6);
   wctx.restore();
 
+  // HP 바
+  const barW = spec.isBoss ? 40 : 28;
+  const barX = x - Math.round(barW / 2);
+  const barY = y - spr.height - 3;
   const ratio = Math.max(0, inv.hp / inv.maxHp);
   wctx.fillStyle = '#140d20';
-  wctx.fillRect(x - 14, y - spr.height - 2, 28, 4);
+  wctx.fillRect(barX, barY, barW, 4);
   wctx.fillStyle = spec.isBoss ? '#fb7185' : '#ff9f43';
-  wctx.fillRect(x - 13, y - spr.height - 1, Math.round(26 * ratio), 2);
+  wctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * ratio), 2);
+
+  // @bobddadoo 포이즈(Poise) 게이지 바 (탱커 & 보스 전용)
+  if (spec.isBoss || spec.role === 'tank') {
+    const pRatio = broken ? 0 : Math.max(0, inv.poise / inv.maxPoise);
+    wctx.fillStyle = '#140d20';
+    wctx.fillRect(barX, barY + 5, barW, 3);
+    wctx.fillStyle = broken ? '#38bdf8' : '#facc15';
+    wctx.fillRect(barX + 1, barY + 6, Math.round((barW - 2) * pRatio), 1);
+  }
 }
 
 // 새로 제작한 24x28 SD 치비 2D 픽셀 캐릭터 렌더 (2배 정수 = 48x56, 4프레임 애니메이션!)
@@ -782,15 +830,58 @@ function burstParticles(px, py, color, count = 6) {
   }
 }
 
-function damageInvader(inv, dmg, color, isCrit = false) {
+function damageInvader(inv, rawDmg, color, isCrit = false, opts = {}) {
+  const { attacker = null, poiseDmg = 14, knockback = 0.12 } = opts;
+  const broken = time < inv.brokenUntil;
+  const armorMult = broken ? 1.5 : (1 - (inv.spec.armor || 0));
+  const dmg = Math.max(1, Math.round(rawDmg * armorMult));
+
   inv.hp -= dmg;
   inv.hitFlash = 0.12;
-  addTrauma(isCrit ? 0.35 : 0.12);
-  if (isCrit) triggerHitStop(0.045);
+  addTrauma(isCrit ? 0.32 : 0.10);
+
+  // @bobddadoo 히트스톱 3원칙: 무게에 맞는 짧은 길이 · 때린 자와 맞은 자 둘만 · 타격당 1회
+  const stopDur = inv.spec.isBoss ? 0.055 : (isCrit ? 0.045 : 0.03);
+  if (!REDUCED_MOTION) {
+    inv.hitStop = Math.max(inv.hitStop, stopDur);
+    if (attacker) attacker.hitStop = Math.max(attacker.hitStop || 0, stopDur * 0.7);
+  }
 
   const sp = toIso(inv.gx, inv.gy);
   spawnFloater(sp.x, sp.y - 24, isCrit ? `⚡${dmg}!` : `${dmg}`, isCrit ? '#ffe066' : '#ffffff', isCrit ? '#991b1b' : '#1c1124', isCrit ? 20 : 15);
   burstParticles(sp.x, sp.y - 10, color, isCrit ? 9 : 4);
+
+  // @bobddadoo 포이즈(Poise) 누적 & 브레이크 + 월 바운스(Wall Bounce) 넉백!
+  if (!broken) {
+    inv.poise -= poiseDmg * (isCrit ? 1.4 : 1);
+    if (inv.poise <= 0) {
+      inv.brokenUntil = time + (inv.spec.isBoss ? 1.6 : 1.1);
+      inv.poise = inv.maxPoise;
+      addTrauma(0.45);
+      spawnFloater(sp.x, sp.y - 44, '💥 BREAK!', '#38bdf8', '#0c1e38', 17);
+      burstParticles(sp.x, sp.y - 14, '#38bdf8', 10);
+    }
+  }
+
+  // 넉백 & 벽 충돌(Wall Bounce) 추가 피해 (포이즈가 낮거나 브레이크 상태일 때)
+  if ((broken || (!inv.spec.isBoss && inv.spec.role !== 'tank')) && knockback > 0) {
+    const prevWp = INVASION_PATH[Math.max(0, inv.wp - 1)];
+    if (prevWp) {
+      const kdx = prevWp.gx - inv.gx;
+      const kdy = prevWp.gy - inv.gy;
+      const kdist = Math.hypot(kdx, kdy) || 1;
+      const nx = inv.gx + (kdx / kdist) * knockback;
+      const ny = inv.gy + (kdy / kdist) * knockback;
+      if (tileType(Math.round(nx), Math.round(ny)) === 'wall') {
+        inv.hp -= 8;
+        spawnFloater(sp.x, sp.y - 38, 'WALL! -8', '#fb7185', '#2a0510', 13);
+        burstParticles(sp.x, sp.y - 8, '#cbd5e1', 6);
+      } else {
+        inv.gx = nx;
+        inv.gy = ny;
+      }
+    }
+  }
 
   if (inv.hp <= 0) {
     const idx = invaders.indexOf(inv);
@@ -798,7 +889,7 @@ function damageInvader(inv, dmg, color, isCrit = false) {
     waveKilled += 1;
     progress.gold += inv.spec.reward;
     saveProgress();
-    if (inv.spec.isBoss) { addTrauma(0.75); triggerHitStop(0.1); }
+    if (inv.spec.isBoss) { addTrauma(0.75); triggerHitStop(0.08); }
     spawnFloater(sp.x, sp.y - 42, `+${inv.spec.reward}G`, '#ffe066', '#6b4200', 14);
     burstParticles(sp.x, sp.y - 12, '#ffd15c', 12);
     updateHUD();
@@ -838,30 +929,38 @@ function update(dt) {
     for (let i = invaders.length - 1; i >= 0; i--) {
       const inv = invaders[i];
       if (inv.hitFlash > 0) inv.hitFlash = Math.max(0, inv.hitFlash - dt);
+      if (inv.hitStop > 0) {
+        inv.hitStop = Math.max(0, inv.hitStop - dt);
+        continue;
+      }
 
       for (const p of progress.placed) {
         const spec = MAP_ITEMS.find((m) => m.key === p.key);
         if (!spec || (spec.kind !== 'damage' && spec.kind !== 'slow')) continue;
         if (Math.hypot(inv.gx - p.gx, inv.gy - p.gy) < 0.95) {
-          if (spec.kind === 'slow') inv.slowUntil = Math.max(inv.slowUntil, time + 1.4);
-          else if (spec.kind === 'damage') {
+          if (spec.kind === 'slow') {
+            const slowDur = 1.4 * (1 - (inv.spec.slowResist || 0));
+            inv.slowUntil = Math.max(inv.slowUntil, time + slowDur);
+          } else if (spec.kind === 'damage') {
             const cdKey = `${p.gx},${p.gy}`;
             if ((trapCooldowns.get(cdKey) || 0) <= time) {
               trapCooldowns.set(cdKey, time + 1.15);
-              damageInvader(inv, 18, '#facc15', true);
+              damageInvader(inv, 18, '#facc15', true, { poiseDmg: 22, knockback: 0.18 });
               if (inv.hp <= 0) break;
             }
           }
         }
       }
       if (inv.hp <= 0) continue;
+      if (time < inv.brokenUntil) continue; // 포이즈 브레이크 대경직 중!
 
       const target = INVASION_PATH[inv.wp];
       if (!target) continue;
       const dx = target.gx - inv.gx;
       const dy = target.gy - inv.gy;
       const dist = Math.hypot(dx, dy);
-      const spd = (inv.spec.speed / 28) * (time < inv.slowUntil ? 0.45 : 1);
+      const slowFactor = time < inv.slowUntil ? (inv.spec.slowResist ? 0.72 : 0.45) : 1;
+      const spd = (inv.spec.speed / 28) * slowFactor;
 
       if (dist <= spd * dt + 0.06) {
         inv.gx = target.gx;
@@ -890,6 +989,10 @@ function update(dt) {
   }
 
   for (const a of actors.values()) {
+    if (a.hitStop > 0) {
+      a.hitStop = Math.max(0, a.hitStop - dt);
+      continue;
+    }
     if (a.recoil > 0) a.recoil = Math.max(0, a.recoil - dt * 3.0);
     const nearCoffees = progress.placed.filter((p) => p.key === 'coffee' && Math.hypot(p.gx - a.gx, p.gy - a.gy) <= 3.0).length;
     const coffeeSpeed = 1 + nearCoffees * 0.20;
@@ -948,17 +1051,25 @@ function update(dt) {
         a.dir = (target.gx - target.gy) >= (a.gx - a.gy) ? 'right' : 'left';
         a.cooldown -= dt * coffeeSpeed;
         if (a.cooldown <= 0) {
+          const clsKey = a.data.profile.cls.key;
+          const isBreaker = clsKey === 'knight' || clsKey === 'guardian';
           a.cooldown = (atDesk(a.data) ? 0.85 : 1.55) + Math.random() * 0.35;
           a.recoil = 1;
           const isCrit = Math.random() < 0.24;
           const base = atDesk(a.data) ? 14 : 10;
           const dmg = Math.round(base * deskBuff * (isCrit ? 1.8 : 1));
           const sp = toIso(a.gx, a.gy);
+          // 발사 순간 머즐 플래시 픽셀 파편 (3박자 손맛!)
+          burstParticles(sp.x + (a.dir === 'right' ? 12 : -12), sp.y - 24, a.data.profile.cls.color, 3);
           projectiles.push({
             x: sp.x, y: sp.y - 24,
+            attacker: a,
             target,
             color: a.data.profile.cls.color,
-            dmg, isCrit, t: 0, speed: 3.8
+            dmg, isCrit,
+            poiseDmg: isBreaker ? 32 : 14,
+            knockback: isBreaker ? 0.25 : 0.1,
+            t: 0, speed: 4.0
           });
         }
       }
@@ -969,7 +1080,13 @@ function update(dt) {
     const pr = projectiles[i];
     pr.t += dt * pr.speed;
     if (pr.t >= 1) {
-      if (invaders.includes(pr.target)) damageInvader(pr.target, pr.dmg, pr.color, pr.isCrit);
+      if (invaders.includes(pr.target)) {
+        damageInvader(pr.target, pr.dmg, pr.color, pr.isCrit, {
+          attacker: pr.attacker,
+          poiseDmg: pr.poiseDmg,
+          knockback: pr.knockback
+        });
+      }
       projectiles.splice(i, 1);
     }
   }
@@ -1076,6 +1193,14 @@ function render(ts) {
 
   for (const pr of projectiles) {
     const tp = toIso(pr.target.gx, pr.target.gy);
+    // 비행 픽셀 잔상 2단계 (@bobddadoo 3박자 손맛!)
+    for (let s = 2; s >= 1; s--) {
+      const pt = Math.max(0, pr.t - s * 0.08);
+      const tx = Math.round(pr.x + (tp.x - pr.x) * pt);
+      const ty = Math.round(pr.y + (tp.y - 16 - pr.y) * pt - Math.sin(pt * Math.PI) * 20);
+      wctx.fillStyle = s === 2 ? `${pr.color}66` : `${pr.color}bb`;
+      wctx.fillRect(tx - (3 - s), ty - (3 - s), 5 - s, 5 - s);
+    }
     const x = Math.round(pr.x + (tp.x - pr.x) * pr.t);
     const y = Math.round(pr.y + (tp.y - 16 - pr.y) * pr.t - Math.sin(pr.t * Math.PI) * 20);
     wctx.fillStyle = '#1c1124';

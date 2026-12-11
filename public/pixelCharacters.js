@@ -60,13 +60,27 @@ function drawNativeChibi(raceKey, clsKey, frameName) {
     g.fillStyle = col;
     g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   };
-  // 1px 다크 아웃라인이 포함된 라운드 픽셀 박스
+  // 1px 다크 아웃라인이 포함된 부드러운 라운드 픽셀 박스 (Tiny Questers 스타일 2px 코너 컷!)
   const box = (x, y, w, h, fill, hi = null, shade = null) => {
-    rect(x + 1, y, w - 2, h, p.outline);
-    rect(x, y + 1, w, h - 2, p.outline);
-    rect(x + 1, y + 1, w - 2, h - 2, fill);
-    if (hi && h > 3) rect(x + 2, y + 1, w - 4, 1, hi);
-    if (shade && h > 3) rect(x + 2, y + h - 2, w - 4, 1, shade);
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const rw = Math.round(w);
+    const rh = Math.round(h);
+    if (rw >= 8 && rh >= 8) {
+      rect(rx + 2, ry, rw - 4, rh, p.outline);
+      rect(rx + 1, ry + 1, rw - 2, rh - 2, p.outline);
+      rect(rx, ry + 2, rw, rh - 4, p.outline);
+      rect(rx + 2, ry + 1, rw - 4, rh - 2, fill);
+      rect(rx + 1, ry + 2, rw - 2, rh - 4, fill);
+      if (hi && rh > 4) rect(rx + 3, ry + 1, rw - 6, 1, hi);
+      if (shade && rh > 4) rect(rx + 3, ry + rh - 2, rw - 6, 1, shade);
+    } else {
+      rect(rx + 1, ry, rw - 2, rh, p.outline);
+      rect(rx, ry + 1, rw, rh - 2, p.outline);
+      rect(rx + 1, ry + 1, rw - 2, rh - 2, fill);
+      if (hi && rh > 3) rect(rx + 2, ry + 1, rw - 4, 1, hi);
+      if (shade && rh > 3) rect(rx + 2, ry + rh - 2, rw - 4, 1, shade);
+    }
   };
 
   const bob = frameName === 'walk1' ? -1 : 0;
@@ -167,13 +181,18 @@ function drawNativeChibi(raceKey, clsKey, frameName) {
 
   // ── 5. 종족별 고밀도 시그니처 디테일 ──
   if (raceKey === 'claude') {
-    // 뾰족하고 풍성한 여우 귀 좌/우
-    box(10 + lunge, hy - 5, 7, 8, p.hair, p.hairHi, p.hairDark);
-    rect(12 + lunge, hy - 2, 3, 4, p.shirt);
-    box(30 + lunge, hy - 5, 7, 8, p.hair, p.hairHi, p.hairDark);
-    rect(32 + lunge, hy - 2, 3, 4, p.shirt);
+    // 뾰족한 삼각형 여우 귀 좌/우 (네모 박스 탈피!)
+    for (let i = 0; i < 7; i++) {
+      const w = 7 - i;
+      rect(10 + lunge, hy + 2 - i, w, 1, p.outline);
+      if (w > 2) rect(11 + lunge, hy + 2 - i, w - 2, 1, i > 4 ? p.hairHi : p.hair);
+      if (i >= 1 && i <= 3) rect(12 + lunge, hy + 2 - i, Math.max(1, w - 4), 1, p.shirt);
+      rect(37 - w + lunge, hy + 2 - i, w, 1, p.outline);
+      if (w > 2) rect(38 - w + lunge, hy + 2 - i, w - 2, 1, i > 4 ? p.hairHi : p.hair);
+      if (i >= 1 && i <= 3) rect(37 - w + 2 + lunge, hy + 2 - i, Math.max(1, w - 4), 1, p.shirt);
+    }
   } else if (raceKey === 'gemini') {
-    // 빛나는 4각 별빛 헤일로
+    // 빛나는 4각 별빛 헤일로 + 반짝임
     rect(16 + lunge, hy - 5, 15, 3, p.outline);
     rect(17 + lunge, hy - 4, 13, 1, p.hairHi);
     rect(22 + lunge, hy - 7, 3, 7, '#ffffff');
