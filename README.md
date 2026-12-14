@@ -5,6 +5,23 @@
 
 ---
 
+## 🤝 팀 공동 작업 — 주소만 있으면 바로 시작
+
+**A. 브라우저에서 바로 (설치 없음):** 저장소 페이지의 **Code → Codespaces → Create codespace on main** 을 누르면 편집기와 서버가 함께 열리고, `3377` 포트 미리보기에서 `/guild/index.html?demo=one` 을 엽니다.
+
+**B. 내 PC에서:** Node.js 20+ 필요, 설치할 패키지 없음
+```bash
+git clone https://github.com/kinggunart/foundry-god-custom.git
+cd foundry-god-custom
+node server.js
+# → http://127.0.0.1:3377/guild/index.html  (내 AI 세션이 없으면 ?demo=one)
+```
+
+수정 전에 [`AGENTS.md`](AGENTS.md)를 읽어 주세요(실행 중 AI 호출 금지·그림 규칙·맵 재생성·확인 방법). Claude Code / Codex 같은 AI로 작업해도 이 파일을 자동으로 읽습니다.
+직접 푸시하려면 저장소 주인에게 Collaborator 초대를 받고, 초대가 없으면 Fork 후 PR을 보내면 됩니다.
+
+---
+
 ## ⚡ 1-Click Quick Start (가장 쉬운 실행법)
 
 ### 방법 1: Windows 단일 실행 파일 (`FOUNDRY_GOD.exe`) — 추천!

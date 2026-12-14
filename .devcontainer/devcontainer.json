@@ -1,0 +1,12 @@
+{
+  "name": "foundry-god guild",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
+  "forwardPorts": [3377],
+  "portsAttributes": {
+    "3377": { "label": "길드 화면", "onAutoForward": "openPreview" }
+  },
+  "postAttachCommand": "nohup node server.js > /tmp/server.log 2>&1 &",
+  "customizations": {
+    "codespaces": { "openFiles": ["AGENTS.md"] }
+  }
+}
