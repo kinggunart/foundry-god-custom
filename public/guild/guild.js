@@ -1,4 +1,4 @@
-// 모험가 길드 본부 — 실제 에이전트 작업 상태를 길드원 시뮬레이션으로 보여 주는 클라이언트.
+// 모험가 플렉서스 본부 — 실제 에이전트 작업 상태를 팀원 시뮬레이션으로 보여 주는 클라이언트.
 // 맵·소품·캐릭터 모두 원본 해상도 도트(tools/pixel/*). 정수 배율로만 확대해서 도트가 뭉개지지 않게 그린다.
 import { loadWorld, BASE } from './tileworld.js';
 import { statusOf, rosterFrom, currentRoster, safeText } from '/simulation-state.js';
@@ -10,11 +10,13 @@ const GROWTH_KEY = DEMO ? 'foundry_demo_growth_v1' : 'foundry_character_growth_v
 const CLASS_KEY = DEMO ? 'guild_demo_class_v1' : 'guild_class_v1';
 const DONE_KEY = DEMO ? 'guild_demo_done_v1' : 'guild_done_v1';
 const MAX_VISIBLE = 16;
+const MIN_RESIDENTS = 12;
+const MIN_PER_RACE = { codex: 3, gemini: 3 }; // 지피티(코덱스)·제미나이 세션이 없어도 이만큼은 쉬는 길드원으로 둔다 // 기본으로 본부에서 생활하는 인원(최근 세션이 적으면 예전 세션으로 채움)
 const SPEED = 1.6; // 타일/초
 const MAX_Z = 6;
 
 // 회사(길드)마다 종족 둘, 종족마다 직업 셋. classes = [직업 키, 직업 이름, 종족 키] (직업 키는 전체에서 하나뿐)
-// name은 예전 코드 호환용(첫 종족 이름). 길드원 한 명의 종족 이름은 tribeOf(m).name을 쓴다.
+// name은 예전 코드 호환용(첫 종족 이름). 팀원 한 명의 종족 이름은 tribeOf(m).name을 쓴다.
 const RACE = {
   claude: { name: '여우족', tribes: { fox: '여우족', otter: '수달족' }, classes: [
     ['architect', '설계사', 'fox'], ['knight', '기사', 'fox'], ['scholar', '학자', 'fox'],
@@ -29,7 +31,7 @@ const RACE = {
 const CLASS_LABEL = Object.fromEntries(Object.values(RACE).flatMap((r) => r.classes.map(([k, l]) => [k, l])));
 // 직업 키 → { id, name, race } (종족)
 const CLASS_TRIBE = Object.fromEntries(Object.entries(RACE).flatMap(([race, r]) => r.classes.map(([k, , t]) => [k, { id: t, name: r.tribes[t], race }])));
-// 스프라이트 키('claude_scribe') 또는 길드원 객체(m.key)로 종족 찾기
+// 스프라이트 키('claude_scribe') 또는 팀원 객체(m.key)로 종족 찾기
 function tribeOfKey(key) { return CLASS_TRIBE[String(key || '').split('_')[1]] || null; }
 function tribeOf(m) { return tribeOfKey(m?.key) || (m?.race && RACE[m.race] ? { id: Object.keys(RACE[m.race].tribes)[0], name: RACE[m.race].name, race: m.race } : null); }
 // 희귀도(별): 처음 종족 = 1성, 새 종족 = 2성(희귀). 3성은 앞으로 나올 전설 종족 자리.
@@ -63,6 +65,20 @@ const CHATTER = {
   wash: ['개운하다~', '흥얼흥얼♪', '물 따뜻하다'],
   serve: ['어서 와!', '오늘은 뭘로?', '한 잔 줄까?']
 };
+// 좋아하는 곳: 팀원 id 해시로 고정(새로고침해도 같음). 쉴 때 이 방 자리를 조금 더 자주 고른다.
+const FAV_ROOMS = [['cafeteria', '식당'], ['gym', '체력단련실'], ['bath', '온천'], ['nap', '양호실'], ['arcade', '오락실'], ['garden', '정원'], ['lobby', '로비']];
+const FAV_LINES = {
+  cafeteria: ['역시 밥은 여기지', '오늘도 식당이 최고'], gym: ['역시 여기가 좋아', '운동은 여기서'], bath: ['온천 최고', '역시 여기가 좋아'],
+  nap: ['여기가 제일 편해', '역시 침대가 최고'], arcade: ['역시 오락실이지', '여기가 내 자리'], garden: ['정원이 제일 좋아', '역시 여기가 좋아'], lobby: ['역시 로비가 좋아', '여기가 마음 편해']
+};
+const FAV_SHARE = 0.38; // 쉬는 자리 고를 때 좋아하는 방으로 먼저 기우는 확률(나머지는 기존 분산 규칙)
+function favRoomOf(m) {
+  if (!m._fav) {
+    const have = FAV_ROOMS.filter(([id]) => WORLD?.rooms?.some((r) => r.id === id));
+    m._fav = have.length ? have[hash('fav:' + m.id) % have.length] : [null, ''];
+  }
+  return m._fav;
+}
 const STATUS_CHIP = {
   working: ['working', '» 행동 중'], waiting: ['waiting', '! 확인 필요'], error: ['error', '✕ 오류'],
   rest: ['rest', 'z 휴식'], done: ['done', '✓ 완료']
@@ -91,6 +107,7 @@ const PLUGINS = [];
 const ACTORS = new Set();
 const hook = (name, ...args) => { for (const p of PLUGINS) { try { p[name]?.(...args); } catch (err) { console.error(`플러그인 ${p.name || ''}.${name} 오류`, err); } } };
 let fitZ = 1;
+const LAND_W = 1600, LAND_H = 950; // 첫 화면에 들어올 맵 넓이(맵 px)
 
 const isMobile = () => innerWidth <= 760;
 function viewBox() {
@@ -113,8 +130,9 @@ function landView() {
   if (!L) return { x: MAP.w / 2, y: MAP.h / 2, z: fitZ };
   const [x, y] = WORLD.toScreen(L.gx, L.gy);
   const v = viewBox();
-  const f = Math.min((v.w * dpr) / (L.w || 760), (v.h * dpr) / (L.h || 440));
-  const z = Math.max(fitZ, f >= 1 ? Math.floor(f) : f);
+  // 평소 화면은 멀리서: 맵 약 LAND_W×LAND_H(맵 px)가 들어오는 배율. 정수배, 1배로도 좁으면 0.5배(2:1 축소)
+  const f = Math.min((v.w * dpr) / LAND_W, (v.h * dpr) / LAND_H);
+  const z = Math.max(fitZ, f >= 1 ? Math.floor(f) : f >= 0.8 ? 1 : 0.5);
   return { x, y, z };
 }
 function resize() {
@@ -134,8 +152,13 @@ function toWorld(cssX, cssY) {
   return { x: (cssX * dpr - ox) / cam.z, y: (cssY * dpr - oy) / cam.z };
 }
 function clampCam() {
-  cam.x = Math.max(0, Math.min(MAP.w, cam.x));
-  cam.y = Math.max(0, Math.min(MAP.h, cam.y));
+  const O = WORLD?.outer;
+  if (!O) { cam.x = Math.max(0, Math.min(MAP.w, cam.x)); cam.y = Math.max(0, Math.min(MAP.h, cam.y)); return; }
+  // 맵 밖 바깥 땅(outer)이 있으면: 맵 끝에서 E만큼 더 갈 수 있고, 화면이 바깥 땅 그림 끝 너머는 보이지 않게
+  const v = viewBox(), z = cam.z, E = 160;
+  const fit = (c, lo, hi, a, b, max) => { const l = Math.max(lo + a, -E), h = Math.min(hi - b, max + E); return l <= h ? Math.max(l, Math.min(h, c)) : (lo + a + hi - b) / 2; };
+  cam.x = fit(cam.x, O.x, O.x + O.w, (v.cx * dpr) / z, (cv.width - v.cx * dpr) / z, MAP.w);
+  cam.y = fit(cam.y, O.y, O.y + O.h, (v.cy * dpr) / z, (cv.height - v.cy * dpr) / z, MAP.h);
 }
 function setZoom(z, anchorCss) {
   const nz = Math.max(Math.min(fitZ, 1), Math.min(MAX_Z, z));
@@ -164,15 +187,15 @@ const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onlo
 let bgImg = null;
 const staticImg = {};
 const sprites = {}; // 직업 키 → { img }
-// 길드원 스프라이트: v5(36×36 프레임, 원본 도트 크기 그대로) — v1은 /assets/guild/px/chars/ 에 보존
+// 팀원 스프라이트: v5(36×36 프레임, 원본 도트 크기 그대로) — v1은 /assets/guild/px/chars/ 에 보존
 const CHAR_DIR = '/assets/guild/px/chars_v5/';
 const CS = Math.max(1, Math.min(3, +new URLSearchParams(location.search).get('cs') || 2)); // 캐릭터 배율(정수): 도트 1칸 = 맵 2칸
 const HEAD_ROW = 5; // 프레임 안 머리 꼭대기 줄
 let CH = { frameW: 36, frameH: 36, foot: [18, 29], frames: [], anims: {} };
 const FR = {}; // 프레임 이름 → 번호
 
-// ── 길드원 ────────────────────────────────────────────────────────────
-const members = new Map(); // id → 길드원
+// ── 팀원 ────────────────────────────────────────────────────────────
+const members = new Map(); // id → 팀원
 let roster = [];
 let initialized = false;
 let throneId = null;
@@ -184,7 +207,7 @@ function hash(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(
 const pick = (arr, seed) => arr[(seed ?? Math.floor(Math.random() * 1e9)) % arr.length];
 
 function raceOf(a) { return RACE[a.provider] ? a.provider : 'codex'; }
-// v3: 회사(종족)마다 자기 길드 방이 있다. 일하는 길드원은 자기 방에서만 일한다.
+// v3: 회사(종족)마다 자기 길드 방이 있다. 일하는 팀원은 자기 방에서만 일한다.
 const GUILD_ROOM = { claude: 'claude', gemini: 'gemini', codex: 'gpt' };
 function guildRoom(m) {
   const id = GUILD_ROOM[raceOf(m.data || m)];
@@ -194,7 +217,7 @@ function classFor(a) {
   const race = raceOf(a);
   const saved = classMap[a.id];
   if (saved && saved.startsWith(`${race}_`) && sprites[saved]) return saved;
-  // 저장된 직업은 그대로 둔다. 새 길드원만 종족 인원이 적은 쪽 → 그 안에서 직업 인원이 적은 쪽으로 (6직업 고르게)
+  // 저장된 직업은 그대로 둔다. 새 팀원만 종족 인원이 적은 쪽 → 그 안에서 직업 인원이 적은 쪽으로 (6직업 고르게)
   const all = RACE[race].classes.map(([k]) => `${race}_${k}`);
   const keys = all.some((k) => sprites[k]) ? all.filter((k) => sprites[k]) : all; // 시트가 아직 없는 직업은 빼고
   const used = Object.fromEntries(keys.map((k) => [k, 0]));
@@ -208,7 +231,7 @@ function classFor(a) {
   return order[0].k;
 }
 
-// ── 길드원 이름·모델 표시 ─────────────────────────────────────────────
+// ── 팀원 이름·모델 표시 ─────────────────────────────────────────────
 // 캐릭터 이름은 종족별 이름표에서 고르고(겹치지 않게) 저장한다. 어떤 AI인지는 모델 도장으로 따로 보여 준다.
 const NAME_KEY = DEMO ? 'guild_demo_names_v1' : 'guild_names_v1';
 const NAME_POOL = { // 종족별 이름표
@@ -349,11 +372,16 @@ function chooseSpot(m, want) {
   // 방마다 고르게 흩어지도록 사람이 적은 방을 조금 더 자주 고른다
   const roomCount = {};
   for (const [, id] of reserved) { const o = members.get(id); if (o?.spot) roomCount[o.spot.room] = (roomCount[o.spot.room] || 0) + 1; }
+  const favId = favRoomOf(m)[0];
+  const favOpts = favId ? options.filter((s) => s.room === favId) : [];
+  if (favOpts.length && Math.random() < FAV_SHARE) return pick(favOpts);
+  const trSpot = window.GUILD?.traits?.pickSpot?.(m, options); // 성격: 좋아하는 자리로 조금 기운다
+  if (trSpot) return trSpot;
   const weighted = options.flatMap((s) => Array(Math.max(1, 4 - (roomCount[s.room] || 0))).fill(s));
   return pick(weighted);
 }
 function assignSpots(now) {
-  // 가장 레벨 높은 쉬는 길드원이 길드장실 왕좌를 쓴다
+  // 가장 레벨 높은 쉬는 팀원이 길드장실 왕좌를 쓴다
   let best = null;
   for (const m of members.values()) {
     if (m.leaving || m.status !== 'rest' || m.data.isSubagent) continue;
@@ -371,7 +399,7 @@ function assignSpots(now) {
     else if (want === 'exit' && m.spot?.kind === 'exit') { /* 이미 나가는 중 */ }
     else need.push([m, want]);
   }
-  // 바쁜 길드원부터 자리를 고른다
+  // 바쁜 팀원부터 자리를 고른다
   need.sort((a, b) => Number(b[1] === 'desk' || b[1] === 'coop') - Number(a[1] === 'desk' || a[1] === 'coop'));
   for (const [m, want] of need) {
     if (want === 'throne') {
@@ -382,9 +410,9 @@ function assignSpots(now) {
     if (m.spot && reserved.get(m.spot.id) === m.id) reserved.delete(m.spot.id);
     if (spot.kind !== 'exit') reserved.set(spot.id, m.id);
     sendTo(m, spot);
-    m.wanderAt = now + 18000 + Math.random() * 22000; // 쉬는 길드원은 20~40초마다 다른 곳으로 산책
+    m.wanderAt = now + (18000 + Math.random() * 22000) * (window.GUILD?.traits?.stayMul?.(m) || 1); // 쉬는 팀원은 20~40초마다 다른 곳으로 산책(성격에 따라 길게)
   }
-  // 자리를 잃은(다른 길드원에게 밀린) 경우 다시 배정
+  // 자리를 잃은(다른 팀원에게 밀린) 경우 다시 배정
   for (const m of members.values()) {
     if (!m.leaving && !m.spot) { const s = chooseSpot(m, wantOf(m)); reserved.set(s.id, m.id); sendTo(m, s); }
   }
@@ -424,7 +452,7 @@ let lastState = null;
 function applyState(state) {
   lastState = state;
   const all = rosterFrom(state);
-  const visible = currentRoster(all).slice(0, MAX_VISIBLE);
+  const visible = currentRoster(all, { minCount: MIN_RESIDENTS, minPer: MIN_PER_RACE, maxCount: MAX_VISIBLE }).slice(0, MAX_VISIBLE);
   const now = performance.now();
 
   if (recordActivity(growth, all)) save(GROWTH_KEY, growth);
@@ -438,7 +466,7 @@ function applyState(state) {
     if (!m) {
       m = createMember(a, initialized);
       if (!initialized) m.place = true;
-      else toast('join', a, '파티 합류 · 새 의뢰', a.title || '새 길드원이 도착했어요');
+      else toast('join', a, '파티 합류 · 새 의뢰', a.title || '새 팀원이 도착했어요');
     } else if (initialized) {
       const prev = m.status;
       const completed = (a.runStatus === 'completed' || a.state === 'celebrating')
@@ -507,7 +535,7 @@ function portraitStyle(key, box, s = 2) {
 function actText(m) {
   const a = m.data;
   if (m.status === 'rest') {
-    if (m.leaving) return '길드를 나서는 중';
+    if (m.leaving) return '퇴근 중';
     if (!m.atSpot) return '이동 중';
     const rn = WORLD.rooms.find((r) => r.id === m.spot?.room)?.name;
     return m.spot?.act ? `${rn || '길드'} · ${ACT_LABEL[m.spot.act] || '쉬는 중'}` : '쉬는 중';
@@ -523,41 +551,46 @@ function renderPanel() {
     return filter === 'all' || (filter === 'busy' ? s !== 'rest' : s === 'rest');
   });
   $('memberCount').textContent = roster.length;
+  $('bookCount').textContent = roster.length + '명';
+  const resting = roster.filter(a => statusKey(a) === 'rest').length;
+  const counts = { all: roster.length, busy: roster.length - resting, rest: resting };
+  for (const button of document.querySelectorAll('.filters [data-filter]')) {
+    const key = button.dataset.filter;
+    button.textContent = ({all:'전체',busy:'근무',rest:'휴식'})[key] + ' ' + counts[key];
+    button.setAttribute('aria-selected', String(filter === key));
+  }
   renderProjects();
   if (!list.length) {
-    $('members').innerHTML = `<li class="empty">${filter === 'busy' ? '지금 의뢰 중인 길드원이 없어요' : '길드원이 없어요'}</li>`;
+    $('members').innerHTML = `<li class="empty">${filter === 'busy' ? '지금 의뢰 중인 팀원이 없어요' : '팀원이 없어요'}</li>`;
     return;
   }
   $('members').innerHTML = list.map((a) => {
     const m = members.get(a.id);
     if (!m) return '';
     const g = growthFor(growth, a.id);
-    const [chipCls, chipLabel] = STATUS_CHIP[chipKey(m)];
+    const [, chipLabel] = STATUS_CHIP[chipKey(m)];
     const [mCls] = modelOf(a);
     const job = CLASS_LABEL[m.key.split('_')[1]];
-    const rk = rankOf(a, m);
-    const hasCtx = a.contextPct !== null && a.contextPct !== undefined && Number.isFinite(Number(a.contextPct));
-    const pct = hasCtx ? Math.round(Number(a.contextPct)) : 0;
-    const ctx10 = Math.max(0, Math.min(10, Math.round(pct / 10)));
-    const track = hasCtx
-      ? `<div class="track${ctx10 >= 8 ? ' hot' : ''}" title="기억력(컨텍스트) ${pct}% 사용"><span class="k">기억</span>${Array.from({ length: 10 }, (_, i) => `<i${i < ctx10 ? ' class="on"' : ''}></i>`).join('')}<small>${pct}%</small></div>`
-      : '';
-    const die = starBadge(starsOf(m)); // A·B·C 랭크 대신 희귀도 별
+    const team = ({claude:'클로드',codex:'코덱스',gemini:'제미나이'})[m.race] || m.race;
+    const action = ['waiting','error'].includes(m.status) ? chipLabel
+      : m.status === 'working' ? a.activity?.label || '작업 중' : actText(m);
+    const context = a.contextPct == null ? '' : ' · 컨텍스트 ' + a.contextPct + '%';
     const mShort = String(a.model || '').replace(/^(claude|gemini|openai|gpt|codex)[\s-]*/i, '').trim();
     const who = `${tribeOf(m)?.name || RACE[m.race].name} ${job}${mShort ? ' · ' + mShort : ''}`;
     const quest = a.title || '이름 없는 의뢰';
+    const favName = favRoomOf(m)[1];
+    const favTxt = favName ? '좋아하는 곳: ' + favName : '';
     return `<li class="card ${mCls} st-${m.status}${focused === m.id ? ' focus' : ''}" data-id="${safeText(a.id)}">
       <div class="pic" title="${safeText(who)}">
         <div class="portrait r-${m.race}" style="${portraitStyle(m.key, 60)}">
           <span class="lv" title="레벨 ${g.level}"><small>Lv</small>${g.level}</span>
         </div>
-        <div class="xp" title="경험치 · 다음 레벨까지 ${g.remaining} XP"><i style="width:${g.percent}%"></i></div>
       </div>
       <div class="info">
-        <div class="top">${iconSVG(m.race, 24)}<span class="name">${safeText(charName(a))}</span>${die}${window.GUILD?.titles?.tagHTML?.(m) || ''}<span class="chip ${chipCls}">${chipLabel}</span></div>
+        <div class="top"><span class="name">${safeText(charName(a))}</span><span class="team-source">${safeText(team)}</span>${window.GUILD?.traits?.tagHTML?.(m) || ''}</div>
         <div class="quest" title="${safeText(quest)}">${safeText(quest)}</div>
-        <div class="meta"><span class="pj" title="프로젝트">${safeText(a.project || '개인 작업')}</span><span class="act">${safeText(actText(m))}</span></div>
-        ${track}
+        <div class="meta" title="${safeText([a.project, action, favTxt].filter(Boolean).join(' · ') + context)}"><span class="act">${safeText(action)}</span>${favTxt && m.status === 'rest' ? '<span class="fav">' + safeText(favTxt) + '</span>' : ''}${a.project && a.project !== '프로젝트' && a.project !== quest ? '<span class="pj">'+safeText(a.project)+'</span>' : ''}</div>
+        <div class="book-xp" title="경험치 ${g.percent}% · 다음 레벨까지 ${g.remaining} XP"><i style="width:${g.percent}%"></i></div>
       </div>
     </li>`;
   }).join('');
@@ -662,7 +695,7 @@ function updateMember(m, dt, now) {
   m.atSpot = false;
   const dx = st.gx - m.gx, dy = st.gy - m.gy;
   const d = Math.hypot(dx, dy);
-  const step = SPEED * dt;
+  const step = SPEED * dt * (window.GUILD?.traits?.speedMul?.(m) || 1);
   // 화면 방향: 오른쪽 = gx−gy 증가, 아래 = gx+gy 증가
   const sxd = dx - dy, syd = dx + dy;
   if (Math.abs(sxd) > 0.01) m.flip = sxd < 0;
@@ -672,7 +705,15 @@ function updateMember(m, dt, now) {
   if (d <= step) {
     m.gx = st.gx; m.gy = st.gy;
     m.path.shift();
-    if (st.final) { m.atSpot = true; faceSpot(m); m.nextChat = now + 3000 + Math.random() * 8000; }
+    if (st.final) {
+      m.atSpot = true; faceSpot(m); m.nextChat = now + 3000 + Math.random() * 8000;
+      // 좋아하는 방 자리에 도착하면 가끔(1/4, 쿨다운 60초) 한마디
+      const fr = favRoomOf(m)[0];
+      if (m.status === 'rest' && fr && m.spot?.room === fr && m.spot.kind === 'leisure' && now > (m.favCool || 0) && Math.random() < 0.25 && !(m.chatter && now < m.chatter.until)) {
+        m.chatter = { text: pick(FAV_LINES[fr]), until: now + 3200 };
+        m.favCool = now + 60000; m.nextChat = now + 12000 + Math.random() * 10000;
+      }
+    }
   } else { m.gx += (dx / d) * step; m.gy += (dy / d) * step; }
   syncXY(m);
 }
@@ -726,6 +767,11 @@ function frameOf(m, pose, t, nowMs) {
   if (pose === 'sit') return blink ? 'down_sit_blink' : 'down_sit';
   return up ? 'up' : blink ? 'down_blink' : 'down';
 }
+// 높인 바닥(map.json raised: 복싱 링·계단) 위 칸이면 그 높이(px)
+function floorZ(gx, gy) {
+  for (const r of WORLD.raised || []) if (gx >= r.x0 && gx < r.x1 && gy >= r.y0 && gy < r.y1) return r.z;
+  return 0;
+}
 function drawMember(m, t, nowMs) {
   const sp = sprites[m.key];
   if (!sp) return;
@@ -735,7 +781,8 @@ function drawMember(m, t, nowMs) {
   const fw = CH.frameW, fh = CH.frameH, [fx, fy] = CH.foot;
   const tt = t + m.phase;
   let lift = 0; // 프레임 자체에 숨쉬기·점프가 들어 있어 앉은 작업 때만 들썩인다
-  const seatLift = m.atSpot && m.spot ? m.spot.lift || 0 : 0;
+  const fz = m.held ? 0 : floorZ(m.gx, m.gy);
+  const seatLift = Math.max(m.atSpot && m.spot ? m.spot.lift || 0 : 0, fz);
   const X = Math.round(m.x), Y = Math.round(m.y);
   const fname = frameOf(m, pose, t, nowMs);
   const fi = FR[fname] ?? 0;
@@ -745,7 +792,7 @@ function drawMember(m, t, nowMs) {
   ctx.globalAlpha = m.fade;
   if (pose !== 'soak' && pose !== 'sit' && !m.held) { // 들려 있을 때 그림자는 끌기 플러그인이 바닥에 그린다
     ctx.fillStyle = 'rgba(30,15,10,.25)';
-    ctx.fillRect(X - 5 * CS, Y - 1, 10 * CS, 2); ctx.fillRect(X - 4 * CS, Y - 2, 8 * CS, 3 + CS);
+    ctx.fillRect(X - 5 * CS, Y - fz - 1, 10 * CS, 2); ctx.fillRect(X - 4 * CS, Y - fz - 2, 8 * CS, 3 + CS);
   }
   const dy = Y - fy * CS - seatLift - lift;
   const flip = m.flip;
@@ -779,11 +826,12 @@ function headTop(m) {
   let top = m.y - (CH.foot[1] - HEAD_ROW) * CS;
   if (pose === 'sit') top += CS - (m.spot?.lift || 0);
   if (pose === 'soak') top += 5 * CS;
+  if (pose !== 'sit' && !m.held) top -= floorZ(m.gx, m.gy);
   if (now() < m.celebrateUntil) top -= 2 * CS;
   return Math.round(top);
 }
 
-// 정적 스프라이트(벽·소품)와 길드원 정렬: 길드원은 "앞에 있는" 정적 중 가장 뒤 순서 다음에 그린다.
+// 정적 스프라이트(벽·소품)와 팀원 정렬: 팀원은 "앞에 있는" 정적 중 가장 뒤 순서 다음에 그린다.
 function slotOf(m) {
   if (m.atSpot && m.spot?.after) return WORLD.staticIndex.get(m.spot.after);
   const x0 = m.x - 12 * CS, x1 = m.x + 12 * CS, y0 = m.y - 26 * CS, y1 = m.y + 2;
@@ -1023,21 +1071,23 @@ function frame(ts) {
   hook('update', dt, nowMs, t);
   for (const m of members.values()) {
     if (m.status === 'rest' && m.atSpot && !m.leaving && nowMs > m.nextChat) {
-      const lines = CHATTER[m.spot?.act] || CHATTER.relax;
+      const lines = window.GUILD?.traits?.lines?.(m, CHATTER[m.spot?.act] || CHATTER.relax) || CHATTER.relax;
       m.chatter = { text: pick(lines), until: nowMs + 3600 };
-      m.nextChat = nowMs + 14000 + Math.random() * 22000;
+      m.nextChat = nowMs + (14000 + Math.random() * 22000) * (window.GUILD?.traits?.chatMul?.(m) || 1);
     }
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (WORLD.outer?.bg) { ctx.fillStyle = WORLD.outer.bg; ctx.fillRect(0, 0, cv.width, cv.height); } else ctx.clearRect(0, 0, cv.width, cv.height); // 바깥 땅 끝 색으로 화면 전체를 채움
   const { ox, oy } = origin();
   ctx.setTransform(cam.z, 0, 0, cam.z, ox, oy);
   ctx.imageSmoothingEnabled = cam.z < 1;
+  for (const p of WORLD.outer?.parts || []) if (p.img) ctx.drawImage(p.img, p.x, p.y); // 맵 밖 바깥 땅(멀수록 어두워짐)
+  hook('drawOuter', t, nowMs);
   ctx.drawImage(bgImg, 0, 0);
   drawGlows(t);
 
-  // 정적 스프라이트 사이사이에 길드원 끼워 그리기
+  // 정적 스프라이트 사이사이에 팀원 끼워 그리기
   const bySlot = new Map();
   for (const m of members.values()) {
     const k = slotOf(m);
@@ -1218,6 +1268,7 @@ async function start() {
     const imgs = [...new Set(WORLD.statics.map((s) => s.img))];
     const [bg] = await Promise.all([
       loadImg(BASE + 'bg.png'),
+      ...(WORLD.outer?.parts || []).map(async (p) => { p.img = await loadImg(BASE + p.file).catch(() => null); }),
       ...imgs.map(async (k) => { staticImg[k] = await loadImg(BASE + k + '.png'); }),
       ...Object.keys(CH.classes).map(async (k) => { sprites[k] = { img: await loadImg(`${CHAR_DIR}${k}.png`) }; })
     ]);
@@ -1230,7 +1281,7 @@ async function start() {
     setInterval(renderPanel, 2500);
     setInterval(() => { if (initialized) assignSpots(performance.now()); }, 3000); // 상태 변화가 없어도 산책 시간 확인
     exposeGuild();
-    for (const mod of ['./play.js', './interact.js', './pets.js', './shop.js', './social.js', './talk.js', './train.js', './office.js', './daynight.js', './workfx.js', './guests.js', './ledger.js', './feed.js', './titles.js', './spar.js']) {
+    for (const mod of ['./play.js', './interact.js', './pets.js', './shop.js', './social.js', './talk.js', './train.js', './office.js', './daynight.js', './workfx.js', './guests.js', './ledger.js', './feed.js', './titles.js', './traits.js', './spar.js', './quest.js', './butler.js', './staff.js']) {
       import(mod).then((x) => x.default && PLUGINS.push(x.default)).catch((err) => console.warn('플러그인 없음/오류', mod, err.message));
     }
     requestAnimationFrame(frame);
@@ -1257,7 +1308,7 @@ async function start() {
     };
     stream.onerror = () => setConn('bad', '다시 연결 중…');
   } catch (err) {
-    $('loading').textContent = '길드 본부를 불러오지 못했어요. 새로고침해 주세요.';
+    $('loading').textContent = '플렉서스 본부를 불러오지 못했어요. 새로고침해 주세요.';
     console.error(err);
   }
 }

@@ -29,3 +29,6 @@ Thumbs.db
 HANDOFF_T3.md
 backup/
 public/assets/stickers/raw/
+
+# Local preview/recording scratch
+.video-tmp/

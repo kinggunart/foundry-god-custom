@@ -12,7 +12,7 @@ const INK = '#2a2420', PAPER = '#f9f4e6', SUB = '#8a7f72';
 const SHORT = { kid: 2, dwarf: 2 };          // 키가 작은 손님(머리 위치 보정)
 const EXCL_ACT = new Set(['guard', 'bartender', 'mine', 'throne', 'serve']);
 const SIP_ACT = new Set(['eat', 'drink', 'bar', 'table', 'chat']);
-const ROOM_NAME = { pets: '길드 펫들', training: '훈련장', mine: '광산 구경' };
+const ROOM_NAME = { pets: '길드 펫들', training: '대장간', mine: '광산 구경' };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -551,13 +551,14 @@ function drawFx(nowMs) {
 }
 
 // ── 손님 오는 시간표 ───────────────────────────────────────────────────
-function maxActive() { return isNight() ? 2 : FAST ? 4 : 3; }
+const GUEST_TARGET = 6; // 당분간: 손님이 늘 이만큼 머물게(밤에도)
+function maxActive() { return GUEST_TARGET; }
 function pickType() {
   const now = Date.now();
   const keys = Object.keys(META.guests).filter((k) => !guests.some((o) => o.key === k));
   const ok = keys.filter((k) => {
     const last = store[k]?.last || 0;
-    const cool = FAST ? 8000 : isRegular(k) ? 90000 : 180000;
+    const cool = FAST ? 8000 : isRegular(k) ? 10000 : 20000;
     return now - last > cool;
   });
   const pool = ok.length ? ok : [];
@@ -567,8 +568,9 @@ function pickType() {
   return pickOne(weighted);
 }
 function schedule(nowMs, first = false) {
-  const base = FAST ? rnd(3000, 6000) : rnd(25000, 60000);
-  nextSpawnAt = nowMs + (first ? (FAST ? 1200 : rnd(8000, 15000)) : base * (isNight() ? 1.8 : 1));
+  // 목표 인원보다 적으면 금방 다음 손님이 온다
+  const base = FAST ? rnd(3000, 6000) : guests.length < GUEST_TARGET ? rnd(3000, 6000) : rnd(10000, 22000);
+  nextSpawnAt = nowMs + (first ? (FAST ? 1200 : rnd(1500, 3000)) : base);
 }
 
 function guestAt(wx, wy) {
@@ -598,7 +600,7 @@ const plugin = {
     if (nowMs > nextSpawnAt) {
       schedule(nowMs);
       const night = isNight();
-      if (!waveOn() && guests.length < maxActive() && !(night && Math.random() < 0.4)) {
+      if (!waveOn() && guests.length < maxActive()) {
         const k = pickType();
         if (k) spawn(k, nowMs);
       }

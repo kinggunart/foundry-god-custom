@@ -68,3 +68,37 @@ body.pev-on #toasts { top: 168px; }
   .pev.slim .btn-ink { height: 24px; }
   body.pev-on #toasts { top: 232px; }
 }
+
+/* ── 밤의 습격 경보: 카운트다운 쪽지 ── */
+#raidWarn {
+  position: absolute; top: 90px; left: 50%; transform: translateX(calc(-50% - var(--panel-w) / 2));
+  z-index: 8; pointer-events: none; cursor: default;
+}
+#raidWarn .pev { pointer-events: none; cursor: default; }
+#raidWarn .rw-t { font-variant-numeric: tabular-nums; }
+#raidWarn.on .pev-txt b { animation: rwBlink 1s steps(1) infinite; }
+#raidWarn.on .pev-ico { animation: rwBlinkBd 1s steps(1) infinite; }
+@keyframes rwBlink { 0% { color: var(--red); } 50% { color: var(--ink); } }
+@keyframes rwBlinkBd { 0% { background: #ffd0c8; } 50% { background: var(--sheet-hi); } }
+body.raidwarn-on #playEvents { top: 164px; }
+
+/* ── 이벤트 팝업 다듬기(2026-12-14): 분류 글자 · 제목 · 설명 · 남은 시간 줄, 부드럽게 나타났다 사라짐 ── */
+.pev { position: relative; overflow: hidden; min-width: 300px; padding: 10px 18px 14px 10px; gap: 12px;
+  animation: pevIn .45s cubic-bezier(.2, .8, .3, 1) both; }
+.pev.out { animation: pevOut .6s ease-in both; pointer-events: none; }
+@keyframes pevIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes pevOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-10px); } }
+.pev-txt { gap: 3px; }
+.pev-tag { font-style: normal; font-size: 11px; line-height: 14px; letter-spacing: .08em; color: var(--ink-soft); }
+.pev.k-raid .pev-tag { color: var(--red); }
+.pev-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: currentColor; color: var(--ink);
+  opacity: .35; transform-origin: left; animation: pevBar var(--pev-ms, 6000ms) linear both; }
+.pev.k-raid .pev-bar { color: var(--red); opacity: .6; }
+.pev.hold .pev-bar { animation-play-state: paused; }
+@keyframes pevBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+#raidWarn .pev-bar, #raidWarn .pev-tag { display: none; }
+@media (max-width: 760px) {
+  .pev { min-width: 0; padding: 4px 10px 7px 4px; }
+  .pev-tag { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pev, .pev.out { animation-duration: .01s; } }

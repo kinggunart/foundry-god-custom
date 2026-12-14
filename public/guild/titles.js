@@ -39,9 +39,13 @@ const TITLES = [
   { id: 'heal', t: 1, name: '회복의 달인', hint: '치유 3번', ok: (s) => s.healed >= 3 },
   { id: 'spar', t: 1, name: '대련 입문', hint: '대련 3승', ok: (s) => s.spar_win >= 3 },
   { id: 'spar5', t: 2, name: '대련 5연승', hint: '대련 5연승', ok: (s) => s.spar_streak >= 5 },
+  { id: 'champ', t: 3, name: '대련 챔피언', hint: '대련 토너먼트 우승', ok: (s) => s.tourney_win >= 1 },
   { id: 'host', t: 2, name: '접객의 달인', hint: '손님 10명 응대', ok: (s) => s.guest_served >= 10 },
   { id: 'pair', t: 1, name: '단짝', hint: '단짝 친구 생김', ok: (s) => s.friend >= 5 },
-  { id: 'soul', t: 2, name: '영혼의 단짝', hint: '단짝과 우정 20', ok: (s) => s.friend >= 20 }
+  { id: 'soul', t: 2, name: '영혼의 단짝', hint: '단짝과 우정 20', ok: (s) => s.friend >= 20 },
+  { id: 'quest1', t: 1, name: '첫 외근', hint: '게시판 의뢰 1건 완수', ok: (s) => s.quest >= 1 },
+  { id: 'quest10', t: 2, name: '게시판 단골', hint: '게시판 의뢰 10건 완수', ok: (s) => s.quest >= 10 },
+  { id: 'questS', t: 3, name: 'S급 해결사', hint: 'S급 의뢰 완수', ok: (s) => s.quest_s >= 1 }
 ];
 const BY_ID = Object.fromEntries(TITLES.map((t) => [t.id, t]));
 
@@ -55,7 +59,7 @@ const rec = (id) => (store[id] || (store[id] = { s: {}, e: {} }));
 
 function statsOf(id) {
   const g = G(), r = store[id] || { s: {}, e: {} };
-  const s = Object.assign({ tasks: 0, errors: 0, long: 0, night: 0, waits: 0, streak: 0, best: 0, kill: 0, boss_kill: 0, injured: 0, healed: 0, spar_win: 0, spar_streak: 0, guest_served: 0 }, r.s);
+  const s = Object.assign({ tasks: 0, errors: 0, long: 0, night: 0, waits: 0, streak: 0, best: 0, kill: 0, boss_kill: 0, injured: 0, healed: 0, spar_win: 0, spar_streak: 0, tourney_win: 0, guest_served: 0, quest: 0, quest_s: 0 }, r.s);
   const m = g?.members.get(id);
   s.train = m ? g.train?.level?.(m) || 0 : 0;
   s.friend = g?.social?.bestFriend?.(id)?.points || 0;

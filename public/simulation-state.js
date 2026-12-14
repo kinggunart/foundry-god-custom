@@ -237,10 +237,42 @@ export function rosterFrom(state) {
     });
 }
 
-export function currentRoster(all) {
-  const filtered = all
-    .filter((a) => atDesk(a) || (Number.isFinite(a.ageSec) && a.ageSec <= 8 * 3600))
-    .sort((a, b) => Number(atDesk(b)) - Number(atDesk(a)) || (a.ageSec ?? Infinity) - (b.ageSec ?? Infinity));
+// 쉬는 상주 길드원(세션이 아예 없는 종족용): 늘 휴식 상태, id는 고정이라 성격·좋아하는 곳도 그대로 유지된다
+const RESIDENT_TASKS = ['오늘은 비번', '휴가 중', '쉬는 날', '대기 근무'];
+function residentAgent(provider, n) {
+  const a = {
+    id: `resident:${provider}:${n}`, resident: true, provider, model: NAMES[provider] || provider,
+    title: RESIDENT_TASKS[(n - 1) % RESIDENT_TASKS.length], project: '상주 길드원', projectId: null,
+    state: 'ready', phase: 'idle', isBusy: false, sessionStatus: 'ready', runStatus: 'idle', isSubagent: false,
+    activeSubagentCount: 0, activity: { action: 'rest', icon: '', label: '휴식 중', detail: '' }, updatedAt: null, ageSec: 1e9
+  };
+  return { ...a, shortName: `${NAMES[provider] || '에이전트'} ${n}`, profile: classifyAgent(a) };
+}
+
+// minCount: 최근 8시간 안의 세션이 이보다 적으면, 그다음으로 최근인 세션으로 채운다(쉬는 상주 인원)
+// minPer: 종족별 최소 인원 { codex: 3, gemini: 3 } — 모자라면 그 종족의 예전 세션, 그래도 모자라면 상주 길드원으로 채운다(늘 휴식)
+// maxCount: 전체 상한 — 종족별로 채운 자리는 남겨 두고 나머지를 자른다
+export function currentRoster(all, { minCount = 0, minPer = null, maxCount = Infinity } = {}) {
+  const order = (a, b) => Number(atDesk(b)) - Number(atDesk(a)) || (a.ageSec ?? Infinity) - (b.ageSec ?? Infinity);
+  const recent = (a) => atDesk(a) || (Number.isFinite(a.ageSec) && a.ageSec <= 8 * 3600);
+  let filtered = all.filter(recent).sort(order);
+  if (filtered.length < minCount) filtered.push(...all.filter((a) => !recent(a)).sort(order).slice(0, minCount - filtered.length));
+  if (minPer) {
+    const have = new Set(filtered.map((a) => a.id)), extra = [];
+    for (const [prov, need] of Object.entries(minPer)) {
+      let n = filtered.filter((a) => a.provider === prov).length;
+      for (const a of all.filter((q) => q.provider === prov && !have.has(q.id)).sort(order)) { if (n >= need) break; extra.push(a); have.add(a.id); n++; }
+      for (let i = 1; n < need; i++) { const r = residentAgent(prov, i); if (!have.has(r.id)) { extra.push(r); have.add(r.id); n++; } }
+    }
+    // 종족별로 보장한 인원 중 이미 filtered에 있던 사람도 자르지 않도록, 상한은 extra를 뺀 나머지에서만 줄인다
+    const keepBase = Math.max(0, maxCount - extra.length);
+    if (filtered.length > keepBase) {
+      const quota = { ...minPer }, kept = [], rest = [];
+      for (const a of filtered) { if (quota[a.provider] > 0) { quota[a.provider]--; kept.push(a); } else rest.push(a); }
+      filtered = [...kept, ...rest].slice(0, keepBase).sort(order);
+    }
+    filtered = [...filtered, ...extra];
+  } else if (filtered.length > maxCount) filtered = filtered.slice(0, maxCount);
 
   // 현재 작업실 목록에서는 클로드 1, 코덱스 1, 코덱스 2처럼 연속 번호로 보기 좋게 재정렬
   const visibleCounts = {};

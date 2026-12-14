@@ -238,7 +238,8 @@ function buildBase() {
   d.fillStyle = `rgb(${DUSK_RGB})`; d.fillRect(0, 0, cw, ch);
   cutIndoor(d);
   // 별: 맵 마름모 밖에 있는 것만
-  const inside = (x, y) => { const a = (x - W.ox) / 32, b = (y - W.oy) / 16; const gx = (a + b) / 2, gy = (b - a) / 2; return gx > -1.5 && gy > -1.5 && gx < W.gw + 1.5 && gy < W.gh + 1.5; };
+  const M = 1.5 + (W.outer?.dark || 0); // 맵 밖 바깥 땅(outer)이 보이는 곳에는 별을 찍지 않는다
+  const inside = (x, y) => { const a = (x - W.ox) / 32, b = (y - W.oy) / 16; const gx = (a + b) / 2, gy = (b - a) / 2; return gx > -M && gy > -M && gx < W.gw + M && gy < W.gh + M; };
   stars = STARS.filter(([x, y]) => !inside(x, y)).map(([x, y, big], i) => ({ x, y, big, ph: (i * 2.399) % 6.28, sp: 0.6 + ((i * 7) % 5) * 0.18 }));
   // 반딧불: 정원 칸 위
   const garden = (W.roomTiles?.('garden') || []).slice();
@@ -376,6 +377,34 @@ function drawNight(ctx, n, v) {
     ctx.drawImage(warm, sx, sy, ex - sx, ey - sy, sx * LS, sy * LS, (ex - sx) * LS, (ey - sy) * LS);
   }
 }
+// 맵 밖 바깥 땅(outer 조각)에 호박색을 곱해 둔 사본: 한 번만 만든다(알파는 원본 그대로 → 투명한 곳엔 색이 안 묻음)
+let outerDusk = null;
+function duskOuter() {
+  const parts = G().WORLD.outer?.parts;
+  if (!parts?.length || !parts.every((p) => p.img)) return null;
+  return (outerDusk ||= parts.map((p) => {
+    const c = newCanvas(p.w, p.h), g = c.getContext('2d');
+    g.drawImage(p.img, 0, 0);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${DUSK_RGB})`; g.fillRect(0, 0, p.w, p.h);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(p.img, 0, 0);
+    return c;
+  }));
+}
+// guild.js가 outer를 그린 직후(bg 밑) 부른다. drawTint와 같은 세기, drawTint가 칠하는 곳은 빼고.
+function drawOuterTint(ctx) {
+  if (C.phase !== 'dusk' && C.phase !== 'dawn') return;
+  const list = duskOuter(); if (!list) return;
+  const W = G().WORLD, O = W.outer, amt = forced ? 1 : Math.sin(Math.PI * C.p);
+  const P = [[0, 0], [W.gw, 0], [W.gw, W.gh], [0, W.gh]].map(([x, y]) => W.toScreen(x, y));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(O.x, O.y, O.w, O.h);
+  ctx.moveTo(P[0][0], P[0][1] - WALL_H); ctx.lineTo(P[1][0], P[1][1] - WALL_H); ctx.lineTo(...P[1]); ctx.lineTo(...P[2]); ctx.lineTo(...P[3]); ctx.lineTo(P[3][0], P[3][1] - WALL_H); ctx.closePath();
+  ctx.clip('evenodd');
+  ctx.imageSmoothingEnabled = G().cam.z < 1;
+  ctx.globalAlpha = (C.phase === 'dusk' ? 0.42 : 0.28) * amt;
+  list.forEach((c, i) => ctx.drawImage(c, O.parts[i].x, O.parts[i].y));
+  ctx.restore();
+}
 function drawTint(ctx, v) {
   // 노을·새벽: 가운데가 가장 진한 호박색
   if (C.phase !== 'dusk' && C.phase !== 'dawn') return;
@@ -470,6 +499,7 @@ const plugin = {
     shiftCount = C.night ? [...g.members.values()].filter(onDesk).length : 0;
     if (nowMs > chipAt) { chipAt = nowMs + 500; renderChip(); }
   },
+  drawOuter() { if (ready) drawOuterTint(G().ctx); },
   drawWorld(t) {
     if (!ready) return;
     const n = 1 - C.light;

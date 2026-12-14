@@ -1,0 +1,37 @@
+/* 의뢰 게시판 판(quest.js) — 테마 A 기록지(.plate) 틀. 보라·나무틀·이모지·둥근 모서리 없음. 글씨는 Galmuri11 12px. */
+.qst {
+  position: absolute; z-index: 7; left: 50%; top: 72px; transform: translateX(-50%);
+  width: 340px; max-width: calc(100vw - 24px); max-height: calc(100vh - 150px); overflow: auto;
+  padding: 6px 8px 8px; font-size: 12px; line-height: 16px; color: var(--ink);
+  font-family: Galmuri11, sans-serif;
+}
+.qst[hidden] { display: none; }
+.qst-head { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; border-bottom: 2px solid var(--ink); }
+.qst-head b { font-size: 12px; }
+.qst-head span { flex: 1; color: var(--ink-soft); }
+.qst-x { padding: 0 6px; font: inherit; cursor: pointer; }
+.qst h4 { margin: 8px 0 2px; font-size: 12px; font-weight: 700; color: var(--pencil); display: flex; gap: 6px; }
+.qst h4 span { color: var(--ink-soft); font-weight: 400; }
+.qst ul { list-style: none; margin: 0; padding: 0; }
+.qst li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px dashed var(--sheet-lo); }
+.qst li:last-child { border-bottom: 0; }
+.qst-nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qst-nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qst-nm i { font-style: normal; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qst-nm em { font-style: normal; color: var(--red); }
+.qst-coin { flex: none; color: var(--gold); font-weight: 700; text-align: right; }
+.qst-coin small { font-size: 12px; font-weight: 400; color: var(--ink-soft); margin-left: 2px; }
+.qst-empty { color: var(--ink-soft); }
+/* 등급 도장: 작은 네모 칸, 색은 쪽지 도장과 같음 */
+.qst-rk {
+  flex: none; width: 20px; height: 20px; display: grid; place-items: center;
+  border: 2px solid var(--ink); color: #f9f4e6; font-weight: 700; box-shadow: 2px 2px 0 var(--ua-shadow, #14110f);
+}
+.qst-rk.r-D { background: #8d96a6; }
+.qst-rk.r-C { background: #4f9440; }
+.qst-rk.r-B { background: #3a6f9e; }
+.qst-rk.r-A { background: #c24c3c; }
+.qst-rk.r-S { background: #e8b84e; color: var(--ink); }
+@media (max-width: 640px) {
+  .qst { top: auto; bottom: 64px; width: calc(100vw - 16px); max-height: 50vh; }
+}

@@ -31,7 +31,7 @@ body {
   font-family: 'Galmuri11', 'Pretendard', sans-serif;
   font-size: 12px;
   color: var(--ink);
-  background: radial-gradient(ellipse 70% 65% at 50% 50%, #2b2733 0%, #17151d 45%, #0a090d 75%, #040306 100%);
+  background: #090f07; /* 맵 밖 바깥 땅이 사라지는 끝 색(map.json outer.bg)과 같음 — 화면 끝까지 같은 어둠 */
   -webkit-font-smoothing: none;
   user-select: none;
 }

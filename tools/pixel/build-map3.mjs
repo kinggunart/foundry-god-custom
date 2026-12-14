@@ -16,36 +16,40 @@ import { place } from './props-src.mjs';
 import { logoSign, WALL_DEC } from './map3-props.mjs';
 import { WALLS as AMEN_WALLS } from './amenity-rooms.mjs';
 import { PORC, TERR, HERR, SLATE, drawEmblemC } from './map3-tiles.mjs';
-import { trainSprites } from './map3-train.mjs';
+import { trainSprites, isoShear } from './map3-train.mjs';
 import { pondSprite } from './map3-pond.mjs';
 import { infirmarySprites } from './map3-infirmary.mjs';
+import { questSprites, NOTE_SLOTS, BOARD as QB_PLANE } from './map3-quest.mjs';
+import { ringSprites, RING_PARTS, RING_H } from './map3-ring.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PX = path.resolve(HERE, '../../public/assets/guild/px');
 const OUT = path.join(PX, 'map_v3');
 
 // ── 배치(설계 좌표, 타일). DX·DY만큼 밀어 바깥 땅 여백을 만든다 ─────────
-const DX = 5, DY = 19; // 광산이 로비 뒤(−Y 14칸)에 있어 위쪽 여백이 크다
+const DX = 5, DY = 17; // 광산이 로비 뒤(−Y 12칸)에 있어 위쪽 여백이 크다 (2026-12-14: 채석장 세로 14→12칸이라 19→17)
 const H_OUT = 72, H_TALL = 44, H_LOW = 14, WALL_T = 6;
 // 방: rects 합집합 − cut. 방끼리 벽을 맞대고 붙는다(빈 틈 없음). 바깥 테두리만 들쭉날쭉.
 const ROOM_DEF = [
-  { id: 'gpt', name: 'GPT 길드', rects: [[0, 10, 0, 6]], kind: 'in', floor: 'porc', wall: 'gpt' },
+  { id: 'gpt', name: 'GPT 팀', rects: [[0, 10, 0, 6]], kind: 'in', floor: 'porc', wall: 'gpt' },
   { id: 'lobby', name: '로비', rects: [[10, 22, 0, 10]], kind: 'in', floor: 'slate', wall: 'stone' },
-  { id: 'claude', name: '클로드 길드', rects: [[22, 30, 0, 6], [22, 25, 6, 10]], kind: 'in', floor: 'herr', wall: 'claude' },
-  { id: 'server', name: '서버실', rects: [[25, 30, 6, 10]], kind: 'in', floor: 'terr', wall: 'stone' },
+  // 서버실(25~30 × 6~10)은 없애고 클로드 팀이 그 자리까지 넓게 쓴다(8×10)
+  { id: 'claude', name: '클로드 팀', rects: [[22, 30, 0, 10]], kind: 'in', floor: 'herr', wall: 'claude' },
   { id: 'gym', name: '체력단련실', rects: [[30, 36, 0, 8]], kind: 'in', floor: 'pack', wall: 'gym' },
   { id: 'bath', name: '온천', rects: [[36, 44, 0, 6]], kind: 'in', floor: 'pack', wall: 'bath' },
   { id: 'arcade', name: '오락실', rects: [[36, 46, 6, 12]], kind: 'in', floor: 'pack', wall: 'arcade' },
   { id: 'nap', name: '양호실', rects: [[30, 36, 8, 18]], kind: 'in', floor: 'pack', wall: 'nap' },
-  { id: 'gemini', name: '제미나이 길드', rects: [[0, 10, 6, 13]], cut: [[7, 10, 12, 13]], kind: 'in', floor: 'gemini', wall: 'gemini' },
+  { id: 'gemini', name: '제미나이 팀', rects: [[0, 10, 6, 13]], cut: [[7, 10, 12, 13]], kind: 'in', floor: 'gemini', wall: 'gemini' },
   { id: 'garden', name: '정원', rects: [[10, 18, 10, 16]], kind: 'out', bld: true, floor: 'pack' },
   { id: 'gate', name: '현관', rects: [[18, 22, 10, 16]], kind: 'in', floor: 'terr', wall: 'stone' },
   { id: 'cafeteria', name: '식당', rects: [[22, 30, 10, 16]], kind: 'in', floor: 'pack', wall: 'cafe' },
-  // 로비 뒤 벽에서 2칸 띄운 바깥 채석장 터(절벽·울타리 한 틀)를 셋으로 나눔: 왼쪽 = 야외 훈련장, 가운데 = 대련실, 오른쪽 = 광산.
-  // 사이는 절벽 등성이(16열·22열)로 완전히 막힘. 로비 뒷문 셋: 10열 → 훈련장, 20열 → 대련실, 21열 → 광산 (각 흙길, 로비 벽 뒤에 가려짐)
-  { id: 'training', name: '훈련장', rects: [[8, 16, -14, -2], [10, 11, -2, 0]], kind: 'out', floor: 'train' },
-  { id: 'spar', name: '대련실', rects: [[16, 22, -14, -2], [20, 21, -2, 0]], kind: 'out', floor: 'spar' },
-  { id: 'mine', name: '광산', rects: [[22, 30, -14, -2], [21, 22, -2, 0], [22, 24, -2, -1]], kind: 'out', floor: 'mine' }
+  // 로비 뒤 벽에서 2칸 띄운 바깥 채석장 터(절벽·울타리 한 틀)를 셋으로 나눔: 왼쪽 = 대련실(복싱 링), 가운데 = 대장간(예전 야외 훈련장), 오른쪽 = 광산.
+  // 사이는 절벽 등성이(15열·22열)로 완전히 막힘. 로비 뒷문 셋: 10열 → 대련실, 20열 → 대장간, 21열 → 광산 (각 흙길, 로비 벽 뒤에 가려짐)
+  // 2026-12-14: 대련실↔훈련장 자리 바꿈 + 세로를 줄여 정사각형 느낌(안쪽: 대련실 8×8, 훈련장 6×8, 광산 7×8). 예전: 훈련장 [8,16,-14,-2] · 대련실 [16,22,-14,-2] · 광산 [22,30,-14,-2]
+  // 2026-12-14: 훈련장 → 대장간(이름·소품만 바꿈, 방 id 'training'은 다른 코드가 써서 그대로)
+  { id: 'training', name: '대장간', rects: [[15, 22, -11, -2], [20, 21, -2, 0]], kind: 'out', floor: 'train' },
+  { id: 'spar', name: '대련실', rects: [[6, 15, -11, -2], [10, 11, -2, 0]], kind: 'out', floor: 'spar' },
+  { id: 'mine', name: '광산', rects: [[22, 30, -11, -2], [21, 22, -2, 0], [22, 24, -2, -1]], kind: 'out', floor: 'mine' }
 ];
 const MAXX = Math.max(...ROOM_DEF.flatMap((r) => r.rects.map((q) => q[1])));
 const MAXY = Math.max(...ROOM_DEF.flatMap((r) => r.rects.map((q) => q[3])));
@@ -59,7 +63,8 @@ export const ROOMS = ROOM_DEF.map((r) => {
 });
 const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 const QUARRY = new Set(['mine', 'training', 'spar']); // 절벽·울타리로 두른 바깥 터(바깥 땅과 안 이어짐)
-const QR = { x0: ROOM.training.main.x0, x1: ROOM.mine.main.x1, y0: ROOM.mine.main.y0, y1: ROOM.mine.main.y1 }; // 터 전체 틀(22×12)
+// 2026-12-14: 바깥 절벽을 한 줄로 — 뒤 줄(ly 0)·왼쪽 줄(lx 0)은 방에서 빼서 바깥 땅으로. 터 좌표(lx/ly)는 그대로 쓰려고 틀은 한 칸 밖에서 시작
+const QR = { x0: ROOM.spar.main.x0 - 1, x1: ROOM.mine.main.x1, y0: ROOM.mine.main.y0 - 1, y1: ROOM.mine.main.y1 }; // 터 전체 틀(25×10, lx 0·ly 0은 바깥)
 const YARD = { id: 'yard', name: '바깥', kind: 'yard', floor: 'yard', x0: 0, x1: GW, y0: 0, y1: GH };
 const ALL = [...ROOMS, YARD];
 const IDX = Object.fromEntries(ALL.map((r, i) => [r.id, i]));
@@ -92,7 +97,6 @@ const DOOR_DEF = [
   ['gate', [21, 13], [22, 13]], // 현관 ↔ 식당
   ['cafeteria', [29, 12], [30, 12]], ['cafeteria', [29, 13], [30, 13]], // 식당 ↔ 수면실(2칸)
   ['nap', [35, 9], [36, 9]], // 양호실 ↔ 오락실
-  ['claude', [27, 5], [27, 6]], // 클로드 ↔ 서버실
   ['claude', [29, 2], [30, 2]], // 클로드 ↔ 체력단련실
   ['gym', [35, 3], [36, 3]], // 체력단련실 ↔ 온천
   ['bath', [39, 5], [39, 6]], // 온천 ↔ 오락실
@@ -191,11 +195,12 @@ const seatOn = (room, key, kind, lx, ly, o) => { const [x, y] = L_(room)(lx, ly)
   putL(R, 'meetTable', 6, 3); stool(R, 'table', 8, 3, { dir: 'left' }); stool(R, 'table', 8, 4, { dir: 'left' }); stool(R, 'table', 5, 4, { dir: 'right' });
   putL(R, 'plantSnake', 0, 5); putL(R, 'plantBush', 9, 2); putL(R, 'filingL', 3, 3); // (9,4)(9,5)는 로비 문
 }
-// 클로드 서점(L자: 8×6 + 3×4): 책장 벽, 독서 책상 3+3, 왼쪽 아래 독서 구석
+// 클로드 팀 서점(8×10, 옛 서버실 자리까지): 책장 벽, 독서 책상 3+3+3, 왼쪽 아래 독서 구석
 {
   const R = 'claude';
   putL(R, 'shelfB', 0, 0); putL(R, 'shelfB', 6, 0);
-  for (const ly of [0, 3]) for (const lx of [3, 4, 5]) work(R, 'deskClaude', 'chairClaude', lx, ly);
+  for (const ly of [0, 3, 6]) for (const lx of [3, 4, 5]) work(R, 'deskClaude', 'chairClaude', lx, ly);
+  putL(R, 'floorLamp', 7, 7); putL(R, 'plantBush', 7, 9); putL(R, 'shelfL', 7, 8);
   putL(R, 'shelfL', 0, 2);
   putL(R, 'floorLamp', 7, 3); putL(R, 'plantSnake', 7, 5);
   seatOn(R, 'armchair', 'sofa', 0, 7, { lift: 4 }); putL(R, 'sideTable', 1, 7); seatOn(R, 'armchair', 'sofa', 2, 7, { dir: 'left', lift: 4 });
@@ -232,21 +237,15 @@ const seatOn = (room, key, kind, lx, ly, o) => { const [x, y] = L_(room)(lx, ly)
   putL(R, 'plantSnake', 0, 0); putL(R, 'plantBush', 3, 0); putL(R, 'weaponRack', 3, 1); putL(R, 'armor', 0, 4);
   standL(R, 'guard', 0, 2, 'down', 'right'); standL(R, 'guard', 3, 4, 'down', 'left');
 }
-// 서버실(5×4, 빈 틈 메우는 작은 방): 서버 랙·상자·통. 문 (2,0) 위 클로드
-{
-  const R = 'server';
-  putL(R, 'serverRack', 0, 0); putL(R, 'serverRack', 0, 1); putL(R, 'serverRack', 0, 2); putL(R, 'serverRack', 4, 0); putL(R, 'serverRack', 4, 1);
-  putL(R, 'crates', 4, 3); putL(R, 'barrel', 3, 3); putL(R, 'chest', 0, 3);
-}
 
 // 바깥 소품(설계 좌표): 정문 기둥·가로등·표지판·나무·덤불·바위·그루터기
 const YARD_PROPS = [
   ['gatePillar', 18, 16], ['gatePillar', 22, 16], ['signpost', 24, 17],
   ['lampPost', -1, 3], ['lampPost', -1, 11], ['lampPost', 5, 15], ['lampPost', 13, 18], ['lampPost', 27, 18], ['lampPost', 38, 14], ['lampPost', 47, 9],
-  ['lampPost', 46, 1], ['lampPost', 33, -2], ['lampPost', 7, -2], ['lampPost', 32, -3], ['lampPost', 5, -9], ['lampPost', 32, -11],
+  ['lampPost', 46, 1], ['lampPost', 33, -2], ['lampPost', 3, -3], ['lampPost', 32, -3], ['lampPost', 3, -9], ['lampPost', 32, -11],
   ['tree', -1, 0], ['tree', -1, 7], ['tree', 3, 15], ['tree', 9, 17], ['tree', 25, 19], ['tree', 40, 15], ['tree', 47, 13], ['tree', 48, 4],
   ['tree', 3, -5], ['tree', 6, -13], ['tree', 34, -7], ['tree', 36, -4], ['tree', 44, -3], ['tree', 41, -10], ['tree', 33, -12], ['tree', 1, -1],
-  ['bush', -1, 14], ['bush', 7, 16], ['bush', 15, 18], ['bush', 21, 19], ['bush', 34, 19], ['bush', 44, 13], ['bush', 31, -1], ['bush', 40, -2], ['bush', 4, -2], ['bush', 32, -6],
+  ['bush', -1, 14], ['bush', 7, 16], ['bush', 15, 18], ['bush', 22, 19], ['bush', 34, 19], ['bush', 44, 13], ['bush', 31, -1], ['bush', 40, -2], ['bush', 4, -2], ['bush', 32, -6],
   ['rockS', 2, -10], ['rockS', 31, -9], ['rockS', 45, -7], ['rockS', 42, 17], ['stump', 0, 17], ['stump', 37, -9], ['stump', 29, 19]
 ];
 
@@ -369,12 +368,12 @@ const FLOORS3 = {
   mine: quarry({ base: H('#6e604e'), alt: H('#665846'), a: H('#a39888'), b: H('#7e7262'), d: H('#4a4034') }),
   spar: sparFloor({ base: H('#a08664'), alt: H('#987e5c'), peb: H('#8a7352'), pebD: H('#5e4a33'), path: H('#8a7050'), pathD: H('#76603f'), shadow: H('#6f5a40'),
     mat: H('#d3c6a0'), matN: H('#c4b690'), matD: H('#7a6448'), rope: H('#c0443a'), ropeD: H('#8e2f27'), post: H('#8a5a30'), postL: H('#b07a42'), postD: H('#4a2e18'), line: H('#b05a44') }),
-  train: trainFloor({ base: H('#a48a62'), alt: H('#9c825a'), hi: H('#bba277'), peb: H('#8a7352'), pebD: H('#5e4a33'), path: H('#8a7050'), pathD: H('#76603f'), rope: H('#7a5a36'), ropeL: H('#c09a5e') })
+  train: trainFloor({ base: H('#7e6a52'), alt: H('#76624c'), hi: H('#937c60'), peb: H('#55565a'), pebD: H('#2e2a28'), path: H('#6c5944'), pathD: H('#5e4c3a'), soot: H('#5a4a3c'), sootD: H('#4a3c32') })
 };
 // 바닥 타일 4종(시안 그대로) → 방
-const PORTED = { lobby: SLATE, gpt: PORC, claude: HERR, gate: TERR, server: TERR };
+const PORTED = { lobby: SLATE, gpt: PORC, claude: HERR, gate: TERR };
 // 클로드 러그 (짙은 테라코타 바탕 + 크림 테두리 + 금 안줄 + 가운데 마름모) — 책상 묶음 밑, 헤링본 위
-const RUG_CL = (() => { const R = ROOM.claude; return { x0: R.x0 + 2, x1: R.x0 + 7, y0: R.y0 + 1, y1: R.y0 + 5 }; })();
+const RUG_CL = (() => { const R = ROOM.claude; return { x0: R.x0 + 2, x1: R.x0 + 7, y0: R.y0 + 1, y1: R.y0 + 8 }; })(); // 넓힌 방: 책상 세 줄을 다 덮는다
 function rugClaude(X, Y) {
   const r = RUG_CL, a = X - r.x0 * 16, b = Y - r.y0 * 16, W = (r.x1 - r.x0) * 16, Hh = (r.y1 - r.y0) * 16;
   if (a < 0 || b < 0 || a >= W || b >= Hh) return null;
@@ -479,11 +478,49 @@ function drawThresholds(cv, OX, OY) {
 }
 // 바깥 땅: 흙 바탕 + 풀밭 덩어리(낮은 주파수, 2단위로 끊어 각진 가장자리) + 규칙 간격 풀잎·자갈
 const GR = { g: H('#4a7a3c'), gd: H('#3c6832'), gl: H('#68a04e'), rim: H('#2f5228'), rimL: H('#5e9046'), dirt: H('#6b5139'), dirtA: H('#644b34'), peb: H('#8a7258'), pebD: H('#4e3a28'), curb: H('#77736b'), curbD: H('#4a4740') };
+// ── 맵 밖 바깥 땅 (2026-12-14): 맵 끝 너머로 풀밭·숲·정문 길이 이어지고, 멀수록 계단+디더로 어두워지다 사라진다 ──
+const OUT_K = 15; // 맵 끝에서 몇 타일 더 그리나(outer 조각 그림)
+const OUT_STEP = [3, 6.5], OUT_MUL = [1, 0.66, 0.4]; // 어둠 계단(맵 끝에서 타일 거리). 계단 앞 1타일은 4×4 디더로 섞음
+const OUT_D0 = 9.5, OUT_D1 = OUT_K - 1; // 이 사이에서 4×4 디더로 지워져 끝 색(OUT_BG)이 된다(완전 투명)
+const OUT_BG = '#090f07'; // 끝 색 = 가장 어두운 계단의 풀색. 화면 바탕(guild.js 캔버스 채움·guild.css body)도 이 색
+const B44 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const outDist = (X, Y) => Math.hypot(Math.max(0, -X, X - GW * T), Math.max(0, -Y, Y - GH * T)) / T; // 맵 밖 거리(타일), 맵 안 0
+// 정문 길: 광장 끝에서 +Y로 3칸 너비 포장길 → 맵 끝 2타일 지나 벽돌이 빠지며 흙길로 바뀌어 숲으로 이어짐
+const ROAD = { x0: (GATE_DOOR.from[0] - 1) * T, x1: (GATE_DOOR.from[0] + 2) * T, y0: (GATE_DOOR.from[1] + 3) * T, yd: (GH + 2) * T };
+const roadC = (Y) => { const k = Math.min(1, Math.max(0, (Y - ROAD.yd) / (4 * T))); return (ROAD.x0 + ROAD.x1) / 2 + Math.round((vnoise(Y / 96, 0.5, 61) - 0.5) * 40 * k); };
+const roadW = (Y) => { const k = Math.min(1, Math.max(0, (Y - ROAD.yd) / (4 * T))); return 22 - 4 * k + Math.round((vnoise(Y / 24, 0.5, 62) - 0.5) * 6); };
+function roadAt(X, Y) { // 0 없음 · 1 포장 · 2 흙길
+  if (Y < ROAD.y0) return 0;
+  if (Y < ROAD.yd) return X >= ROAD.x0 && X < ROAD.x1 ? 1 : 0;
+  return Math.abs(X + 0.5 - roadC(Y)) < roadW(Y) ? 2 : 0;
+}
+function dirtColor(X, Y) {
+  const h = hsh(X >> 3, Y >> 3, 8), lx = X & 7, ly = Y & 7;
+  if (h % 6 === 0 && ly === 4 && (lx === 3 || lx === 4)) return GR.peb;
+  if (h % 6 === 0 && ly === 5 && (lx === 3 || lx === 4)) return GR.pebD;
+  return vnoise(X / 40, Y / 40, 5) > 0.62 ? GR.dirtA : GR.dirt;
+}
+function roadColor(X, Y, r) {
+  if (r === 1) {
+    if (Y >= GH * T) { // 맵 끝 2타일: 벽돌이 하나둘 빠져 흙이 드러남
+      const row = Y >> 3, bk = Math.floor((X + (row & 1) * 4) / 8);
+      if (hsh(bk, row, 63) % 100 < ((Y - GH * T) / (ROAD.yd - GH * T)) * 100) return dirtColor(X, Y);
+    }
+    const e = Math.min(X - ROAD.x0, ROAD.x1 - 1 - X);
+    if (e < 2) return ((X + Y) & 7) === 0 ? GR.curbD : GR.curb;
+    return FLOORS3.plaza(0, 0, X, Y);
+  }
+  const dx = Math.abs(X + 0.5 - roadC(Y));
+  if (Math.abs(dx - 9) < 1 && (Y >> 1) % 5) return GR.pebD; // 바퀴 자국 두 줄
+  return dirtColor(X, Y);
+}
 function grassy(X, Y) {
+  if (roadAt(X, Y)) return false;
   const Xq = X & ~1, Yq = Y & ~1;
   let g = vnoise(Xq / 70, Yq / 70, 1) * 0.72 + vnoise(Xq / 22, Yq / 22, 2) * 0.28;
   const dR = sampleD(D_ROOM, Xq, Yq);
   if (dR < 1.1) g -= 0.3 * (1.1 - dR); // 건물 앞은 밟혀서 흙
+  g += Math.min(0.12, outDist(Xq, Yq) * 0.015); // 맵 밖은 멀수록 풀이 덮임(맵 안은 0)
   return g > 0.47;
 }
 function yardColor(X, Y) {
@@ -494,6 +531,8 @@ function yardColor(X, Y) {
   // 정문 앞 돌 광장(+Y 쪽)
   const gd = GATE_DOOR.from;
   if (gx >= gd[0] - 2 && gx <= gd[0] + 2 && gy >= gd[1] && gy <= gd[1] + 2) return FLOORS3.plaza(gx, gy, X - gx * 16, Y - gy * 16);
+  const rd = roadAt(X, Y);
+  if (rd) return roadColor(X, Y, rd);
   const gs = grassy(X, Y);
   if (gs) {
     if (!grassy(X, Y + 2) || !grassy(X + 2, Y)) return GR.rim;
@@ -504,14 +543,12 @@ function yardColor(X, Y) {
     if (h % 7 === 3 && lx === 5 && ly === 3) return GR.gl;
     return GR.g;
   }
-  const h = hsh(X >> 3, Y >> 3, 8), lx = X & 7, ly = Y & 7;
-  if (h % 6 === 0 && ly === 4 && (lx === 3 || lx === 4)) return GR.peb;
-  if (h % 6 === 0 && ly === 5 && (lx === 3 || lx === 4)) return GR.pebD;
-  return vnoise(X / 40, Y / 40, 5) > 0.62 ? GR.dirtA : GR.dirt;
+  return dirtColor(X, Y);
 }
+const TUFT = [['.l.l.', 'lgdgl'], ['l...l', '.gdg.'], ['..l..', '.lgl.', 'lgdgl']];
+const TUFT_PAL = { l: '#78b058', g: '#4e8a3e', d: '#2f5228' };
 function drawTufts(cv, OX, OY) { // 풀밭 위 손으로 그린 풀포기
-  const TUFT = [['.l.l.', 'lgdgl'], ['l...l', '.gdg.'], ['..l..', '.lgl.', 'lgdgl']];
-  const pal = { l: '#78b058', g: '#4e8a3e', d: '#2f5228' };
+  const pal = TUFT_PAL;
   for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
     const z = zoneAt(gx, gy);
     if (!z || z.kind !== 'yard') continue;
@@ -548,6 +585,90 @@ function fadeEdges(cv, OX, OY) {
   }
 }
 function darken(cv, m) { const o = new Canvas(cv.w, cv.h); for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++) { const c = cv.get(x, y); if (c[3]) o.set(x, y, [Math.round(c[0] * m), Math.round(c[1] * m), Math.round(c[2] * m), c[3]]); } return o; }
+// 맵 밖 바깥 땅 그림(bg 밑에 깐다). pre = 끝 흐림 전 bg, fin = 완성 bg. 맵 안은 bg 끝 흐림 띠 밑에만 같은 그림을 깔아 이음매가 없다.
+// 맵 밖: 바깥 땅 규칙 그대로(풀·흙·풀포기·정문 길) + 같은 빛 → 나무·덤불·바위·그루터기(멀수록 숲) → 어둠 계단 2단 + 디더로 사라짐.
+// 소품은 맵 마름모 위로 한 픽셀도 걸치지 않는 자리만(bg가 덮으면 잘려 보이므로). 결과는 1024px 조각(겹침 4px)들.
+function buildOuter(pre, fin, OX, OY, propImg) {
+  const K = OUT_K, MW = GW * T, MH = GH * T;
+  const ox0 = 32 * (GH + 2 * K) - OX, oy0 = 32 * K - OY; // 바깥 px = bg px + (ox0, oy0)
+  const W = 32 * (GW + GH + 4 * K), Hh = 16 * (GW + GH + 4 * K);
+  const OXo = OX + ox0, OYo = OY + oy0;
+  const oc = new Canvas(W, Hh), D = oc.d;
+  const inMap = (X, Y) => X >= 0 && Y >= 0 && X < MW && Y < MH;
+  // 1) 땅
+  for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
+    const [X, Y] = pixWorld(px, py, OXo, OYo), bx = px - ox0, by = py - oy0;
+    if (inMap(X, Y)) { if (bx >= 0 && by >= 0 && bx < fin.w && by < fin.h && fin.d[(by * fin.w + bx) * 4 + 3] < 255) oc.set(px, py, pre.get(bx, by)); continue; }
+    if (outDist(X, Y) >= OUT_D1) continue;
+    oc.set(px, py, yardColor(Math.floor(X), Math.floor(Y)));
+  }
+  // 2) 풀포기 (맵 끝에서 1타일 이상 떨어진 곳만)
+  for (let gy = -K; gy < GH + K; gy++) for (let gx = -K; gx < GW + K; gx++) {
+    if (gx >= 0 && gy >= 0 && gx < GW && gy < GH) continue;
+    const h = hsh(gx, gy, 31);
+    if (h % 3) continue;
+    const X = gx * 16 + 3 + (h >>> 4) % 10, Y = gy * 16 + 3 + (h >>> 8) % 10, d = outDist(X, Y);
+    if (d < 1 || d > OUT_D0 || !grassy(X, Y)) continue;
+    place(oc, OXo, OYo, X, Y, 0, TUFT[(h >>> 12) % 3], TUFT_PAL);
+  }
+  // 3) 빛: 맵 안 바깥 땅과 같은 규칙(applyLight)
+  for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
+    const i = (py * W + px) * 4; if (!D[i + 3]) continue;
+    const [X, Y] = pixWorld(px, py, OXo, OYo); if (inMap(X, Y)) continue;
+    const b = bandOf(lightAt(X, Y), px - ox0, py - oy0); if (b >= 5) continue;
+    const m = BAND_MUL[b], warm = b >= 3 ? 0.06 : 0;
+    D[i] = Math.round(D[i] * m + 255 * warm * m); D[i + 1] = Math.round(D[i + 1] * m + 170 * warm * m); D[i + 2] = Math.round(D[i + 2] * m + 80 * warm * m);
+  }
+  // 4) 소품: 멀수록 나무가 빽빽(숲), 덤불·바위·그루터기는 드문드문. 길 둘레 1타일은 비움
+  const items = [];
+  for (let gy = -K; gy < GH + K; gy++) for (let gx = -K; gx < GW + K; gx++) {
+    if (gx >= 0 && gy >= 0 && gx < GW && gy < GH) continue;
+    const cx = (gx + 0.5) * T, cy = (gy + 0.5) * T, d = outDist(cx, cy);
+    if (d < 0.8 || d > OUT_D1 - 1.5) continue;
+    if ([[-T, 0], [T, 0], [0, 0], [0, -T], [0, T]].some(([dx, dy]) => roadAt(Math.floor(cx + dx), Math.floor(cy + dy)))) continue;
+    const h = hsh(gx, gy, 91), r = (h % 10000) / 10000, pt = 0.05 + 0.33 * Math.min(1, Math.max(0, (d - 1) / 7));
+    const key = r < pt ? 'tree' : r < pt + 0.07 ? 'bush' : r < pt + 0.095 ? 'rockS' : r < pt + 0.11 ? 'stump' : null;
+    if (key) items.push({ key, gx, gy, flip: !!((h >>> 20) & 1) });
+  }
+  items.sort((a, b) => a.gx + a.gy - (b.gx + b.gy) || a.gx - b.gx);
+  const lit = {};
+  let nProps = 0;
+  for (const it of items) {
+    const s = propImg(it.key), L = lightAt((it.gx + 0.5) * T, (it.gy + 0.5) * T), b = Math.min(5, Math.floor(L * 5 + 0.5));
+    const cv = b < 5 ? (lit[it.key + b] ||= darken(s.cv, BAND_MUL[b] * 0.85 + 0.15)) : s.cv; // 맵 안 바깥 소품과 같은 어둡기
+    const [sx, sy] = scr(it.gx * T, it.gy * T, 0), x0 = OXo + sx - (it.flip ? cv.w - s.ox : s.ox), y0 = OYo + sy - s.oy;
+    let ok = true;
+    for (let y = 0; y < cv.h && ok; y++) for (let x = 0; x < cv.w; x++) {
+      if (!cv.d[(y * cv.w + x) * 4 + 3]) continue;
+      const [X, Y] = pixWorld(x0 + x, y0 + y, OXo, OYo);
+      if (X > -2 && Y > -2 && X < MW + 2 && Y < MH + 2) { ok = false; break; }
+    }
+    if (!ok) continue;
+    oc.blit(cv, x0, y0, it.flip); nProps++;
+  }
+  // 5) 어둠 계단 + 사라짐(맵 밖 픽셀 전부, 화면 자리 기준)
+  for (let py = 0; py < Hh; py++) for (let px = 0; px < W; px++) {
+    const i = (py * W + px) * 4; if (!D[i + 3]) continue;
+    const [X, Y] = pixWorld(px, py, OXo, OYo), d = outDist(X, Y); if (d <= 0) continue;
+    const th = (B44[(py - oy0) & 3][(px - ox0) & 3] + 0.5) / 16;
+    if (d >= OUT_D1 || (d >= OUT_D0 && (d - OUT_D0) / (OUT_D1 - OUT_D0) >= th)) { D[i + 3] = 0; continue; }
+    let lv = 0;
+    OUT_STEP.forEach((s, k) => { if (d >= s || (d > s - 1 && d - (s - 1) > th)) lv = k + 1; });
+    if (lv) { const m = OUT_MUL[lv]; D[i] = Math.round(D[i] * m); D[i + 1] = Math.round(D[i + 1] * m); D[i + 2] = Math.round(D[i + 2] * m); }
+  }
+  // 6) 조각내기: 1024 격자, 내용 있는 칸만, 4px 겹침(축소해 그릴 때 이음선 방지), 좌표는 4의 배수
+  const parts = [], CS2 = 1024, OV = 4;
+  for (let cy = 0; cy < Hh; cy += CS2) for (let cx = 0; cx < W; cx += CS2) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (let y = cy; y < Math.min(Hh, cy + CS2); y++) for (let x = cx; x < Math.min(W, cx + CS2); x++) if (D[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) continue;
+    x0 = Math.max(0, (x0 & ~3) - OV); y0 = Math.max(0, (y0 & ~3) - OV); x1 = Math.min(W, ((x1 + 4) & ~3) + OV); y1 = Math.min(Hh, ((y1 + 4) & ~3) + OV);
+    const c = new Canvas(x1 - x0, y1 - y0);
+    for (let y = y0; y < y1; y++) c.d.set(D.subarray((y * W + x0) * 4, (y * W + x1) * 4), (y - y0) * c.w * 4);
+    parts.push({ cv: c, x: x0 - ox0, y: y0 - oy0, w: c.w, h: c.h });
+  }
+  return { parts, x: -ox0, y: -oy0, w: W, h: Hh, nProps };
+}
 
 // ── PNG 읽기 (외부 소품 그림용) ──────────────────────────
 function decodePNG(buf) {
@@ -708,45 +829,62 @@ function packFloorColor(id, gx, gy, u, v) {
   return F.pal[ch] || null;
 }
 
-// ── 훈련장 | 대련실 | 광산 (절벽·울타리 한 틀 22×12, 터 좌표 lx/ly) ───────────────────
-// ly 0 / lx 0 = 뒤쪽 고원(절벽 윗면), ly 1 / lx 1 = 절벽 줄. lx 2~7 = 훈련장, lx 8 = 가름 절벽, lx 9~13 = 대련실, lx 14 = 가름 절벽, lx 15~21 = 광산, lx 22 = 오른쪽 울타리.
-// 흙길(로비 벽 뒤에 가려짐): 훈련장 (2, 12~13) ← 뒷문(10,0) / 대련실 (12, 12~13) ← 뒷문(20,0) / 광산 (13,13)(13~15,12) ← 뒷문(21,0)
-const DIV = 8, DIV2 = 14;
-const MINE_PORTAL = { lx: 16, ly: 1 }; // 4×1
+// ── 대련실 | 대장간 | 광산 (절벽·울타리 한 틀 25×10, 터 좌표 lx/ly) ───────────────────
+// ly 0 / lx 0 = 뒤쪽 고원(절벽 윗면), ly 1 / lx 1 = 절벽 줄. lx 2~9 = 대련실(8×8), lx 10 = 가름 절벽, lx 11~16 = 대장간(6×8), lx 17 = 가름 절벽, lx 18~24 = 광산(7×8), lx 25 = 오른쪽 울타리.
+// 안쪽 줄 ly 2~9, 앞 울타리 줄 ly 10. 흙길(로비 벽 뒤에 가려짐): 대련실 (5, 10~11) ← 뒷문(10,0) / 대장간 (15, 10~11) ← 뒷문(20,0) / 광산 (16,10~11)(17~18,10) ← 뒷문(21,0)
+const DIV = 10, DIV2 = 17, QH = 10; // QH = 본채 줄 수(절벽 둘 + 안쪽 8)
+const MINE_PORTAL = { lx: 19, ly: 1 }; // 4×1
 const MINE_RAILS = [
-  [19, 2, 'rail_y'], [19, 3, 'rail_switch_y'], [20, 3, 'rail_x'], [21, 3, 'rail_curve_mx_py'],
-  [21, 4, 'rail_y'], [21, 5, 'rail_y'], [19, 4, 'rail_y'], [19, 5, 'rail_y']
+  [22, 2, 'rail_y'], [22, 3, 'rail_switch_y'], [23, 3, 'rail_x'], [24, 3, 'rail_curve_mx_py'],
+  [24, 4, 'rail_y'], [24, 5, 'rail_y'], [22, 4, 'rail_y'], [22, 5, 'rail_y']
 ];
-// 입구 앞 길: 17열을 내려와 앞줄에서 왼쪽 15열 → 흙길 → 로비 뒷문
-const MINE_PATH = new Set([...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((y) => '17,' + y), '16,11', '15,11', '15,12', '14,12', '13,12', '13,13']);
-const MINE_PATH_OUT = new Set(['13,14']);
+// 입구 앞 길: 20열을 내려와 앞줄에서 왼쪽 18열 → 흙길 → 로비 뒷문
+const MINE_PATH = new Set([...[2, 3, 4, 5, 6, 7, 8, 9].map((y) => '20,' + y), '19,9', '18,9', '18,10', '17,10', '16,10', '16,11']);
+const MINE_PATH_OUT = new Set(['16,12']);
 const MINE_LAYOUT = [ // [키, lx, ly] (절벽·레일·바닥 빼고)
-  ['shed_x', 15, 2], ['hardhat_rack', 18, 2], ['coffee_crate', 20, 2], ['barrel', 15, 4], ['ore_sack', 16, 4], ['crane_x', 15, 9],
-  ['minecart_y', 19, 5], ['minecart_y', 21, 5], ['lantern_post_x', 21, 2], ['lantern_post_x', 21, 11],
-  ['ore_crate', 18, 4], ['pick_rock', 16, 8], ['cone', 18, 11], ['safety_sign', 18, 3]
+  ['shed_x', 18, 2], ['hardhat_rack', 21, 2], ['coffee_crate', 23, 2], ['barrel', 18, 4], ['ore_sack', 19, 4], ['crane_x', 18, 7],
+  ['minecart_y', 22, 5], ['minecart_y', 24, 5], ['lantern_post_x', 24, 2], ['lantern_post_x', 24, 9],
+  ['ore_crate', 21, 4], ['pick_rock', 23, 9], ['cone', 22, 7], ['safety_sign', 21, 3]
 ];
-// 바깥 땅과 터를 가르는 울타리(바깥 칸): 앞(ly 12, 흙길 칸 빼고)·오른쪽(lx 22)
-const MINE_FENCE = [...[3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21].map((lx) => ['fence_x', lx, 12]), ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((ly) => ['fence_y', 22, ly])];
+// 바깥 땅과 터를 가르는 울타리(바깥 칸): 앞(ly 10, 흙길 칸 빼고)·오른쪽(lx 25)
+const MINE_FENCE = [...[2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24].map((lx) => ['fence_x', lx, QH]), ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((ly) => ['fence_y', 25, ly])];
 // 광석 바위 + 캐는 자리(모두 'down'): 바위가 +X면 dir right, +Y면 dir left
 const MINE_ORE = [
-  ['ore_teal', 16, 6, 16, 5, 'left'], ['ore_red', 15, 8, 15, 7, 'left'], ['ore_gold', 18, 7, 18, 6, 'left'], ['ore_teal', 20, 7, 20, 6, 'left'],
-  ['ore_red', 19, 9, 18, 9, 'right'], ['ore_gold', 21, 9, 21, 8, 'left'], ['ore_teal', 20, 11, 20, 10, 'left']
+  ['ore_teal', 19, 6, 19, 5, 'left'], ['ore_gold', 21, 7, 21, 6, 'left'], ['ore_teal', 23, 7, 23, 6, 'left'],
+  ['ore_red', 22, 9, 21, 9, 'right'], ['ore_gold', 24, 8, 24, 7, 'left']
 ];
-// 대련실(5×10): 가운데 3×3 대련 매트(바닥에 칠한 밧줄 테두리·모서리 받침), 점수판·무기대·관중 벤치·물통·등불
-const SPAR_RING = { lx: 10, ly: 5, n: 3 };
-const SPAR_FIGHT = [['spar_a', 10, 6, 'down', 'right'], ['spar_b', 12, 6, 'up', 'left']]; // 서로 마주봄(+X ↔ −X)
-const SPAR_WATCH = [[10, 9, 'up', 'right'], [12, 9, 'up', 'right'], [9, 7, 'down', 'right']]; // 링 쪽을 봄
-const SPAR_LAYOUT = [['scoreboard', 11, 2], ['weapon_rack', 13, 3], ['bench_x', 9, 3], ['water_barrel', 13, 10]];
-const SPAR_PATH = new Set(['12,13', '12,12', '12,11', '12,10', '12,9', '12,8']);
+// 대련실(8×8): 복싱 링 5×5(높인 단, 로프 세 줄, 홍·청·중립 코너) — map3-ring.mjs. 링 둘레 한 칸 통로 + 앞 두 줄 관중석.
+//  링 칸은 RING_H만큼 높다(map.json raised). 로프 변은 길찾기 벽, 계단 칸(홍 (4,8)·청 (8,4))으로만 오르내린다.
+//  점수판(scoreBoardIso, 글씨 없음)은 뒤 절벽 벽 앞 (5,2). 코너 의자 홍 (3,8)·청 (8,3). 앞줄 벤치(위를 봄) 둘 (6~9,9), 등불 (9,7), 물통 (9,5).
+const SPAR_RING = { lx: 3, ly: 3, n: 5 };
+const SPAR_STEPS = [['ring_steps_y', 4, 8], ['ring_steps_x', 8, 4]];
+const SPAR_FIGHT = [['spar_a', 4, 5, 'down', 'right'], ['spar_b', 6, 5, 'up', 'left']]; // 링 안 가운데 줄, 서로 마주봄(+X ↔ −X)
+const SPAR_WATCH = [ // 링 쪽을 봄: 왼쪽 통로·뒤 통로(로프 뒤), 오른쪽 통로, 앞 통로
+  [2, 4, 'down', 'right'], [2, 6, 'down', 'right'], [3, 2, 'down', 'left'], [7, 2, 'down', 'left'],
+  [8, 5, 'up', 'left'], [8, 6, 'up', 'left'], [5, 8, 'up', 'right'], [7, 8, 'up', 'right']
+];
+const SPAR_LAYOUT = [['scoreboard', 5, 2], ['bench_x', 6, 9], ['bench_x', 8, 9], ['water_barrel', 9, 5]]; // 앞 왼쪽 (2~4, 8~9)은 비워 둔다(왼쪽·뒤 통로로 가는 길)
+const SPAR_PATH = new Set(['5,11', '5,10', '5,9', '5,8']);
 const SPAR = { a: -1, b: -1, watch: [], seats: [] };
-// 훈련장(6×10): 허수아비 넷(때리는 자리는 −Y쪽, 아래 왼쪽을 봄)·과녁(활 자리 3칸 앞)·대련 원·무기대·벤치·물통·팻말
-const TRAIN_DUMMY = [['dummy_a', 3, 4, 3, 3, 'left'], ['dummy_b', 5, 4, 5, 3, 'left'], ['dummy_a', 7, 4, 7, 3, 'left'], ['dummy_b', 3, 8, 3, 7, 'left']];
-const TRAIN_TARGET = { at: [7, 7], from: [[4, 7, 'right']] };
-const TRAIN_SPAR = { c: [5.5, 10.3], r: 1.2, spots: [[4, 10, 'down', 'right'], [6, 10, 'up', 'left']] };
-const TRAIN_LAYOUT = [['weapon_rack', 2, 2], ['water_barrel', 4, 2], ['water_barrel', 7, 9], ['train_sign', 3, 11], ['bench_x', 5, 5]];
-const TRAIN_PATH = new Set(['2,13', '2,12', '2,11', '2,10', '2,9', '2,8', '2,7', '2,6', '2,5', '2,4', '2,3', '3,6', '4,6', '5,6', '6,6']);
-const TRAIN = { dummies: [], targets: [] }; // map.json용(정적 번호는 빌드 때 채움)
+// 링 칸(격자) · 높이 칸(raised) · 로프 벽(계단 칸 쪽만 열림)
+const RING = { x0: QR.x0 + SPAR_RING.lx, y0: QR.y0 + SPAR_RING.ly, n: SPAR_RING.n };
+const inRing = (x, y) => x >= RING.x0 && x < RING.x0 + RING.n && y >= RING.y0 && y < RING.y0 + RING.n;
+const RING_OPEN = SPAR_STEPS.map(([, lx, ly]) => [QR.x0 + lx, QR.y0 + ly]);
+const RAISED = [{ x0: RING.x0, y0: RING.y0, x1: RING.x0 + RING.n, y1: RING.y0 + RING.n, z: RING_H }, ...RING_OPEN.map(([x, y]) => ({ x0: x, y0: y, x1: x + 1, y1: y + 1, z: 5 }))];
+const ringWall = (a, b) => { const ia = inRing(...a), ib = inRing(...b); if (ia === ib) return false; const o = ia ? b : a; return !RING_OPEN.some(([x, y]) => x === o[0] && y === o[1]); };
+// 대장간(6×8, 2026-12-14 훈련장 자리): 뒤 왼쪽 모서리에 벽돌 화덕(2×2), 그 앞 모루 둘, 오른쪽 벽에 숫돌, 담금질 통·쇠 무기대·석탄 더미·벤치.
+//  lx 15~16 줄은 앞 가름 절벽(lx 17)에 가려 잘 안 보이므로 소품은 lx 11~14(뒤 절벽·왼쪽 절벽 쪽)에 모은다. 벤치(쉬는 자리)만 오른쪽 앞.
+//  길드원 자리는 모두 작업 소품의 −X/−Y쪽(얼굴이 보이게 아래를 봄): 모루 A (14,3) ← (14,2) · 모루 B (13,7) ← (13,6)·(12,7) · 숫돌 (11,6) ← (11,5)
+//  대장장이 NPC 자리(map.json training.smith): 모루 A의 −X쪽 (13,3), 화덕을 등지고 모루를 봄. 길드원 자리와 겹치지 않음.
+const FORGE_HEARTH = [11, 2];
+const FORGE_ANVIL = [['a0', 14, 3, [[14, 2, 'left']]], ['a1', 13, 7, [[13, 6, 'left'], [12, 7, 'right']]]]; // [id, lx, ly, 치는 자리 [lx, ly, dir]]
+const FORGE_GRIND = { at: [11, 6], from: [11, 5, 'left'], spark: [27, 13] }; // spark = 기울인 숫돌 그림(PNG)에서 칼이 닿는 바퀴 테 점(정면 (27,9) → 기울임 +4)
+const FORGE_SMITH = [13, 3, 'down', 'right'];
+const FORGE_LAYOUT = [['quench_barrel', 12, 4], ['blade_rack', 13, 2], ['coal_pile', 11, 4], ['bench_x', 15, 8]];
+const TRAIN_PATH = new Set(['15,11', '15,10', '15,9', '14,9', '14,8', '14,7', '14,6', '14,5', '14,4', '13,4', '13,3']);
+const TRAIN = { dummies: [], targets: [], anvils: [], grind: null, hearth: null, quench: null, smith: null }; // map.json용(정적 번호는 빌드 때 채움)
 for (const [k, s] of Object.entries(trainSprites())) EXT['train_props:' + k] = s;
+for (const [k, s] of Object.entries(ringSprites())) EXT['ring_props:' + k] = s;
 function cliffKey(kind, lx, ly) {
   const h = hsh(lx, ly, 55) % 16;
   if (kind !== 'inner' && h === 0) return `cliff_${kind}_ore`;
@@ -764,10 +902,7 @@ function mineFloorKey(lx, ly) {
 }
 function placeMine() {
   const R = QR, W = R.x1 - R.x0, Hh = R.y1 - R.y0, at = (k, lx, ly) => putExt('mine_props', k, R.x0 + lx, R.y0 + ly);
-  // 고원(뒤 줄·옆 줄): 절벽 조각을 한 겹 더 세워 윗면이 두 칸 깊이로 보이게 — 광산·훈련장을 한 틀로 두른다
-  at('cliff_inner_a', 0, 0);
-  for (let lx = 1; lx < W; lx++) at(lx === W - 1 ? cliffKey('outer', lx, 0) : cliffKey('x', lx, 0), lx, 0);
-  for (let ly = 1; ly < Hh; ly++) at(ly === Hh - 1 ? cliffKey('outer', 0, ly) : cliffKey('y', 0, ly), 0, ly);
+  // 바깥 절벽은 한 줄(ly 1 뒤 · lx 1 왼쪽)만 — 예전의 한 겹 더 세운 고원 줄(ly 0 · lx 0)은 없앴다(2026-12-14)
   at(cliffKey('inner', 1, 1), 1, 1);
   for (let lx = 2; lx < W; lx++) {
     if (lx === DIV || lx === DIV2) { at(cliffKey('inner', lx, 1), lx, 1); continue; } // 가름 등성이와 뒤 절벽이 만나는 안쪽 모서리
@@ -775,35 +910,43 @@ function placeMine() {
     at(lx === W - 1 ? cliffKey('outer', lx, 1) : cliffKey('x', lx, 1), lx, 1);
   }
   for (let ly = 2; ly < Hh; ly++) at(ly === Hh - 1 ? cliffKey('outer', 1, ly) : cliffKey('y', 1, ly), 1, ly);
-  for (const D of [DIV, DIV2]) for (let ly = 2; ly < Hh; ly++) at(ly === Hh - 1 ? cliffKey('outer', D, ly) : cliffKey('y', D, ly), D, ly); // 훈련장 | 대련실 | 광산 가름 절벽(틈 없음)
+  for (const D of [DIV, DIV2]) for (let ly = 2; ly < Hh; ly++) at(ly === Hh - 1 ? cliffKey('outer', D, ly) : cliffKey('y', D, ly), D, ly); // 대련실 | 훈련장 | 광산 가름 절벽(틈 없음)
   for (const [lx, ly, k] of MINE_RAILS) at(k, lx, ly);
   for (const [k, lx, ly] of MINE_LAYOUT) at(k, lx, ly);
   for (const [k, lx, ly] of MINE_FENCE) at(k, lx, ly);
   for (const [k, rx, ry, sx, sy, dir] of MINE_ORE) { at(k, rx, ry); stand('mine', R.x0 + sx, R.y0 + sy, 'down', dir, 'mine'); }
-  // 훈련장
+  // 대장간(방 id training): 화덕·모루·숫돌·담금질 통·무기대·석탄·벤치 + 망치질 자리(train:'anvil')·숫돌 자리(train:'grind')
   const tp = (k, lx, ly) => putExt('train_props', k, R.x0 + lx, R.y0 + ly);
-  for (const [k, lx, ly] of TRAIN_LAYOUT) {
+  for (const [k, lx, ly] of FORGE_LAYOUT) {
     const i = tp(k, lx, ly);
+    if (k === 'quench_barrel') TRAIN.quench = { tx: R.x0 + lx, ty: R.y0 + ly };
     if (k === 'bench_x') { seat('bench', i, R.x0 + lx, R.y0 + ly, { face: 'down', dir: 'right', lift: 6, room: 'training' }); seat('bench', i, R.x0 + lx + 1, R.y0 + ly, { face: 'down', dir: 'left', lift: 6, room: 'training' }); }
   }
-  at('lantern_post_x', 7, 11);
-  TRAIN_DUMMY.forEach(([k, dx, dy, sx, sy, dir], n) => {
-    const prop = tp(k, dx, dy), t = [R.x0 + dx, R.y0 + dy];
-    TRAIN.dummies.push({ id: 'd' + n, prop, tx: t[0], ty: t[1], img: 'train_props_' + k, hit: 'train_props_' + k + (dir === 'right' ? '_hitR' : '_hitL') });
-    stand('train', R.x0 + sx, R.y0 + sy, 'down', dir, 'training'); Object.assign(STAND[STAND.length - 1], { train: 'dummy', ref: 'd' + n, at: t });
-  });
-  { const [dx, dy] = TRAIN_TARGET.at, prop = tp('target', dx, dy), t = [R.x0 + dx, R.y0 + dy];
-    TRAIN.targets.push({ id: 't0', prop, tx: t[0], ty: t[1] });
-    for (const [sx, sy, dir] of TRAIN_TARGET.from) { stand('train', R.x0 + sx, R.y0 + sy, 'down', dir, 'training'); Object.assign(STAND[STAND.length - 1], { train: 'target', ref: 't0', at: t }); } }
-  for (const [sx, sy, face, dir] of TRAIN_SPAR.spots) { stand('train', R.x0 + sx, R.y0 + sy, face, dir, 'training'); Object.assign(STAND[STAND.length - 1], { train: 'spar' }); }
-  // 대련실: 점수판·무기대·관중 벤치(앉는 자리 둘)·물통·등불, 싸우는 자리 둘(spar_a/b) + 구경 자리(spar_watch)
+  at('lantern_post_x', 16, 9);
+  { const [lx, ly] = FORGE_HEARTH, prop = tp('hearth', lx, ly);
+    TRAIN.hearth = { id: 'h0', prop, tx: R.x0 + lx, ty: R.y0 + ly, fp: [2, 2], frames: ['train_props_hearth', 'train_props_hearth_f1', 'train_props_hearth_f2'] }; }
+  for (const [id, lx, ly, from] of FORGE_ANVIL) {
+    const t = [R.x0 + lx, R.y0 + ly];
+    TRAIN.anvils.push({ id, prop: tp('anvil', lx, ly), tx: t[0], ty: t[1] });
+    for (const [sx, sy, dir] of from) { stand('train', R.x0 + sx, R.y0 + sy, 'down', dir, 'training'); Object.assign(STAND[STAND.length - 1], { train: 'anvil', ref: id, at: t }); }
+  }
+  { const [lx, ly] = FORGE_GRIND.at, [sx, sy, dir] = FORGE_GRIND.from, t = [R.x0 + lx, R.y0 + ly];
+    TRAIN.grind = { id: 'g0', prop: tp('grindstone', lx, ly), tx: t[0], ty: t[1], spark: FORGE_GRIND.spark, frames: ['train_props_grindstone', 'train_props_grindstone_f1'] };
+    stand('train', R.x0 + sx, R.y0 + sy, 'down', dir, 'training'); Object.assign(STAND[STAND.length - 1], { train: 'grind', ref: 'g0', at: t }); }
+  { const [lx, ly, face, dir] = FORGE_SMITH, a = TRAIN.anvils[0];
+    TRAIN.smith = { tx: R.x0 + lx, ty: R.y0 + ly, face, dir, at: [a.tx, a.ty], anvil: a.id }; }
+  // 대련실: 복싱 링(바닥 단·계단은 배경에 굽고, 로프 네 변은 따로) + 코너 의자 + 점수판·앞줄 벤치(앉는 자리 넷)·물통·등불, 싸우는 자리 둘(spar_a/b, 링 높이만큼 lift) + 구경 자리(spar_watch)
+  const rp = (k, lx, ly) => putExt('ring_props', k, R.x0 + lx, R.y0 + ly);
+  for (const [k, dx, dy] of RING_PARTS) rp(k, SPAR_RING.lx + dx, SPAR_RING.ly + dy);
+  for (const [k, lx, ly] of SPAR_STEPS) rp(k, lx, ly);
+  rp('stool_red', 3, 8); rp('stool_blue', 8, 3);
   for (const [k, lx, ly] of SPAR_LAYOUT) {
     const i = tp(k, lx, ly);
     if (k === 'scoreboard') SPAR.board = { prop: i, tx: R.x0 + lx, ty: R.y0 + ly };
-    if (k === 'bench_x') { SPAR.seats.push(SEATS.length); seat('bench', i, R.x0 + lx, R.y0 + ly, { face: 'down', dir: 'right', lift: 6, room: 'spar' }); SPAR.seats.push(SEATS.length); seat('bench', i, R.x0 + lx + 1, R.y0 + ly, { face: 'down', dir: 'left', lift: 6, room: 'spar' }); }
+    if (k === 'bench_x') { SPAR.seats.push(SEATS.length); seat('bench', i, R.x0 + lx, R.y0 + ly, { face: 'up', dir: 'right', lift: 6, room: 'spar' }); SPAR.seats.push(SEATS.length); seat('bench', i, R.x0 + lx + 1, R.y0 + ly, { face: 'up', dir: 'left', lift: 6, room: 'spar' }); }
   }
-  at('lantern_post_x', 9, 11);
-  for (const [k, lx, ly, face, dir] of SPAR_FIGHT) { SPAR[k === 'spar_a' ? 'a' : 'b'] = STAND.length; stand('spar', R.x0 + lx, R.y0 + ly, face, dir, 'spar'); STAND[STAND.length - 1].spar = k; }
+  at('lantern_post_x', 9, 7);
+  for (const [k, lx, ly, face, dir] of SPAR_FIGHT) { SPAR[k === 'spar_a' ? 'a' : 'b'] = STAND.length; stand('spar', R.x0 + lx, R.y0 + ly, face, dir, 'spar'); Object.assign(STAND[STAND.length - 1], { spar: k, lift: RING_H }); }
   for (const [lx, ly, face, dir] of SPAR_WATCH) { SPAR.watch.push(STAND.length); stand('spar', R.x0 + lx, R.y0 + ly, face, dir, 'spar'); STAND[STAND.length - 1].spar = 'spar_watch'; }
   // 큰 빛(등불·입구·크레인)은 바깥 밝기 계산에도 넣는다
   for (const p of P) if (p.ext && p.key.startsWith('mine_props:')) for (const g of p.ext.glows || []) if (g.r >= 30) LAMPS.push([p.gx + g.gx, p.gy + g.gy, 2.2]);
@@ -819,12 +962,13 @@ function bakeMineFloor(bg, OX, OY) {
     bg.blit(e.cv, OX + sx - e.ax, OY + sy - e.ay);
   }
 }
-// 훈련장 바닥: 다져진 모래흙 + 잔돌 + 밟혀 짙은 길 + 밧줄 대련 원 (월드 단위)
+// 대장간 바닥: 짙게 다져진 흙 + 쇠똥(슬래그) 부스러기 + 밟힌 길, 화덕 둘레는 그을음(격자 점 디더 두 단) (월드 단위)
 function trainFloor(P) {
   return (gx, gy, u, v) => {
     const X = gx * 16 + u, Y = gy * 16 + v, lx = gx - QR.x0, ly = gy - QR.y0;
-    const cx = (QR.x0 + TRAIN_SPAR.c[0]) * 16, cy = (QR.y0 + TRAIN_SPAR.c[1]) * 16, d = Math.hypot(X - cx, Y - cy) / 16;
-    if (Math.abs(d - TRAIN_SPAR.r) < 0.09) { const a = Math.atan2(Y - cy, X - cx); return Math.floor((a + Math.PI) * 9) % 2 ? P.rope : P.ropeL; }
+    const hx = (QR.x0 + FORGE_HEARTH[0] + 1) * 16, hy = (QR.y0 + FORGE_HEARTH[1] + 1) * 16, d = Math.hypot(X - hx, Y - hy) / 16;
+    if (d < 2.1 || (d < 2.7 && ((X >> 1) + (Y >> 1)) % 2 === 0)) return d < 1.6 || ((X >> 1) + (Y >> 1)) % 4 === 0 ? P.sootD : P.soot;
+    if (d < 3.4 && ((X >> 1) + (Y >> 1)) % 4 === 0) return P.soot;
     const onP = (x, y) => TRAIN_PATH.has(`${x},${y}`);
     if (onP(lx, ly)) {
       const e = Math.min(onP(lx - 1, ly) ? 9 : u, onP(lx + 1, ly) ? 9 : 15 - u, onP(lx, ly - 1) ? 9 : v, onP(lx, ly + 1) ? 9 : 15 - v);
@@ -837,23 +981,10 @@ function trainFloor(P) {
     return vnoise(X / 36, Y / 36, 6) > 0.6 ? P.alt : P.base;
   };
 }
-// 대련실 바닥: 다져진 흙 + 3×3 대련 매트(가장자리 선·붉은 밧줄 띠·모서리 나무 받침·가운데 원)
+// 대련실 바닥: 다져진 흙 + 잔돌 + 밟힌 길 (링은 map3-ring.mjs 단을 따로 굽는다)
 function sparFloor(P) {
   return (gx, gy, u, v) => {
-    const RS = SPAR_RING.n * 16;
     const X = gx * 16 + u, Y = gy * 16 + v, lx = gx - QR.x0, ly = gy - QR.y0;
-    const rx = (lx - SPAR_RING.lx) * 16 + u, ry = (ly - SPAR_RING.ly) * 16 + v;
-    if (rx >= -1 && ry >= -1 && rx <= RS && ry <= RS) {
-      if (rx < 0 || ry < 0 || rx >= RS || ry >= RS) return P.shadow; // 매트 둘레 그늘 1단위
-      const ex = Math.min(rx, RS - 1 - rx), ey = Math.min(ry, RS - 1 - ry), e = Math.min(ex, ey);
-      if (ex < 4 && ey < 4) return ex < 1 || ey < 1 ? P.postD : (ex === 1 && ey === 1 ? P.postL : P.post);
-      if (e < 1) return P.matD;
-      if (e >= 2 && e < 4) return (((ex < 4 ? ry : rx) >> 1) % 3 === 0) ? P.ropeD : P.rope;
-      const d = Math.hypot(rx + 0.5 - RS / 2, ry + 0.5 - RS / 2);
-      if (d > 7.6 && d < 8.6) return P.line;
-      if (Math.abs(rx + 0.5 - RS / 2) < 0.6 && (d > 8.6) && e > 5) return P.line;
-      return hsh(X >> 1, Y >> 1, 61) % 9 === 0 ? P.matN : P.mat;
-    }
     const onP = (x, y) => SPAR_PATH.has(`${x},${y}`);
     if (onP(lx, ly)) {
       const e = Math.min(onP(lx - 1, ly) ? 9 : u, onP(lx + 1, ly) ? 9 : 15 - u, onP(lx, ly - 1) ? 9 : v, onP(lx, ly + 1) ? 9 : 15 - v);
@@ -865,13 +996,14 @@ function sparFloor(P) {
     return vnoise(X / 36, Y / 36, 7) > 0.6 ? P.alt : P.base;
   };
 }
-function drawTrainTufts(cv, OX, OY) { // 가장자리 쪽 풀포기
+function drawTrainTufts(cv, OX, OY) { // 가장자리 쪽 풀포기 — 대장간(2026-12-14)부터는 안 그린다(그을린 흙바닥)
+  return;
   const TUFT = [['.l.l.', 'lgdgl'], ['l...l', '.gdg.'], ['..l..', '.lgl.', 'lgdgl']];
   const pal = { l: '#78b058', g: '#4e8a3e', d: '#2f5228' };
-  for (let ly = 2; ly <= 11; ly++) for (let lx = 2; lx < DIV; lx++) {
+  for (let ly = 2; ly < QH; ly++) for (let lx = DIV + 1; lx < DIV2; lx++) {
     const gx = QR.x0 + lx, gy = QR.y0 + ly, h = hsh(gx, gy, 43);
     if (TRAIN_PATH.has(`${lx},${ly}`) || zoneAt(gx, gy)?.id !== 'training') continue;
-    const edge = lx === DIV - 1 || ly === 2 || ly === 11;
+    const edge = lx === DIV2 - 1 || ly === 2 || ly === QH - 1;
     if (h % (edge ? 2 : 6)) continue;
     const X = gx * 16 + 2 + (h >>> 4) % 12, Y = gy * 16 + 2 + (h >>> 8) % 12;
     const d = Math.hypot(X / 16 - QR.x0 - TRAIN_SPAR.c[0], Y / 16 - QR.y0 - TRAIN_SPAR.c[1]);
@@ -917,6 +1049,15 @@ for (const [k, x, y] of YARD_PROPS) {
   if (!z || z.kind !== 'yard') { console.warn(`바깥 소품 ${k} (${x},${y}) 자리가 바깥 땅이 아님 — 뺌`); continue; }
   if (Math.min(gx, gy, GW - 1 - gx, GH - 1 - gy) < EDGE_FADE + 0.5) continue; // 맵 끝 흐려지는 띠에는 소품을 두지 않음
   put(k, gx, gy);
+}
+// 로비 의뢰 게시판(map3-quest.mjs, 2×1, 판은 X축과 나란함 → +Y면이 보임): 현관 문(9,9)(10,9)과 정원 문(6,9) 사이 (7,8)~(8,8).
+// 읽는 자리 둘 (7,9)(8,9)은 판 앞에서 −Y(판)를 본다. 쪽지는 quest.js가 map.json questBoard.notes 좌표에 그린다. P 끝에 넣어 기존 소품 id는 그대로.
+const QBOARD = { room: 'lobby', at: [7, 8], read: [[7, 9, 'up', 'right'], [8, 9, 'up', 'right']] };
+{
+  for (const [k, s] of Object.entries(questSprites())) EXT['quest:' + k] = s;
+  const [gx, gy] = L_(QBOARD.room)(...QBOARD.at);
+  QBOARD.tx = gx; QBOARD.ty = gy; QBOARD.prop = putExt('quest', 'board', gx, gy);
+  QBOARD.readIdx = QBOARD.read.map(([lx, ly, face, dir2]) => { const [sx, sy] = L_(QBOARD.room)(lx, ly); stand('quest', sx, sy, face, dir2, QBOARD.room); return STAND.length - 1; });
 }
 
 // ── 벽 ───────────────────────────────────────────────────
@@ -1082,9 +1223,10 @@ function renderSeg(seg) {
     PLACED_DECOR.push(['lobby', 'back', (seg.x0 + e.a) / T - R.x0, +e.z.toFixed(1), 64, '120,230,246']);
   }
   outline(cv, LINE2);
-  for (const s of seg.signs) { // 정면 간판: 벽면의 한 점에 가운데 맞춰 화면 좌표로
+  for (const s of seg.signs) { // 로고 간판: 벽면 기울기를 따라 반측면으로 붙인다(가로 2px당 1px, 늘이기 없음)
     const [sx, sy] = seg.dir === 'h' ? scr(s.at, Dp, s.z) : scr(W, s.at, s.z);
-    cv.blit(s.cv, Math.round(ox + sx - s.cv.w / 2), Math.round(oy + sy - s.cv.h / 2));
+    const r = isoShear(s.cv, seg.dir === 'h' ? 1 : -1), cx = Math.floor(s.cv.w / 2);
+    cv.blit(r.cv, Math.round(ox + sx - s.cv.w / 2), Math.round(oy + sy - s.cv.h / 2 - r.dy(cx)));
   }
   return trim(cv, ox, oy);
 }
@@ -1105,6 +1247,7 @@ function navGrid() {
   const s = Array.from({ length: GH }, () => Array(GW).fill(0));
   const fenceEdge = (A, a, b) => QUARRY.has(A.id); // 광산 둘레는 절벽·울타리: 바깥 땅과 안 이어짐(로비 뒷문으로만)
   const blocked = (a, b) => {
+    if (ringWall(a, b)) return true; // 복싱 링 로프 변(계단 칸 쪽만 열림)
     const A = zoneAt(...a), B = zoneAt(...b);
     if (!A || !B || A === B) return false;
     if (isDoor(a, b)) return false;
@@ -1277,7 +1420,9 @@ export function build() {
   bakeMineFloor(bg, OX, OY);
   for (const p of P.filter((q) => q.bake)) { const s = imgOf(p); const [sx, sy] = scr(p.gx * T, p.gy * T, p.z); bg.blit(s.cv, OX + sx - s.ox, OY + sy - s.oy); }
   applyLight(bg, OX, OY);
+  const preFade = new Canvas(bg.w, bg.h); preFade.d.set(bg.d);
   fadeEdges(bg, OX, OY);
+  const outer = buildOuter(preFade, bg, OX, OY, (k) => imgOf({ key: k }));
 
   const statics = [];
   P.forEach((p, idx) => {
@@ -1302,15 +1447,22 @@ export function build() {
   const sorted = topoSort(statics);
   const idOfProp = new Map(sorted.filter((s) => s.prop != null).map((s) => [s.prop, s.id]));
   for (const d of TRAIN.dummies) { const k = d.hit.replace('train_props_', ''); sprites[d.hit] ||= { cv: EXT['train_props:' + k].cv }; }
+  for (const o of [TRAIN.hearth, TRAIN.grind]) for (const n of o?.frames || []) sprites[n] ||= { cv: EXT['train_props:' + n.replace('train_props_', '')].cv }; // 대장간 애니 프레임(같은 캔버스·앵커)
   if (!XMAS.skip) for (const f of [...XMAS.frames, XMAS.glowImg]) sprites[f.name] ||= { cv: f.cv };
   const xmasSt = XMAS.skip ? null : statics.find((s) => s.prop === XMAS.prop);
   const xmas = XMAS.skip ? null : { room: XMAS.room, static: idOfProp.get(XMAS.prop), tx: XMAS.tx, ty: XMAS.ty, fp: [2, 2], x: xmasSt.x, y: xmasSt.y, frames: XMAS.frames.map((f) => f.name), fps: XMAS.fps, glowImg: XMAS.glowImg.name,
     glow: { gx: XMAS.tx + XMAS.glow.dx, gy: XMAS.ty + XMAS.glow.dy, z: XMAS.glow.z, r: XMAS.glow.r, c: XMAS.glow.c }, watch: XMAS.watchIdx.map((i) => 'st' + i) };
-  const training = { dummies: TRAIN.dummies.map(({ prop, ...d }) => ({ ...d, static: idOfProp.get(prop) })), targets: TRAIN.targets.map(({ prop, ...t }) => ({ ...t, static: idOfProp.get(prop) })) };
+  const qbSt = statics.find((s) => s.prop === QBOARD.prop), qbE = EXT['quest:board'];
+  // 쪽지 텍셀 (X, Z) → 맵 픽셀 두 점: (ox + 2(X − plane), oy + X + plane − Z − 1) 과 (+1, +1)
+  const questBoard = { room: QBOARD.room, static: idOfProp.get(QBOARD.prop), tx: QBOARD.tx, ty: QBOARD.ty, fp: [2, 1], ox: qbSt.x + qbE.ax, oy: qbSt.y + qbE.ay, x: qbSt.x, y: qbSt.y, w: qbSt.w, h: qbSt.h,
+    plane: QB_PLANE.y1, note: [6, 9], slots: NOTE_SLOTS, read: QBOARD.readIdx.map((i) => 'st' + i) };
+  const withSt = (o) => { if (!o) return null; const { prop, ...r } = o; return { ...r, static: idOfProp.get(prop) }; };
+  const training = { kind: 'forge', dummies: TRAIN.dummies.map(withSt), targets: TRAIN.targets.map(withSt), hearth: withSt(TRAIN.hearth), anvils: TRAIN.anvils.map(withSt), grind: withSt(TRAIN.grind), quench: TRAIN.quench, smith: TRAIN.smith };
 
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   for (const [k, s] of Object.entries(sprites)) s.cv.save(path.join(OUT, k + '.png'));
   bg.save(path.join(OUT, 'bg.png'));
+  outer.parts.forEach((p, i) => { p.file = `outer_${i}.png`; p.cv.save(path.join(OUT, p.file)); });
 
   const nav = navGrid();
   const spawns = pickMonsterSpawns(nav);
@@ -1322,14 +1474,14 @@ export function build() {
     if (wet.has(k) || !pseen[ny]?.[nx] || zoneAt(nx, ny)?.id !== POND.room || pondEdge.some((e) => e[0] === nx && e[1] === ny)) continue;
     pondEdge.push([nx, ny, -dx, -dy]); // 물가 칸 + 물 쪽 방향
   }
-  const spar = { room: 'spar', ring: { tx: QR.x0 + SPAR_RING.lx, ty: QR.y0 + SPAR_RING.ly, n: SPAR_RING.n }, a: 'st' + SPAR.a, b: 'st' + SPAR.b, watch: SPAR.watch.map((i) => 'st' + i), seats: SPAR.seats.map((i) => 's' + i), board: { tx: SPAR.board.tx, ty: SPAR.board.ty, static: idOfProp.get(SPAR.board.prop) } };
+  const spar = { room: 'spar', ring: { tx: RING.x0, ty: RING.y0, n: RING.n, z: RING_H }, a: 'st' + SPAR.a, b: 'st' + SPAR.b, watch: SPAR.watch.map((i) => 'st' + i), seats: SPAR.seats.map((i) => 's' + i), board: { tx: SPAR.board.tx, ty: SPAR.board.ty, static: idOfProp.get(SPAR.board.prop) } };
   const ponds = [{ id: POND.id, room: POND.room, tiles: POND.tiles, edge: pondEdge, stands: STAND.map((s, i) => s.pond ? 'st' + i : null).filter(Boolean) }];
   const route = spawns.length ? monsterRoute(nav, spawns[0]) : null;
   if (!route) bad.push('monsterRoute 없음');
   if (spawns.length < 8) bad.push('monsterSpawns ' + spawns.length + '곳');
   const roomOfTile = (x, y) => zoneAt(x, y)?.id;
   const seats = SEATS.map((s, i) => ({ id: 's' + i, kind: s.kind, tx: s.tx, ty: s.ty, face: s.face, dir: s.dir, pose: s.pose, lift: s.lift, room: s.room || roomOfTile(s.tx, s.ty), after: s.prop == null ? null : idOfProp.get(s.prop), ...(s.heal ? { heal: true } : {}) }));
-  const stands = STAND.map((s, i) => { const o = { id: 'st' + i, kind: s.kind, tx: s.tx, ty: s.ty, face: s.face, dir: s.dir, room: s.room || roomOfTile(s.tx, s.ty) }; if (s.frame) o.frame = s.frame; if (s.pond) o.pond = s.pond; if (s.healWait) o.type = 'heal_wait'; if (s.xmas) o.type = 'tree_watch'; if (s.spar) { o.type = 'spar'; o.spar = s.spar; } if (s.train) { o.train = s.train; if (s.ref) { o.ref = s.ref; o.at = s.at; } } return o; });
+  const stands = STAND.map((s, i) => { const o = { id: 'st' + i, kind: s.kind, tx: s.tx, ty: s.ty, face: s.face, dir: s.dir, room: s.room || roomOfTile(s.tx, s.ty) }; if (s.frame) o.frame = s.frame; if (s.pond) o.pond = s.pond; if (s.healWait) o.type = 'heal_wait'; if (s.xmas) o.type = 'tree_watch'; if (s.spar) { o.type = 'spar'; o.spar = s.spar; } if (s.lift) o.lift = s.lift; if (s.train) { o.train = s.train; if (s.ref) { o.ref = s.ref; o.at = s.at; } } return o; });
   const map = {
     version: 3, tile: T, gw: GW, gh: GH, ox: OX, oy: OY, width: CW, height: CH,
     rooms: ALL.map((r) => {
@@ -1342,6 +1494,7 @@ export function build() {
     }),
     roomGrid: ZONE.map((row) => row.map((i) => (i < 0 ? '.' : i.toString(36))).join('')),
     spawn: SPAWN, landing: LANDING, nav,
+    raised: RAISED, // 높인 바닥(복싱 링·계단): 이 칸에 선 캐릭터를 z만큼 올려 그림
     statics: sorted.map(({ prop, ...s }) => s),
     seats, stands,
     glows: makeGlows(),
@@ -1352,7 +1505,10 @@ export function build() {
     training,
     ponds,
     spar,
-    xmas
+    xmas,
+    questBoard,
+    // 맵 밖 바깥 땅(bg 밑에 그림). x·y·w·h = 맵 px. tiles = 맵 끝에서 그린 타일 수, dark = 여기부터 디더로 사라짐, end = 완전 투명
+    outer: { bg: OUT_BG, tiles: OUT_K, dark: OUT_D0, end: OUT_D1, x: outer.x, y: outer.y, w: outer.w, h: outer.h, props: outer.nProps, parts: outer.parts.map(({ file, x, y, w, h }) => ({ file, x, y, w, h })) }
   };
   fs.writeFileSync(path.join(OUT, 'map.json'), JSON.stringify(map));
   return { map, bg, sprites, sorted, bad };

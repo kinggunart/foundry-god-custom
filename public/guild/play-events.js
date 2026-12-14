@@ -1,5 +1,5 @@
-// 길드 이벤트 묶음: 예전 4가지(생일 · 침략 · 풍년 광맥 · 떠돌이 상인) + 새 30가지.
-// play.js가 도구 묶음(P)을 넘겨 만든다. 한 번에 하나만, 끝나면 쉬었다가 다음(?events=fast 면 빨리).
+// 길드 이벤트 묶음: 예전 4가지(생일 · 침략 · 풍년 광맥 · 떠돌이 상인) + 새 30가지 + 짧고 굵은 12가지(비둘기 떼 · 정전 · 지진 · 쥐 소동 · 와이파이 · 수도관 · 유성우 · 비행선 · 감사관 · 나비 · 택배 · 불꽃놀이).
+// play.js가 도구 묶음(P)을 넘겨 만든다. 한 번에 하나만, 끝나면 45~70초 쉬었다가 다음(?events=fast 면 빨리). 몬스터 말고는 15초 안에 끝난다.
 // 자리는 방 id(WORLD.rooms · roomTiles)로만 고른다. 새 그림은 도트 격자를 직접 찍는다(이모지 없음).
 // 기록: localStorage 'guild.events' = { 이름: { count, seen, last } }
 
@@ -154,7 +154,7 @@ export function createEvents(P) {
     ctx.restore();
   }
   function prop(st, gx, gy, icon, fx) {
-    const a = { gx, gy, x: 0, y: 0, icon, alpha: 1, lift: 0, draw(t, n) {
+    const a = { ev: st.name, gx, gy, x: 0, y: 0, icon, alpha: 1, lift: 0, draw(t, n) {
       const u = G().CS;
       if (this.icon) blitIcon(this.icon, this.x, this.y - this.lift * u, u, this.alpha, !this.lift);
       fx?.(this, t, n);
@@ -216,7 +216,8 @@ export function createEvents(P) {
   // ── 이벤트 목록 ──
   const EV = {};
   const def = (name, d) => { EV[name] = d; };
-  const banner = (o) => P.banner(o);
+  // 첫 알림 제목 = 이벤트 이름(active().label, 자동 카메라용)
+  const banner = (o) => { if (cur && !cur.label && o?.head) cur.label = o.head; return P.banner(o); };
 
   // 예전 4가지
   def('birthday', { cat: 'members', w: 3, ms: 30000, can: () => allMembers().length > 0, start: (st, arg) => P.birthday(arg) });
@@ -478,29 +479,7 @@ export function createEvents(P) {
       });
     },
     end(st) { if (!st.paid) { P.addOre(st.n); pop(st.pot.x, st.pot.y - 30, `광석 +${st.n}`, '#d7dde6'); } } });
-  def('blackout', { cat: 'weather', w: 0.9, ms: 18000,
-    start(st) {
-      sayMany(allMembers().filter((m) => m.status === 'rest').slice(0, 4), ['앗 불 꺼졌다', '저장했어?!', '아무것도 안 보여', '손전등!']);
-      banner({ kind: 'weather', icon: IC.bolt, head: '정전!', body: '길드가 깜깜해졌다 · 손전등 불빛만', ms: 5000 });
-    },
-    world(st, t, n) {
-      const g = G(), k = fadeK(st, n, 300, 900);
-      const cv = g.cv;
-      if (!st.off || st.off.width !== cv.width || st.off.height !== cv.height) { st.off = document.createElement('canvas'); st.off.width = cv.width; st.off.height = cv.height; }
-      const o = st.off, x = o.getContext('2d');
-      x.globalCompositeOperation = 'source-over';
-      x.clearRect(0, 0, o.width, o.height);
-      x.fillStyle = 'rgba(6,8,14,.8)';
-      x.fillRect(0, 0, o.width, o.height);
-      x.globalCompositeOperation = 'destination-out';
-      const hole = (sx, sy, r) => { for (const [f, a] of [[1, 0.35], [0.72, 0.6], [0.45, 1]]) { x.globalAlpha = a; x.beginPath(); x.arc(Math.round(sx), Math.round(sy), Math.round(r * f), 0, Math.PI * 2); x.fill(); } };
-      const R = 34 * g.scale * g.dpr;
-      for (const m of g.members.values()) { if (m.fade < 0.5) continue; const p = g.screenOf(m.x, m.y - 8 * g.CS); hole(p.x, p.y, R); }
-      for (const l of P.yard()?.lamps || []) { const [wx, wy] = toS(l.gx, l.gy); const p = g.screenOf(wx, wy - 20 * g.CS); hole(p.x, p.y, R * 0.8); }
-      x.globalAlpha = 1;
-      screen((ctx) => { ctx.globalAlpha = k; ctx.drawImage(o, 0, 0); });
-    },
-    end() { sayMany(allMembers().filter((m) => m.status === 'rest').slice(0, 3), ['불 들어왔다!', '휴, 살았다']); } });
+  // 정전(blackout)은 아래 '짧고 굵은 이벤트' 묶음으로 옮겼다(더 극적으로).
   def('fullmoon', { cat: 'weather', w: 0.9, night: true, ms: 40000,
     start(st) {
       const Y = P.yard();
@@ -890,13 +869,725 @@ export function createEvents(P) {
     },
     end(st) { for (const e of st.gang) if (e.m.status === 'rest') say(e.m, pickOne(['잘 잤다', '개운하다', '벌써?']), 2200); } });
 
+  // ════════ 짧고 굵은 이벤트: 5~10초 · 한 장면 · 시작과 끝이 또렷하게 ════════
+  // 그림은 모두 손으로 찍은 도트(정수 배율, 보간 끔). 이모지 · 보라 없음.
+  const PAL2 = { ...PAL, t: '#3f8f7a', f: '#e9b98c', h: '#9fd6ff', m: '#c9c1b0' };
+  const pc2 = (rows) => { const w = Math.max(...rows.map((r) => r.length)); return P.pixCanvas(rows.map((r) => r.padEnd(w, '.')), PAL2); };
+  const swap = (rows, map) => rows.map((r) => [...r].map((ch) => map[ch] || ch).join(''));
+  // 비둘기(오른쪽 보기) · 땅: 서기 / 쪼기 · 하늘: 날갯짓 3장
+  const PG = {
+    stand: ['................', '..........kkk...', '.........kSSSk..', '.........kSkSkcc', '.........kSSSk..', '.........kttk...', '..kk....kttSk...', '.kSSk..kttSSk...', 'kSSSSkkSSSSSSk..', 'kddSSSSdSdSSSk..', '.kddSSSdSdSSk...', '..kkddddSSSk....', '....kkkkkkk.....', '.....o...o......'],
+    peck: ['................', '................', '................', '................', '................', '..kk............', '.kSSk...........', 'kSSSSkkkkkkk....', 'kddSSSSSSSSSkk..', 'kddSSSdSdSSttSk.', '.kddSSdSdSStkSkk', '..kkddddSSSkSSkc', '....kkkkkkk.kk..', '.....o...o......'],
+    f1: ['k..............k', 'Sk............kS', '.Sk..........kS.', '..Sk........kS..', '...Sk..kk..kS...', '....SkkSSkkS....', '.....kSSSSk.....', '......kSSk......', '......kddk......', '.......kk.......'],
+    f2: ['................', '................', '................', '................', '.......kk.......', 'kkkkkkkSSkkkkkkk', '.SSSSSSSSSSSSSS.', '..ddkk.SS.kkdd..', '......kddk......', '.......kk.......'],
+    f3: ['................', '................', '................', '................', '.......kk.......', '......kSSk......', '....kkSSSSkk....', '..kkSSkddkSSkk..', '.kSSk.kddk.kSSk.', 'kSk....kk....kSk']
+  };
+  const pigeonSet = (map) => Object.fromEntries(Object.entries(PG).map(([k, r]) => [k, pc2(map ? swap(r, map) : r)]));
+  const PIGEON = [pigeonSet(null), pigeonSet(null), pigeonSet({ S: 's', d: 'S' })]; // 회색 둘 · 흰색 하나 비율
+  const BFLY = { open: ['kk...kk', 'kyk.kyk', 'kyykyyk', '.kykyk.', 'kyk.kyk', '.k...k.'], shut: ['..k.k..', '..kyk..', '..kyk..', '...k...', '..kyk..', '...k...'] };
+  const BUTTER = ['y', 'w', 'o', 'b'].map((c) => ({ open: pc2(swap(BFLY.open, { y: c })), shut: pc2(swap(BFLY.shut, { y: c })) }));
+  const MOUSE = [
+    pc2(['.......kk..', '..kkkkkSSk.', 'kkSSSSSSkSr', '..kSSSSSSk.', '...k.k.k.k.']),
+    pc2(['.......kk..', '..kkkkkSSk.', 'kkSSSSSSkSr', '..kSSSSSSk.', '..k.k.k.k..'])
+  ];
+  const INSP_TOP = ['....kkkkk.....', '...kNNNNNk....', '...kNNNNNk....', '..kkkkkkkkk...', '...kfffffk....', '...kfkfkfk....', '...kfffffk....', '...kfNNNfk....', '....kkkkk.....', '...kdwrwdk....', '..kddwrwddkkk.', '.kdddwrwddkcck', '.kddddrdddkcck', '.kddddddddkcck', '.kfkddddddkfkk', '..kkdddddkk...', '...kdddddk....', '...kdddddk....'];
+  const INSP = [
+    pc2([...INSP_TOP, '...kdkkkdk....', '...kdk.kdk....', '...kdk.kdk....', '..kkkk.kkkk...']),
+    pc2([...INSP_TOP, '...kdkkdk.....', '..kdk..kdk...', '.kkkk..kdk...', '.......kkkk..'])
+  ];
+  const IC2 = {
+    bang: pc2(['kkk', 'kyk', 'kyk', 'kyk', 'kkk', 'kyk', 'kkk']),
+    sweat: pc2(['..k..', '.khk.', 'khhhk', 'khwhk', '.kkk.']),
+    nosig: pc2(['rr...rr...', '.rr.rr....', '..rrr...kk', '.rr.rr.kwk', 'rr...rrkwk', '....kk.kwk', '....kw.kwk', '.kk.kw.kwk', '.kw.kw.kwk', 'kkkkkkkkkk']),
+    router: pc2(['.k......k.', '.k......k.', '.k......k.', 'kkkkkkkkkk', 'kddddddddk', 'kd......dk', 'kkkkkkkkkk']),
+    valve: pc2(['..kkkk..', '..krrk..', '...kk...', 'kkkkkkkk', 'kSSSSSSk', 'kssssssk', 'kkkkkkkk']),
+    drop: pc2(['...k...', '..khk..', '.khhhk.', 'khhwhhk', 'khhhhhk', '.khhhk.', '..kkk..']),
+    hole: pc2(['..kkkk..', '.knnnnk.', 'knkkkknk', 'knkkkknk', 'kkkkkkkk']),
+    clip: pc2(['..kkk...', 'kkkSkkk.', 'kccccck.', 'kckkkck.', 'kccccck.', 'kckkkck.', 'kccccck.', 'kkkkkkk.']),
+    quake: pc2(['kkkkkkkkk', 'knnnnnnnk', 'knnkknnnk', 'knnnknnnk', 'knnnkknnk', 'knnnnknnk', 'kkkkkkkkk']),
+    star: pc2(['.......kk', '......kYk', '.....kYk.', '....kYk..', 'kk.kYk...', 'kYkYk....', '.kYk.....', 'kYkYk....', 'kk.kk....']),
+    rocket: pc2(['..k..', '.krk.', '.krk.', '.kwk.', '.krk.', 'kkrkk', '..o..', '..y..']),
+    ship: pc2(['........kkkkkkkkkkkkkk........', '.....kkkccccccccccccccckkk..kk', '...kkccccoccccoccccocccccckkck', '..kcccccoccccoccccocccccccccck', '.kccccccoccccoccccoccccccccckk', '..kcccccoccccoccccocccccccccck', '...kkcccoccccoccccocccccckkkck', '.....kkkkkkkkkkkkkkkkkkkk..kk.', '...........kNnnnnNk...........', '...........knwnwnnk...........', '............kkkkkk............'])
+  };
+
+  // 성격 · 방 담당자(없을 수도 있다) · 제자리 반응 동작
+  const traitOf = (m) => { try { return G().traits?.of?.(m)?.id || null; } catch { return null; } };
+  const staffSay = (room, text) => { try { G().staff?.say?.(room, text); } catch {} };
+  const staffReact = (room) => { try { G().staff?.react?.(room); } catch {} };
+  const roomAt = (m) => W().roomOf(m.gx, m.gy)?.id || null;
+  const calm = () => !P.waveActive();
+  // 제자리에 서 있고 다른 모듈이 동작을 잡고 있지 않은 길드원만 건드린다
+  const still = (m) => !m.leaving && !m.held && m.fade >= 1 && !P.isDefender(m.id) && m.atSpot && !m.path?.length && (!m.forceAnim || cur?.forced.get(m.id));
+  function force(st, m, anim) {
+    if (!m) return;
+    let r = st.forced.get(m.id);
+    if (!r) { r = { m, flip: m.flip, anim: null, next: 0 }; st.forced.set(m.id, r); }
+    if (r.anim && m.forceAnim === r.anim && !anim) delete m.forceAnim;
+    r.anim = anim || null;
+    if (anim) m.forceAnim = anim;
+  }
+  function unforce(st, m) {
+    const r = st.forced.get(m.id);
+    if (!r) return;
+    if (r.anim && m.forceAnim === r.anim) delete m.forceAnim;
+    if (m.atSpot) m.flip = r.flip;
+    st.forced.delete(m.id);
+  }
+  function unforceAll(st) { for (const r of [...(st.forced?.values() || [])]) unforce(st, r.m); }
+  const sayList = (list, lines, ms = 2400) => list.forEach((m, i) => say(m, pickOne(lines), ms, 150 + i * 380 + Math.random() * 300));
+  // 화면 위쪽 끝(월드 y) · 보이는 범위
+  const view = () => { const g = G(), w = g.cv.width / g.dpr, h = g.cv.height / g.dpr, a = g.toWorld(0, 0), b = g.toWorld(w, h); return { x0: a.x, y0: a.y, x1: b.x, y1: b.y }; };
+  // 월드 좌표에 도트 그림(보간 끔 · 정수 배율)
+  function blit(ic, X, Y, u, alpha = 1, flip = false) {
+    const ctx = G().ctx;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    const x0 = Math.round(X - Math.floor(ic.width / 2) * u), y0 = Math.round(Y - ic.height * u);
+    if (flip) { ctx.translate(x0 * 2 + ic.width * u, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(ic, x0, y0, ic.width * u, ic.height * u);
+    ctx.restore();
+  }
+  // 바닥 물웅덩이 · 그림자: 2:1 납작한 계단 타원
+  function flatBlob(ctx, X, Y, rx, u, col) {
+    const ry = Math.max(1, Math.round(rx / 2));
+    ctx.fillStyle = col;
+    for (let j = -ry; j <= ry; j++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / ry) ** 2))); if (hw > 0) ctx.fillRect(Math.round(X) - hw * u, Math.round(Y) + j * u, 2 * hw * u, u); }
+  }
+  // 정문 바깥 칸(비둘기 · 불꽃놀이 자리)
+  function frontYard(minD, maxD, n) {
+    const gd = W().gateDoor, o = gd?.from || gd?.out;
+    if (!o || !hasRoom('yard')) return [];
+    const busy = busyTiles();
+    return tilesOf('yard').filter(([x, y]) => !busy.has(x + ',' + y) && W().walkable(x, y)).map((t) => ({ t, d: Math.hypot(t[0] - o[0], t[1] - o[1]) }))
+      .filter((q) => q.d >= minD && q.d <= maxD).sort(() => Math.random() - 0.5).slice(0, n).map((q) => q.t);
+  }
+
+  // ── 비둘기 떼: 하늘에서 내려와 쪼다가, 누가 다가오면(또는 끝나면) 푸드덕 ──
+  def('pigeons', { cat: 'weather', w: 1.6, ms: 10000, can: () => calm() && !P.isNight() && (hasRoom('yard') || hasRoom('garden')),
+    start(st) {
+      let ts = Math.random() < 0.7 ? frontYard(1.2, 4.6, 10) : [];
+      let room = 'yard';
+      if (ts.length < 4) { room = firstRoom('garden', 'lobby'); ts = anyTiles(room, 10); }
+      if (ts.length < 3) return false;
+      st.room = room;
+      const g = G(), u = g.CS, top = view().y0, side = Math.random() < 0.5 ? -1 : 1, n = Math.floor(rnd(8, 16));
+      st.birds = Array.from({ length: n }, (_, i) => {
+        const [tx, ty] = ts[i % ts.length], gx = tx + 0.5 + rnd(-0.35, 0.35), gy = ty + 0.5 + rnd(-0.35, 0.35), [x, y] = toS(gx, gy);
+        const H = Math.max(160, y - top + 40 + rnd(0, 80));
+        return { gx, gy, x, y, tx: x, sx: x + side * rnd(140, 320), H, h: H, t0: st.t0 + i * rnd(60, 140), dur: rnd(1700, 2400), state: 'in', flip: side > 0, next: 0, peck: 0, vx: 0, vh: 0, set: pickOne(PIGEON), ph: Math.random() * 4 };
+      });
+      st.focus = () => { const b = st.birds.filter((q) => q.state !== 'gone'); return b.length ? [b.reduce((a, q) => a + q.gx, 0) / b.length, b.reduce((a, q) => a + q.gy, 0) / b.length] : null; };
+      st.c = [ts[0][0] + 0.5, ts[0][1] + 0.5];
+      void u;
+      banner({ kind: 'weather', icon: PIGEON[0].f1, iconScale: 3, head: '비둘기 떼', body: `${n}마리가 ${roomName(room)}에 내려앉는다`, ms: 8000 });
+    },
+    tick(st, dt, t) {
+      const g = G(), top = view().y0;
+      const scatter = (b, awayX) => {
+        if (b.state === 'out' || b.state === 'gone') return;
+        b.state = 'out'; b.vx = (awayX ?? (Math.random() < 0.5 ? -1 : 1)) * rnd(110, 190); b.vh = rnd(150, 230); b.flip = b.vx > 0;
+        if (Math.random() < 0.5) g.spawn({ x: b.x, y: b.y - 6 * g.CS, vx: rnd(-30, 30), vy: rnd(-40, -10), g: 60, life: 0.9, max: 0.9, c: pickOne(['#d7dde6', '#8d96a6']), s: 2 });
+      };
+      for (const b of st.birds) {
+        if (b.state === 'in') {
+          const f = Math.max(0, Math.min(1, (t - b.t0) / b.dur)), e = 1 - (1 - f) * (1 - f);
+          b.x = b.sx + (b.tx - b.sx) * e; b.h = b.H * (1 - e);
+          if (f >= 1) { b.state = 'ground'; b.h = 0; b.next = t + rnd(200, 700); }
+        } else if (b.state === 'ground') {
+          if (t > b.next) {
+            const r = Math.random();
+            if (r < 0.5) b.peck = t + 280;
+            else if (r < 0.8) { const dx = rnd(-7, 7); b.x += dx; b.flip = dx > 0; }
+            else b.flip = !b.flip;
+            b.next = t + rnd(320, 1000);
+          }
+        } else if (b.state === 'out') {
+          b.x += b.vx * dt; b.h += b.vh * dt; b.vh += 160 * dt;
+          if (b.y - b.h < top - 60) b.state = 'gone';
+        }
+      }
+      // 길드원이 다가오면 그 근처 무리가 함께 날아오른다
+      const landed = st.birds.filter((b) => b.state === 'ground');
+      if (landed.length) {
+        for (const m of g.members.values()) {
+          if (m.fade < 1 || (m.atSpot && !m.path?.length)) continue; // 서 있는 사람 옆에는 내려앉아도 된다 · 걸어오면 날아간다
+          const hit = landed.find((b) => Math.hypot(b.gx - m.gx, b.gy - m.gy) < 1.1);
+          if (!hit) continue;
+          for (const b of landed) if (Math.hypot(b.gx - hit.gx, b.gy - hit.gy) < 1.8) scatter(b, b.x < m.x ? -1 : 1);
+          if (!st.spooked) { st.spooked = true; say(m, pickOne(['앗 미안!', '푸드덕!', '놀랐어?']), 2000); }
+          break;
+        }
+      }
+      // 착지하면 한마디 · 조금 뒤 한 명이 슬쩍 다가간다 · 끝나기 전엔 전부 날아간다
+      if (!st.landed && landed.length >= st.birds.length * 0.6) {
+        st.landed = true;
+        const c = st.focus() || st.c;
+        sayList(nearest(restMembers(), c, 3), ['비둘기다!', '구구구~', '빵 부스러기 줄까', '어디서 왔지?', '엄청 많다']);
+        if (st.room === 'garden') staffSay('garden', '씨앗 먹으면 안 돼~');
+        st.walkAt = t + 1800;
+      }
+      if (st.walkAt && t > st.walkAt && !st.walker) {
+        st.walker = true;
+        const c = st.focus();
+        const m = c && nearest(restMembers(), c, 1)[0];
+        if (m && Math.hypot(m.gx - c[0], m.gy - c[1]) < 12) {
+          const tl = ringTiles(W().roomOf(c[0], c[1])?.id || st.room, 1, c, 0, 1.2)[0];
+          if (tl) { sendSpot(st, m, placeSpot(st, m, tl[0], tl[1], c), 'idle'); say(m, '구구~ 이리 와', 2000); }
+        }
+      }
+      if (t > st.until - 2600) for (const b of st.birds) if (b.state === 'ground' || b.state === 'in') scatter(b);
+      if (st.birds.every((b) => b.state === 'gone') && t - st.t0 > 3000) st.until = Math.min(st.until, t + 300);
+    },
+    world(st, t, n) {
+      const g = G(), ctx = g.ctx, u = g.CS;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const flap = ['f1', 'f2', 'f3', 'f2'];
+      for (const b of st.birds) {
+        if (b.state === 'gone' || n < b.t0) continue;
+        // 그림자(높을수록 작고 옅게)
+        const k = Math.max(0, 1 - b.h / 260);
+        if (k > 0) { ctx.globalAlpha = 0.25 * k + 0.05; ctx.fillStyle = '#1e0f0a'; const sw = Math.max(2, Math.round(5 + 4 * k)); ctx.fillRect(Math.round(b.x) - sw * u / 2, Math.round(b.y) - u, sw * u, u); }
+        ctx.globalAlpha = 1;
+        let ic;
+        if (b.state === 'ground') ic = n < b.peck ? b.set.peck : b.set.stand;
+        else if (b.state === 'in' && b.h < 24) ic = b.set.f1; // 내려앉기 직전 날개 펴고 브레이크
+        else ic = b.set[flap[Math.floor(n / 85 + b.ph) % 4]];
+        const x0 = Math.round(b.x - Math.floor(ic.width / 2) * u), y0 = Math.round(b.y - b.h - ic.height * u);
+        if (b.flip) { ctx.save(); ctx.translate(x0 * 2 + ic.width * u, 0); ctx.scale(-1, 1); ctx.drawImage(ic, x0, y0, ic.width * u, ic.height * u); ctx.restore(); }
+        else ctx.drawImage(ic, x0, y0, ic.width * u, ic.height * u);
+      }
+      ctx.restore();
+    } });
+
+  // ── 정전: 화면이 꺼지고, 다들 멈춰 두리번, 손전등 몇 개, 불이 깜빡이며 돌아온다 ──
+  def('blackout', { cat: 'weather', w: 1.1, ms: 9000, can: calm,
+    start(st) {
+      st.focus = null;
+      const g = G();
+      st.lights = [];
+      for (const o of W().glows || []) { const [x, y] = W().toScreen(o.gx, o.gy, o.z || 0); st.lights.push({ x, y, r: o.r || 24 }); }
+      for (const l of P.yard()?.lamps || []) { const [x, y] = toS(l.gx, l.gy); st.lights.push({ x, y: y - 20 * g.CS, r: 40 }); }
+      const ms = allMembers().filter(still);
+      for (const m of ms) { force(st, m, 'idle'); st.forced.get(m.id).next = now() + rnd(300, 900); }
+      const rest = ms.filter((m) => m.status === 'rest');
+      st.torch = rest.filter((m) => traitOf(m) !== 'timid').sort(() => Math.random() - 0.5).slice(0, 3).map((m) => ({ m, ph: Math.random() * 6 }));
+      for (const m of rest.filter((m) => traitOf(m) === 'timid')) { head(st, m, IC2.bang, 3000); say(m, pickOne(['히익! 깜깜해!', '누, 누구 있어?', '무서워…']), 2600, 400); }
+      sayList(ms.filter((m) => traitOf(m) !== 'timid').slice(0, 4), ['앗 불 꺼졌다', '저장했어?!', '아무것도 안 보여', '손전등 켰다', '서버 괜찮아?!']);
+      staffSay('cafeteria', '냉장고 녹는다!');
+      banner({ kind: 'weather', icon: IC.bolt, head: '정전!', body: '길드가 깜깜해졌다 · 손전등 불빛만', ms: 7000 });
+    },
+    tick(st, dt, t) {
+      for (const r of st.forced.values()) if (r.anim && t > r.next) { r.m.flip = !r.m.flip; r.next = t + rnd(500, 1200); } // 두리번
+      if (!st.back && t > st.until - 1200) {
+        st.back = true;
+        const ms = [...st.forced.values()].map((r) => r.m);
+        unforceAll(st);
+        sayList(ms.slice(0, 3), ['불 들어왔다!', '휴, 살았다', '저장 안 한 사람?']);
+      }
+    },
+    world(st, t, n) {
+      const g = G(), cv = g.cv, z = g.cam.z, e = n - st.t0, T = st.until - st.t0;
+      // 어둠 세기: 처음 0.3초 깜빡 → 깜깜 → 끝나기 2.6초 전부터 깜빡깜빡 → 켜짐
+      let D = 0.9, on = false;
+      if (e < 320) D = Math.floor(e / 80) % 2 ? 0.9 : 0.15;
+      else if (e > T - 2600 && e < T - 1200) { const k = Math.floor((e - (T - 2600)) / 160); on = [1, 0, 0, 1, 0, 1, 1, 0, 1][k % 9] === 1; D = on ? 0.35 : 0.9; }
+      else if (e >= T - 1200) { D = Math.max(0, 0.3 * (1 - (e - (T - 1200)) / 600)); on = true; }
+      if (D <= 0.01) return;
+      if (!st.off || st.off.width !== cv.width || st.off.height !== cv.height) { st.off = document.createElement('canvas'); st.off.width = cv.width; st.off.height = cv.height; }
+      const o = st.off, x = o.getContext('2d');
+      x.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+      x.clearRect(0, 0, o.width, o.height);
+      x.fillStyle = `rgba(6,8,14,${D.toFixed(3)})`;
+      x.fillRect(0, 0, o.width, o.height);
+      x.globalCompositeOperation = 'destination-out';
+      const hole = (sx, sy, r, a = 1) => { for (const [f, al] of [[1, 0.3], [0.7, 0.6], [0.42, 1]]) { x.globalAlpha = al * a; x.beginPath(); x.arc(Math.round(sx), Math.round(sy), Math.max(1, Math.round(r * f)), 0, Math.PI * 2); x.fill(); } };
+      // 다들 희미하게(두리번거리는 게 보이게)
+      for (const m of g.members.values()) { if (m.fade < 0.5) continue; const p = g.screenOf(m.x, m.y - 12 * g.CS); hole(p.x, p.y, 16 * z, 0.45); }
+      // 깜빡이며 돌아오는 불: 조명 · 모니터 · 가로등
+      if (on) for (const l of st.lights) { const p = g.screenOf(l.x, l.y); hole(p.x, p.y, l.r * z * 1.4, 0.9); }
+      // 손전등: 도트 블록으로 찍은 빛 원뿔
+      const b = Math.max(2, Math.round(4 * z)), beams = [];
+      for (const q of st.torch) {
+        const m = q.m;
+        if (!g.members.has(m.id) || m.fade < 0.5) continue;
+        const dir = (m.flip ? Math.PI : 0) + Math.sin(n / 520 + q.ph) * 0.55 + 0.25;
+        const p = g.screenOf(m.x + (m.flip ? -5 : 5) * g.CS, m.y - 13 * g.CS);
+        const cx = Math.cos(dir), cy = Math.sin(dir) * 0.6, L = 120 * z;
+        const cells = [];
+        for (let d = 2 * b; d < L; d += b) {
+          const half = d * 0.38;
+          for (let s = -half; s <= half; s += b) cells.push([Math.floor((p.x + cx * d - cy * s) / b) * b, Math.floor((p.y + cy * d + cx * s) / b) * b, 1 - d / L]);
+        }
+        x.globalAlpha = 0.85;
+        for (const [X, Y] of cells) x.fillRect(X, Y, b, b);
+        beams.push(cells);
+      }
+      x.globalAlpha = 1;
+      x.globalCompositeOperation = 'source-over';
+      screen((ctx) => {
+        ctx.drawImage(o, 0, 0);
+        // 손전등 빛 색(따뜻한 노랑, 멀수록 옅게)
+        ctx.fillStyle = '#fff3a8';
+        for (const cells of beams) for (const [X, Y, k] of cells) { ctx.globalAlpha = 0.16 * k; ctx.fillRect(X, Y, b, b); }
+      });
+    },
+    end(st) { if (!st.back) sayList([...st.forced.values()].map((r) => r.m).slice(0, 2), ['불 들어왔다!', '휴, 살았다']); } });
+
+  // ── 지진: 화면이 흔들리고 천장에서 먼지, 다들 몸을 낮춘다(겁쟁이는 납작) ──
+  def('quake', { cat: 'weather', w: 1, ms: 7000, can: calm,
+    start(st) {
+      st.focus = null;
+      const g = G();
+      st.cv = g.cv; st.prevT = st.cv.style.transform || '';
+      st.offs.push(() => { st.cv.style.transform = st.prevT; });
+      const ms = allMembers().filter(still);
+      for (const m of ms) { const timid = traitOf(m) === 'timid'; force(st, m, timid ? 'sleep' : 'act'); head(st, m, IC2.bang, timid ? 5500 : 3500); }
+      const timid = ms.filter((m) => traitOf(m) === 'timid');
+      sayList(timid, ['으아아 무너진다!', '살려 줘!', '엄마아!'], 2600);
+      sayList(ms.filter((m) => !timid.includes(m) && m.status === 'rest').slice(0, 4), ['지진이다!', '책상 밑으로!', '모니터 잡아!', '흔들린다!']);
+      st.dust = W().rooms.filter((r) => r.id !== 'yard').flatMap((r) => tilesOf(r.id)).sort(() => Math.random() - 0.5).slice(0, 220);
+      for (const r of ['cafeteria', 'gym', 'bath', 'training']) if (Math.random() < 0.5) staffSay(r, pickOne(['다들 괜찮아요?!', '몸 낮춰요!', '가스 잠가!']));
+      P.sfx?.('hit');
+      banner({ kind: 'raid', icon: IC2.quake, head: '지진!', body: '길드 전체가 흔들린다 · 다들 몸을 낮춰', ms: 6000 });
+    },
+    tick(st, dt, t) {
+      const e = t - st.t0;
+      const amp = e < 3200 ? 6 : e < 4600 ? 2 : 0;
+      if (amp && (!st.nx || t > st.nx)) { st.nx = t + 45; st.cv.style.transform = `translate(${Math.round(rnd(-amp, amp))}px, ${Math.round(rnd(-amp, amp) * 0.6)}px)`; }
+      if (!amp && !st.still) { st.still = true; st.cv.style.transform = st.prevT; }
+      if (e < 4200 && st.dust.length) {
+        const k = Math.random() < dt * 40 ? (e < 3200 ? 2 : 1) : 0;
+        for (let i = 0; i < k; i++) { const [x, y] = pickOne(st.dust); emit(x + rnd(0, 1), y + rnd(0, 1), rnd(40, 60), ['#c9c1b0', '#a0703f', '#8d96a6', '#ece6da'], { s: Math.random() < 0.3 ? 4 : 2, vy: rnd(10, 40), vx: rnd(-6, 6), g: 220, life: 1.1, w: 10 }); }
+      }
+      if (e > 5000 && !st.after) {
+        st.after = true;
+        const ms = [...st.forced.values()].map((r) => r.m);
+        unforceAll(st);
+        sayList(ms.filter((m) => m.status === 'rest').slice(0, 3), ['멈췄다…', '휴, 다들 괜찮아?', '심장 떨어지는 줄']);
+      }
+    } });
+
+  // ── 쥐 소동: 식당을 쥐가 쏜살같이 가로지르고, 먹보부터 쫓아간다 ──
+  def('mouse', { cat: 'pets', w: 1.2, ms: 9000, can: () => calm() && !!firstRoom('cafeteria', 'lobby'),
+    start(st) {
+      const room = firstRoom('cafeteria', 'lobby');
+      const ts = tilesOf(room).filter(([x, y]) => W().walkable(x, y));
+      if (ts.length < 6) return false;
+      st.room = room;
+      const cx = ts.reduce((a, q) => a + q[0], 0) / ts.length, cy = ts.reduce((a, q) => a + q[1], 0) / ts.length;
+      const hole = ts.slice().sort((a, b) => Math.hypot(b[0] - cx, b[1] - cy) - Math.hypot(a[0] - cx, a[1] - cy))[0];
+      const way = [];
+      for (let i = 0; i < 6; i++) { const q = pickOne(ts); way.push([q[0] + 0.5 + rnd(-0.3, 0.3), q[1] + 0.5 + rnd(-0.3, 0.3)]); }
+      way.push([hole[0] + 0.5, hole[1] + 0.5]);
+      st.way = way; st.wi = 1; st.pos = way[0].slice(); st.hole = way[way.length - 1];
+      prop(st, st.hole[0], st.hole[1] - 0.05, IC2.hole);
+      st.mouse = prop(st, st.pos[0], st.pos[1], null, (a, t, n) => { if (!st.inHole) blit(MOUSE[Math.floor(n / 70) % 2], a.x, a.y, G().CS, 1, st.mflip); });
+      st.focus = () => st.pos;
+      // 먹보 먼저, 그다음 가까운 순으로 셋
+      const rest = restMembers();
+      const glut = rest.filter((m) => traitOf(m) === 'glutton');
+      st.chasers = [...new Set([...nearest(glut, st.pos, 2), ...nearest(rest, st.pos, 3)])].slice(0, 3);
+      st.resend = 0;
+      for (const m of st.chasers) say(m, traitOf(m) === 'glutton' ? pickOne(['내 간식 노리지 마!', '거기 서!']) : pickOne(['쥐다!', '잡아라!', '으악 발 밑!']), 2200, rnd(100, 600));
+      const cat = pets().find((p) => /tabby|tux|cat/.test(p.kind));
+      if (cat) try { G().pets?.tap?.(cat.name || cat.id); } catch {}
+      staffSay('cafeteria', '쥐다! 음식 덮어요!'); staffReact('cafeteria');
+      banner({ kind: 'pet', icon: MOUSE[0], iconScale: 3, head: '쥐 소동', body: `${roomName(room)}에 쥐가 나타났다 · 다들 잡아라`, ms: 7000 });
+    },
+    tick(st, dt, t) {
+      const g = G();
+      if (!st.inHole) {
+        if (t > st.until - 3000) st.wi = st.way.length - 1; // 끝나기 전엔 구멍으로
+        const w = st.way[st.wi], dx = w[0] - st.pos[0], dy = w[1] - st.pos[1], d = Math.hypot(dx, dy), sp = 4.2 * dt;
+        if (d <= sp) { st.pos = w.slice(); if (st.wi >= st.way.length - 1) { st.inHole = true; pop(st.mouse.x, st.mouse.y - 20, '쏙!', '#ffffff'); sayList(st.chasers.filter((m) => g.members.has(m.id)).slice(0, 2), ['놓쳤다…', '구멍으로 쏙 들어갔어', '다음엔 잡는다']); st.until = Math.min(st.until, t + 2200); } else st.wi++; }
+        else { st.pos[0] += (dx / d) * sp; st.pos[1] += (dy / d) * sp; }
+        const a = st.mouse; a.gx = st.pos[0]; a.gy = st.pos[1]; [a.x, a.y] = toS(a.gx, a.gy);
+        if (Math.abs(dx - dy) > 0.01) st.mflip = dx - dy < 0;
+        if (Math.random() < dt * 10) emit(st.pos[0], st.pos[1], 1, ['rgba(201,193,176,A)'], { s: 2, life: 0.4, g: 0, vy: -10, w: 3 });
+      }
+      // 쫓는 사람들은 쥐가 있는 칸으로 계속 다시 간다
+      if (!st.inHole && t > st.resend) {
+        st.resend = t + 1100;
+        const taken = [];
+        for (const m of st.chasers) {
+          if (!g.members.has(m.id) || m.status !== 'rest' || m.leaving) continue;
+          const tl = ringTiles(st.room, 1, st.pos, 0, 1.6, taken)[0];
+          if (!tl) continue;
+          taken.push(tl);
+          const e = st.gang.find((q) => q.m === m);
+          sendSpot(st, m, placeSpot(st, m, tl[0], tl[1], st.pos, '_' + Math.floor(t / 1100)), 'act', e);
+        }
+      }
+    } });
+
+  // ── 와이파이 끊김: 사무실이 손을 번쩍, 한 명이 공유기를 껐다 켠다 ──
+  const OFFICES = ['gpt', 'claude', 'gemini'];
+  def('wifi', { cat: 'office', w: 1.3, ms: 9000, can: () => calm() && OFFICES.some(hasRoom),
+    start(st) {
+      const offs = OFFICES.filter(hasRoom), cnt = {};
+      for (const m of allMembers()) { const r = roomAt(m); if (offs.includes(r)) cnt[r] = (cnt[r] || 0) + 1; }
+      const room = offs.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0))[0];
+      const c = centerTile(room, 1.5);
+      if (!c) return false;
+      st.room = room; st.c = [c[0] + 0.5, c[1] + 0.5];
+      st.router = prop(st, st.c[0], st.c[1], IC2.router, (a, t, n) => {
+        const ctx = G().ctx, u = G().CS, x0 = Math.round(a.x - 5 * u), y0 = Math.round(a.y - 2 * u);
+        const lit = st.fixed ? '#5fae4a' : Math.floor(n / 220) % 2 ? '#e8574a' : '#5b6170';
+        ctx.fillStyle = lit;
+        for (const i of [2, 4, 6]) ctx.fillRect(x0 + i * u, y0, u, u);
+      });
+      const ms = allMembers().filter((m) => offs.includes(roomAt(m)));
+      for (const m of ms) { head(st, m, IC2.nosig, 4200); if (still(m)) force(st, m, 'cheer'); }
+      sayList(ms.slice(0, 5), ['와이파이 끊겼다!', '응답이 안 와!', '토큰 날아간다…', '핫스팟 켜 줘!', '재시도… 재시도…']);
+      const fixer = nearest(restMembers(), st.c, 1)[0];
+      if (fixer) { const tl = ringTiles(room, 1, st.c, 0.8, 1.6)[0]; if (tl) { sendSpot(st, fixer, placeSpot(st, fixer, tl[0], tl[1], st.c), 'act'); say(fixer, '내가 재부팅할게', 2200, 900); } }
+      st.fixer = fixer;
+      banner({ kind: 'office', icon: IC2.nosig, iconScale: 3, head: '와이파이 끊김', body: `${roomName(room)} 공유기가 먹통 · 누가 껐다 켜 줘`, ms: 7000 });
+    },
+    tick(st, dt, t) {
+      const e = t - st.t0;
+      if (e > 3600 && !st.down) { st.down = true; unforceAll(st); }
+      if (!st.fixed && (e > 6400 || (e > 4200 && hereList(st).length))) {
+        st.fixed = true;
+        for (const id of [...st.heads.keys()]) st.heads.delete(id);
+        const g = G();
+        for (let i = 0; i < 12; i++) g.spawn({ x: st.router.x + rnd(-12, 12), y: st.router.y - 14 * g.CS + rnd(-6, 6), vx: rnd(-20, 20), vy: rnd(-40, -10), g: 0, life: 0.9, max: 0.9, c: pickOne(['#5fae4a', '#fff3a8']), s: 2 });
+        pop(st.router.x, st.router.y - 30, '연결됨', '#5fae4a');
+        const f = st.fixer && G().members.has(st.fixer.id) ? st.fixer : null;
+        if (f) say(f, '껐다 켰더니 된다!', 2400);
+        for (const q of st.gang) q.cheerUntil = t + 1500;
+        sayList(allMembers().filter((m) => OFFICES.includes(roomAt(m)) && m !== f).slice(0, 3), ['살았다!', '다시 돌아간다', '역시 재부팅']);
+      }
+    },
+    world(st, t, n) {
+      if (st.fixed || Math.floor(n / 300) % 3 === 2) return;
+      const u = G().CS;
+      blit(IC2.nosig, st.router.x, st.router.y - 12 * u, 2 * u);
+    } });
+
+  // ── 수도관 터짐: 온천 배관에서 물줄기가 솟고 웅덩이가 번진다 ──
+  def('pipeBurst', { cat: 'office', w: 1, ms: 8000, can: () => calm() && hasRoom('bath'),
+    start(st) {
+      const c = centerTile('bath', 2);
+      if (!c) return false;
+      st.c = [c[0] + 0.5, c[1] + 0.5];
+      st.pr = 0;
+      prop(st, st.c[0], st.c[1] - 0.02, null, (a) => {
+        const ctx = G().ctx, u = G().CS;
+        ctx.save(); ctx.globalAlpha = 0.6;
+        flatBlob(ctx, a.x, a.y, Math.round(4 + 22 * st.pr), u, '#4aa3d9');
+        ctx.globalAlpha = 0.5;
+        flatBlob(ctx, a.x - 3 * u, a.y - u, Math.round(2 + 9 * st.pr), u, '#9fd6ff');
+        ctx.restore();
+      });
+      st.valve = prop(st, st.c[0], st.c[1], IC2.valve);
+      const inBath = allMembers().filter((m) => roomAt(m) === 'bath');
+      for (const m of inBath) if (still(m)) force(st, m, 'cheer');
+      sayList(inBath.slice(0, 4), ['앗 차가워!', '물난리다!', '수건 줘!']);
+      for (const m of inBath.filter((m) => traitOf(m) === 'neat')) say(m, '옷 다 젖는다!!', 2400, 300);
+      const fixer = nearest(restMembers().filter((m) => !inBath.includes(m)), st.c, 1)[0] || nearest(restMembers(), st.c, 1)[0];
+      if (fixer) { const tl = ringTiles('bath', 1, st.c, 0.8, 1.8)[0]; if (tl) sendSpot(st, fixer, placeSpot(st, fixer, tl[0], tl[1], st.c), 'act'); }
+      st.fixer = fixer;
+      staffSay('bath', '밸브 잠가요!'); staffReact('bath');
+      banner({ kind: 'weather', icon: IC2.drop, iconScale: 3, head: '수도관 터짐', body: '온천 배관에서 물이 뿜어져 나온다', ms: 6500 });
+    },
+    tick(st, dt, t) {
+      const g = G(), e = t - st.t0;
+      st.pr = Math.min(1, e / 5000);
+      if (!st.fixed) {
+        const k = Math.round(dt * 60);
+        for (let i = 0; i < k; i++) g.spawn({ x: st.valve.x + rnd(-2, 2), y: st.valve.y - 7 * g.CS, vx: rnd(-80, 80), vy: rnd(-230, -140), g: 460, life: 0.9, max: 0.9, c: pickOne(['#9fd6ff', '#ffffff', '#4aa3d9']), s: Math.random() < 0.3 ? 4 : 2 });
+        if (e > 5600) {
+          st.fixed = true;
+          unforceAll(st);
+          const f = st.fixer && g.members.has(st.fixer.id) ? st.fixer : null;
+          if (f) { say(f, '잠갔다!', 2200); sparkleM(f, 10, ['#9fd6ff', '#ffffff']); }
+          pop(st.valve.x, st.valve.y - 30, '꽉 잠금', '#9fd6ff');
+          staffSay('bath', '휴, 바닥은 제가 닦을게요');
+        }
+      }
+    } });
+
+  // ── 유성우(밤): 별똥별이 쏟아지고 다들 소원을 빈다 ──
+  def('meteor', { cat: 'weather', w: 1.2, ms: 9000, can: () => calm() && P.isNight(),
+    start(st) {
+      st.focus = null;
+      st.met = []; st.next = 0;
+      const ms = allMembers().filter((m) => m.status === 'rest' && still(m));
+      for (const m of ms.slice(0, 6)) { force(st, m, 'cheer'); }
+      sayList(ms.slice(0, 4), ['별똥별이다!', '소원 빌어!', '하나 더 떨어진다', '우와 진짜 많다']);
+      const out = nearest(restMembers().filter((m) => !st.forced.has(m.id)), (frontYard(0, 2, 1)[0] || [0, 0]), 2);
+      const tiles = frontYard(1, 4, out.length);
+      gather(st, out, tiles, 'cheer', null);
+      banner({ kind: 'weather', icon: IC2.star, iconScale: 3, head: '유성우', body: '밤하늘에 별똥별이 쏟아진다 · 소원을 빌자', ms: 8000 });
+    },
+    tick(st, dt, t) {
+      if (t > st.next && t < st.until - 1500) { st.next = t + rnd(140, 420); st.met.push({ x: rnd(0.15, 1.15), y: rnd(-0.05, 0.4), t0: t, life: rnd(550, 900), len: Math.floor(rnd(8, 16)) }); }
+      st.met = st.met.filter((o) => t - o.t0 < o.life);
+    },
+    world(st, t, n) {
+      tint(st, n, '#0c1830', 0.2);
+      screen((ctx, w, h, u) => {
+        const b = 2 * u, k = fadeK(st, n, 600, 900);
+        for (const o of st.met) {
+          const f = (n - o.t0) / o.life, hx = o.x * w - f * w * 0.45, hy = o.y * h + f * w * 0.25;
+          for (let i = 0; i < o.len; i++) {
+            ctx.globalAlpha = k * (1 - i / o.len) * (1 - Math.max(0, f - 0.7) / 0.3);
+            ctx.fillStyle = i < 2 ? '#ffffff' : i < 5 ? '#fff3a8' : '#f2c14e';
+            ctx.fillRect(Math.round((hx + i * b * 1.6) / b) * b, Math.round((hy - i * b * 0.9) / b) * b, b, b);
+          }
+        }
+      });
+    } });
+
+  // ── 비행선 그림자: 커다란 그림자가 길드 위를 천천히 지나간다 ──
+  def('airship', { cat: 'weather', w: 1, ms: 9000, can: () => calm() && !P.isNight(),
+    start(st) {
+      st.focus = null;
+      const v = view();
+      st.y = v.y0 + (v.y1 - v.y0) * rnd(0.4, 0.62);
+      st.x0 = v.x0 - 420; st.x1 = v.x1 + 420;
+      st.waved = new Set();
+      banner({ kind: 'weather', icon: IC2.ship, iconScale: 2, head: '비행선이 지나간다', body: '커다란 그림자가 길드 위를 덮는다', ms: 8000 });
+    },
+    tick(st, dt, t) {
+      const f = Math.min(1, (t - st.t0) / (st.until - st.t0));
+      st.x = st.x0 + (st.x1 - st.x0) * f;
+      // 그림자 아래를 지나는 길드원은 올려다보며 손을 흔든다
+      for (const m of G().members.values()) {
+        if (st.waved.has(m.id) || m.fade < 1) continue;
+        if (Math.abs(m.x - st.x) < 220 && Math.abs(m.y - st.y) < 130) {
+          st.waved.add(m.id);
+          if (still(m)) { force(st, m, 'cheer'); setTimeout(() => { if (cur === st) unforce(st, m); }, 2200); }
+          if (Math.random() < 0.6) say(m, pickOne(['우와 크다!', '안녕~!', '어디 가는 걸까', '해가 가려졌다']), 2000);
+        }
+      }
+    },
+    world(st, t, n) {
+      if (st.x === undefined) return;
+      const g = G(), ctx = g.ctx, u = 2 * g.CS, k = fadeK(st, n, 600, 600);
+      ctx.save();
+      ctx.globalAlpha = 0.3 * k;
+      flatBlob(ctx, st.x, st.y, 52, u, '#0a1020');
+      ctx.fillRect(Math.round(st.x) - 64 * u, Math.round(st.y) - 6 * u, 14 * u, 4 * u); // 꼬리 날개 그림자
+      ctx.fillRect(Math.round(st.x) - 62 * u, Math.round(st.y) + 3 * u, 10 * u, 3 * u);
+      ctx.restore();
+      // 하늘(화면 위쪽)에 비행선 본체
+      const p = g.screenOf(st.x, st.y);
+      screen((sctx, w, h, su) => {
+        const ic = IC2.ship, s = 4 * su;
+        sctx.globalAlpha = k;
+        const X = Math.round((p.x - ic.width * s / 2) / su) * su, Y = Math.round(h * 0.07 / su) * su;
+        sctx.drawImage(ic, X, Y, ic.width * s, ic.height * s);
+        sctx.fillStyle = '#2a2420';
+        if (Math.floor(n / 90) % 2) sctx.fillRect(X + ic.width * s, Y + 2 * s, s, 4 * s); else sctx.fillRect(X + ic.width * s - s, Y + 3 * s, 3 * s, s); // 프로펠러
+      });
+    } });
+
+  // ── 감사관 방문: 서류철 든 감사관이 로비를 가로지르고, 다들 바쁜 척 ──
+  def('inspector', { cat: 'office', w: 1.1, ms: 10000, can: () => calm() && hasRoom('lobby'),
+    start(st) {
+      const gd = W().gateDoor, inn = gd?.to || gd?.inn;
+      const lob = tilesOf('lobby').filter(([x, y]) => W().walkable(x, y));
+      if (lob.length < 6) return false;
+      const s = inn && W().walkable(inn[0], inn[1]) ? inn : pickOne(lob);
+      let path = null;
+      for (const q of lob.slice().sort((a, b) => Math.hypot(b[0] - s[0], b[1] - s[1]) - Math.hypot(a[0] - s[0], a[1] - s[1]))) {
+        const p = W().findPath(s[0], s[1], q[0], q[1]);
+        if (p && p.length >= 5 && p.length <= 14) { path = p; break; }
+      }
+      if (!path) return false;
+      st.path = path.map(([x, y]) => [x + 0.5, y + 0.5]); st.pi = 1; st.pos = st.path[0].slice();
+      st.npc = prop(st, st.pos[0], st.pos[1], null, (a, t, n) => {
+        const moving = st.pi < st.path.length, u = G().CS;
+        const al = Math.min(1, (n - st.t0) / 500, (st.until - n) / 600);
+        blit(INSP[moving ? Math.floor(n / 220) % 2 : 0], a.x, a.y, u, Math.max(0, al), st.nflip);
+      });
+      st.focus = () => st.pos;
+      st.busy = new Set(); st.checkAt = st.t0 + 1500;
+      banner({ kind: 'office', icon: IC2.clip, iconScale: 3, head: '감사관 방문', body: '서류철 든 감사관이 둘러본다 · 다들 바쁜 척!', ms: 8000 });
+    },
+    tick(st, dt, t) {
+      if (st.pi < st.path.length) {
+        const w = st.path[st.pi], dx = w[0] - st.pos[0], dy = w[1] - st.pos[1], d = Math.hypot(dx, dy), sp = 1.5 * dt;
+        if (d <= sp) { st.pos = w.slice(); st.pi++; } else { st.pos[0] += (dx / d) * sp; st.pos[1] += (dy / d) * sp; }
+        if (Math.abs(dx - dy) > 0.01) st.nflip = dx - dy < 0;
+        const a = st.npc; a.gx = st.pos[0]; a.gy = st.pos[1]; [a.x, a.y] = toS(a.gx, a.gy);
+      }
+      // 가까운 길드원은 갑자기 바쁜 척
+      for (const m of G().members.values()) {
+        if (st.busy.has(m.id) || m.status !== 'rest' || Math.hypot(m.gx - st.pos[0], m.gy - st.pos[1]) > 5.5 || !still(m)) continue;
+        st.busy.add(m.id);
+        force(st, m, 'act');
+        head(st, m, IC2.sweat, 3500);
+        if (st.busy.size <= 4) say(m, pickOne(['일하는 척!', '바쁘다 바빠', '서류 어디 갔지', '네! 열심히 합니다!', '(진지한 표정)']), 2200, rnd(0, 400));
+      }
+      if (t > st.checkAt && t < st.until - 1500) { st.checkAt = t + rnd(1400, 2000); pop(st.npc.x, st.npc.y - 60, pickOne(['체크', '흠…', '메모']), '#ffffff'); }
+      if (!st.ok && t > st.until - 1800) { st.ok = true; pop(st.npc.x, st.npc.y - 66, '이상 무!', '#5fae4a'); const ms = [...st.forced.values()].map((r) => r.m); unforceAll(st); sayList(ms.slice(0, 2), ['휴…', '갔다!', '들킬 뻔했다']); }
+    } });
+
+  // ── 나비 떼(낮): 정원에 나비가 몰려와 맴돌다 떠난다 ──
+  def('butterflies', { cat: 'pets', w: 1, ms: 8000, can: () => calm() && !P.isNight() && !!firstRoom('garden', 'yard'),
+    start(st) {
+      const room = firstRoom('garden', 'yard');
+      const ts = room === 'garden' ? tilesOf(room) : frontYard(1, 5, 12);
+      if (ts.length < 3) return false;
+      const c = room === 'garden' ? centerTile(room, 0.5) : ts[0];
+      st.c = [c[0] + 0.5, c[1] + 0.5];
+      st.flies = Array.from({ length: 11 }, () => { const q = pickOne(ts); const [x, y] = toS(q[0] + 0.5, q[1] + 0.5); return { x, y, ph: Math.random() * 6, r: rnd(10, 26), sp: rnd(1.4, 2.6), h: rnd(16, 44), set: pickOne(BUTTER), side: Math.random() < 0.5 ? -1 : 1, d: rnd(0, 500) }; });
+      const ms = allMembers().filter((m) => roomAt(m) === room && still(m));
+      for (const m of ms) force(st, m, 'cheer');
+      sayList(ms.slice(0, 3).concat(nearest(restMembers().filter((m) => !ms.includes(m)), st.c, 1)), ['나비다!', '잡아 볼까', '봄이 왔나 봐', '노란 나비!']);
+      if (room === 'garden') staffSay('garden', '꽃가루 옮겨 줘서 고마워~');
+      banner({ kind: 'pet', icon: BUTTER[0].open, iconScale: 4, head: '나비 떼', body: `${roomName(room)}에 나비가 가득 날아든다`, ms: 7000 });
+    },
+    tick(st, dt, t) { if (!st.calm && t > st.until - 2200) { st.calm = true; unforceAll(st); } },
+    world(st, t, n) {
+      const g = G(), ctx = g.ctx, u = g.CS, e = n - st.t0, T = st.until - st.t0;
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      for (const f of st.flies) {
+        const a = f.ph + (n / 1000) * f.sp;
+        const inK = Math.max(0, 1 - (e - f.d) / 1500), outK = Math.max(0, (e - (T - 1800)) / 1800);
+        if (e < f.d) continue;
+        const X = f.x + Math.cos(a) * f.r + f.side * (inK * inK * 260 + outK * outK * 200);
+        const Y = f.y + Math.sin(a * 1.3) * f.r * 0.5 - f.h - inK * inK * 220 - outK * outK * 320 - Math.abs(Math.sin(n / 160 + f.ph)) * 3 * u;
+        const ic = Math.floor(n / 110 + f.ph) % 2 ? f.set.open : f.set.shut;
+        ctx.globalAlpha = 1;
+        ctx.drawImage(ic, Math.round(X - 3 * u), Math.round(Y), ic.width * u, ic.height * u);
+      }
+      ctx.restore();
+    } });
+
+  // ── 택배 폭탄: 로비에 상자가 우르르 떨어져 쌓이고, 다들 하나씩 들고 간다 ──
+  def('parcels', { cat: 'economy', w: 1, ms: 9000, can: () => calm() && hasRoom('lobby'),
+    start(st) {
+      const c = centerTile('lobby', 1.5);
+      if (!c) return false;
+      st.c = [c[0] + 0.5, c[1] + 0.5];
+      const SLOT = [[-1.5, 0], [-0.5, 0], [0.5, 0], [1.5, 0], [-1, 1], [0, 1], [1, 1], [-0.5, 2], [0.5, 2]];
+      const top = view().y0;
+      st.boxes = SLOT.map(([sx, lv], i) => ({ sx, lv, t0: st.t0 + i * 230 + rnd(0, 80), taken: false, landed: false }));
+      st.pile = prop(st, st.c[0], st.c[1], null, (a, t, n) => {
+        const u = G().CS, H0 = Math.max(200, a.y - top + 40);
+        for (const b of st.boxes) {
+          if (b.taken || n < b.t0) continue;
+          const f = (n - b.t0) / 480;
+          let off = 0;
+          if (f < 1) off = H0 * (1 - f * f);
+          else if (f < 1.35) off = Math.sin(((f - 1) / 0.35) * Math.PI) * 3 * u;
+          if (f >= 1 && !b.landed) { b.landed = true; emit(st.c[0], st.c[1], b.lv * 7, ['rgba(201,193,176,A)'], { n: 3, s: 3, life: 0.5, g: 0, vy: -12, w: 14 }); }
+          blitIcon(IC.box, a.x + b.sx * 9 * u, a.y - b.lv * 7 * u - off, u, 1, b.lv === 0 && f >= 1);
+        }
+      });
+      const list = nearest(restMembers(), st.c, 3);
+      gather(st, list, ringTiles('lobby', list.length, st.c, 1.2, 2.6), 'act', st.c);
+      st.takeAt = 0;
+      sayList(nearest(restMembers(), st.c, 3), ['택배 왔다!', '누가 이렇게 시켰어?', '내 키보드다!', '이거 다 뭐야']);
+      banner({ kind: 'shop', icon: IC.box, iconScale: 3, head: '택배 폭탄', body: '로비에 택배가 한가득 쏟아졌다 · 하나씩 나르자', ms: 8000 });
+    },
+    tick(st, dt, t) {
+      const e = t - st.t0;
+      // 도착한 사람이 맨 위 상자부터 하나씩 머리에 이고 간다
+      if (e > 2600 && t > st.takeAt) {
+        const who = hereList(st).find((q) => !st.heads.has(q.m.id));
+        const b = st.boxes.filter((q) => q.landed && !q.taken).sort((x, y) => y.lv - x.lv)[0];
+        if (who && b) {
+          b.taken = true; st.takeAt = t + 500;
+          head(st, who.m, IC.box);
+          popM(who.m, '+1', '#ffffff');
+          if (Math.random() < 0.6) say(who.m, pickOne(['무겁다…', '영차!', '이건 내 거']), 1800);
+        }
+      }
+      // 마지막: 남은 상자는 한꺼번에 정리
+      if (!st.swept && e > (st.until - st.t0) - 1600) {
+        st.swept = true;
+        for (const b of st.boxes) if (!b.taken && b.landed) { b.taken = true; emit(st.c[0] + b.sx * 0.3, st.c[1], b.lv * 7 + 4, ['rgba(201,193,176,A)', 'rgba(236,230,218,A)'], { n: 3, s: 3, life: 0.6, g: 0, vy: -20, w: 10 }); }
+        pop(st.pile.x, st.pile.y - 40, '정리 끝!', '#f2c14e');
+      }
+    } });
+
+  // ── 불꽃놀이(밤): 마당에서 폭죽이 솟아 하늘에서 터진다 ──
+  def('fireworks', { cat: 'weather', w: 1.2, ms: 9000, can: () => calm() && P.isNight() && hasRoom('yard'),
+    start(st) {
+      const pads = frontYard(2, 6, 3);
+      if (!pads.length) return false;
+      st.pads = pads.map(([x, y]) => [x + 0.5, y + 0.5]);
+      st.c = st.pads[0];
+      st.rk = []; st.bursts = []; st.next = st.t0 + 400;
+      const list = nearest(restMembers(), st.c, 4);
+      gather(st, list, frontYard(0.5, 2.5, list.length), 'cheer', st.c);
+      const ms = allMembers().filter((m) => m.status === 'rest' && still(m) && !list.includes(m)).slice(0, 4);
+      for (const m of ms) force(st, m, 'cheer');
+      sayList(list.concat(ms).slice(0, 4), ['불꽃놀이다!', '우와아', '하나 더!', '예쁘다…']);
+      banner({ kind: 'bday', icon: IC2.rocket, iconScale: 3, head: '불꽃놀이', body: '밤하늘에 불꽃이 펑펑 터진다', ms: 8000 });
+    },
+    tick(st, dt, t) {
+      const g = G();
+      if (t > st.next && t < st.until - 2200) {
+        st.next = t + rnd(450, 850);
+        const [gx, gy] = pickOne(st.pads), [x, y] = toS(gx, gy);
+        st.rk.push({ x: x + rnd(-10, 10), y, h: 0, vh: rnd(420, 520), peak: rnd(260, 380), col: pickOne(['#f2c14e', '#e8574a', '#5fae4a', '#4aa3d9', '#e88a3a']) });
+        P.sfx?.('pop');
+      }
+      for (const r of st.rk) {
+        r.h += r.vh * dt;
+        if (Math.random() < 0.7) g.spawn({ x: r.x + rnd(-1, 1), y: r.y - r.h + 6, vx: 0, vy: 20, g: 40, life: 0.35, max: 0.35, c: '#fff3a8', s: 2 });
+        if (r.h >= r.peak) {
+          r.done = true;
+          st.bursts.push({ x: r.x, y: r.y - r.h, t0: t, R: rnd(80, 120), col: r.col, rays: Math.floor(rnd(14, 20)), ph: Math.random() });
+        }
+      }
+      st.rk = st.rk.filter((r) => !r.done);
+      st.bursts = st.bursts.filter((b) => t - b.t0 < 1400);
+      if (!st.calm && t > st.until - 1500) { st.calm = true; unforceAll(st); }
+    },
+    world(st, t, n) {
+      tint(st, n, '#0c1830', 0.14);
+      const g = G(), ctx = g.ctx, u = g.CS;
+      ctx.save();
+      // 터진 불꽃: 굵은 도트 빛줄기가 퍼지며 처지고 사라진다
+      const B = 2 * u;
+      for (const b of st.bursts) {
+        const f = (n - b.t0) / 1400;
+        if (f < 0 || f > 1) continue;
+        const ease = 1 - (1 - Math.min(1, f * 1.6)) ** 3, droop = f * f * 40;
+        for (let i = 0; i < b.rays; i++) {
+          const a = ((i + b.ph) / b.rays) * Math.PI * 2;
+          for (let j = 0; j < 4; j++) {
+            const rr = b.R * ease - j * B * 1.5;
+            if (rr <= 0) continue;
+            ctx.globalAlpha = (1 - f) * (1 - j * 0.22);
+            ctx.fillStyle = j === 0 && f < 0.5 ? '#ffffff' : j < 2 ? b.col : '#fff3a8';
+            ctx.fillRect(Math.round((b.x + Math.cos(a) * rr) / B) * B, Math.round((b.y + Math.sin(a) * rr * 0.85 + droop) / B) * B, B, B);
+          }
+        }
+        if (f < 0.12) { ctx.globalAlpha = 1 - f / 0.12; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(b.x) - 2 * B, Math.round(b.y) - 2 * B, 4 * B, 4 * B); }
+      }
+      ctx.globalAlpha = 1;
+      for (const r of st.rk) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(r.x) - u, Math.round(r.y - r.h) - 2 * u, 2 * u, 4 * u); ctx.fillStyle = r.col; ctx.fillRect(Math.round(r.x) - u, Math.round(r.y - r.h) + 2 * u, 2 * u, 2 * u); }
+      ctx.restore();
+    } });
+
   // ── 진행 ──
+  const LABEL = { birthday: '생일', invasion: '몬스터 습격', bonus: '풍년 광맥', merchant: '떠돌이 상인', boss: '보스 출현', nightraid: '밤의 습격', migration: '몬스터 대이동', goldSlime: '황금 슬라임', wolfPack: '늑대 무리' };
+  function focusOf(st) {
+    let f;
+    try { f = typeof st.focus === 'function' ? st.focus() : st.focus !== undefined ? st.focus : st.c || null; } catch { f = null; }
+    if (!f) return null;
+    const gx = Array.isArray(f) ? f[0] : f.gx, gy = Array.isArray(f) ? f[1] : f.gy;
+    return Number.isFinite(gx) && Number.isFinite(gy) ? { gx: Math.round(gx * 100) / 100, gy: Math.round(gy * 100) / 100 } : null;
+  }
   let cur = null, nextAt = 0;
   const recent = [];
   const hist = P.loadJSON(HIST_KEY, {});
   const can = (n) => { try { return !EV[n].can || !!EV[n].can(); } catch { return false; } };
   function cleanup(st) {
     releaseAll(st);
+    unforceAll(st);
+    for (const f of st.offs.splice(0)) { try { f(); } catch {} }
     for (const a of st.props) G().ACTORS.delete(a);
     st.props = [];
     st.heads.clear();
@@ -907,7 +1598,7 @@ export function createEvents(P) {
     cur = null;
     try { st.def.end?.(st); } catch (err) { console.error('이벤트 정리 오류', st.name, err); }
     cleanup(st);
-    nextAt = now() + (P.FAST ? rnd(3000, 5000) : rnd(120000, 240000));
+    nextAt = now() + (P.FAST ? rnd(3000, 5000) : rnd(45000, 70000)); // 대략 1분에 한 번(끝난 뒤부터 잰다)
     return true;
   }
   function fire(name, arg) {
@@ -915,8 +1606,9 @@ export function createEvents(P) {
     if (!d || !G()?.WORLD) return false;
     if (cur) stop();
     const t = now();
-    const ms = P.FAST ? Math.min(d.ms, Math.max(14000, d.minMs || 0)) : d.ms;
-    const st = { name, def: d, t0: t, until: t + ms, gang: [], props: [], heads: new Map(), parts: [] };
+    // 짧고 굵게: 몬스터 이벤트 말고는 15초를 넘기지 않는다(minMs가 있으면 그만큼)
+    const ms = P.FAST ? Math.min(d.ms, Math.max(14000, d.minMs || 0)) : d.cat === 'monsters' ? d.ms : Math.min(d.ms, Math.max(15000, d.minMs || 0));
+    const st = { name, def: d, t0: t, until: t + ms, gang: [], props: [], heads: new Map(), parts: [], forced: new Map(), offs: [], label: null };
     cur = st;
     let ok;
     try { ok = d.start(st, arg); } catch (err) { console.error('이벤트 오류', name, err); ok = false; }
@@ -940,8 +1632,11 @@ export function createEvents(P) {
     }
     if (!g.members.size || t < nextAt) return;
     const night = P.isNight();
-    const pool = Object.keys(EV).filter((n) => !recent.includes(n) && can(n));
-    const name = P.weighted(pool, (n) => (EV[n].w ?? 1) * (n === 'invasion' && night ? 2 : 1) * (EV[n].night ? (night ? 2.5 : 0.4) : 1));
+    let pool = Object.keys(EV).filter((n) => !recent.includes(n) && can(n));
+    if (!pool.length) pool = Object.keys(EV).filter((n) => n !== recent[recent.length - 1] && can(n));
+    // 최근에 본 이벤트는 덜, 한 번도 못 본 이벤트는 더 자주
+    const fresh = (n) => { const h = hist[n]; if (!h?.last) return 1.8; return Math.max(0.35, Math.min(1.6, (Date.now() - h.last) / (20 * 60e3))); };
+    const name = P.weighted(pool, (n) => (EV[n].w ?? 1) * fresh(n) * (n === 'invasion' && night ? 2 : 1) * (EV[n].night ? (night ? 2.5 : 0.4) : 1));
     if (!name || !fire(name)) nextAt = t + (P.FAST ? 2000 : 20000);
   }
   function drawWorld(t, n) {
@@ -966,7 +1661,7 @@ export function createEvents(P) {
   }
   function drawUI(t, n) { try { cur?.def.ui?.(cur, t, n); } catch (err) { console.error(err); } }
   return {
-    begin: (t) => { nextAt = t + (P.FAST ? 5000 : rnd(40000, 60000)); },
+    begin: (t) => { nextAt = t + (P.FAST ? 5000 : rnd(20000, 35000)); },
     update: (dt, t) => update(dt, t),
     drawWorld, drawUI,
     fire, stop,
@@ -978,7 +1673,8 @@ export function createEvents(P) {
     },
     names: () => Object.keys(EV),
     history: () => JSON.parse(JSON.stringify(hist)),
-    active: () => (cur ? { name: cur.name, cat: cur.def.cat, leftMs: Math.round(cur.until - now()), gang: cur.gang.length, props: cur.props.length } : null),
+    // focus = 지금 볼 곳(격자 {gx, gy}, 움직일 수 있음 · 화면 전체 효과면 null), label = 알림 제목
+    active: () => (cur ? { name: cur.name, cat: cur.def.cat, leftMs: Math.round(cur.until - now()), gang: cur.gang.length, props: cur.props.length, focus: focusOf(cur), label: cur.label || LABEL[cur.name] || null, held: [...cur.forced.keys(), ...cur.gang.map((e) => e.m.id)] } : null),
     nextIn: () => Math.round(nextAt - now())
   };
 }

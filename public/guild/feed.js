@@ -7,6 +7,7 @@ const G = () => window.GUILD;
 const KEY_DIR = 'guild.feed.director';
 const MAX_KEEP = 120, MAX_SHOW = 50;
 const TICK_HOLD = 4000, VISIT_GAP = 20000, USER_QUIET = 15000;
+const DIR_MAX_Z = 2; // 관전 카메라가 스스로 당기는 최대 배율(습격·보스 포함)
 const MAP_W = 1440, MAP_H = 830;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -106,7 +107,7 @@ function buildUI() {
       <ol class="gf-list" aria-live="off"></ol>
     </div>
     <div class="gf-bar plate">
-      <button type="button" class="gf-tick" aria-label="활동 로그 펼치기"><span class="gf-empty">길드가 조용해요</span></button>
+      <button type="button" class="gf-tick" aria-label="활동 로그 펼치기"><span class="gf-empty">본부가 조용해요</span></button>
       <button type="button" class="gf-tog" aria-label="활동 로그 펼치기/접기" aria-expanded="false"></button>
     </div>`;
   stage.appendChild(root);
@@ -198,7 +199,12 @@ function layout() {
     const right = Math.max(12, W - (pr.width > 4 ? pr.left : W) + 14);
     const room = W - left - right;
     if (room >= 360) { root.style.left = left + 'px'; root.style.right = right + 'px'; root.style.bottom = '12px'; }
-    else { root.style.left = '12px'; root.style.right = right + 'px'; root.style.bottom = Math.round((sh?.getBoundingClientRect().height || 44) + 24) + 'px'; }
+    else {
+      // 왼쪽 아래 광석·금화 계수기와 겹치지 않게 그 오른쪽에서 시작한다
+      const ph = document.querySelector('.play-hud'), phr = ph ? ph.getBoundingClientRect() : null;
+      const l2 = phr && phr.width ? Math.round(phr.right + 8) : 12;
+      root.style.left = l2 + 'px'; root.style.right = right + 'px'; root.style.bottom = Math.round((sh?.getBoundingClientRect().height || 44) + 24) + 'px';
+    }
   }
   // 모바일에서 명부 시트가 열려 있으면 숨긴다(서로 겹치지 않게)
   const sheetOpen = mob && panel && !panel.classList.contains('closed');
@@ -285,8 +291,12 @@ function driveCamera(dt, now) {
     const s = D.saved;
     if (!s) { D.mode = 'idle'; return; }
     tx = s.x; ty = s.y; tz = s.z;
-    if (Math.hypot(tx - c.x, ty - c.y) < 0.8 && Math.abs(tz - c.z) < 0.02) { c.x = tx; c.y = ty; c.z = tz; c.userZoomed = s.uz; D.mode = 'idle'; D.saved = null; syncLabel(); return; }
+    // 화면 경계에 막혀 원래 자리에 못 닿는 경우가 있다: 거의 안 움직이면 거기서 복귀 끝
+    const stuck = D.retPrev && Math.hypot(c.x - D.retPrev.x, c.y - D.retPrev.y) < 0.05 && Math.abs(tz - c.z) < 0.02;
+    D.retPrev = { x: c.x, y: c.y };
+    if (stuck || (Math.hypot(tx - c.x, ty - c.y) < 0.8 && Math.abs(tz - c.z) < 0.02)) { if (!stuck) { c.x = tx; c.y = ty; } c.z = tz; c.userZoomed = s.uz; D.mode = 'idle'; D.saved = null; D.retPrev = null; syncLabel(); return; }
   } else {
+    D.retPrev = null;
     const f = D.followFn?.();
     if (D.mode === 'follow') {
       const wf = waveFocus();
@@ -298,14 +308,15 @@ function driveCamera(dt, now) {
         tx = focusSmooth.x; ty = focusSmooth.y;
         const u = usable();
         const zf = Math.min((u.w * dpr) / focusSmooth.w, (u.h * dpr) / focusSmooth.h);
-        const zi = Math.max(1, Math.floor(Math.min(zf / dpr, focusSmooth.boss ? 3 : 2.5))) * dpr;
-        tz = Math.max(D.saved ? D.saved.z : c.z, zi);
+        const zi = Math.max(1, Math.floor(Math.min(zf / dpr, DIR_MAX_Z))) * dpr; // 너무 당기지 않게: 무리가 다 들어오는 정수 배율, 최대 DIR_MAX_Z
+        tz = Math.max(zi, D.saved ? D.saved.z : 0); // 사용자가 원래 더 크게 보고 있었으면 그 배율 유지
       } else { tx = c.x; ty = c.y; }
       if (D.endAt && now > D.endAt) { D.mode = 'return'; D.followFn = null; focusSmooth = null; return; }
     } else {
       if (!f) { D.mode = D.saved ? 'return' : 'idle'; return; }
       tx = f.x; ty = f.y;
-      tz = Math.max(c.z, Math.round(2 * dpr));
+      // 둘러보기: 확대하지 않고 지금 배율 그대로 옮겨 가기만. 직접 누른 항목(goto)만 2배까지
+      tz = c.z;
       if (D.mode === 'goto' && c.z < 2 * dpr * 0.99) tz = Math.round(2 * dpr);
       if (now > D.until) { D.mode = D.saved ? 'return' : 'idle'; D.followFn = null; if (D.mode === 'idle') D.saved = null; return; }
     }
@@ -383,12 +394,33 @@ function onState(roster) {
 
 let wasWave = false, lastWave = null, waveStartAt = 0, bossSeen = false, killsPrev = null, killAcc = null, killAt = 0;
 let guestPrev = new Map(), guestInit = false;
+let evCamAt = 0, evCamDone = true;
 let phasePrev = null, evPrev = null, socPrev = new Set(), trainPrev = new Map(), pollAt = 0, trainAt = 0, bossBoot = 0;
-const EV_LABEL = { birthday: '길드 생일', invasion: '대침공', bonus: '보너스 타임', merchant: '떠돌이 상인', rain: '비', boss: '보스 습격', wolfPack: '늑대 무리', goldSlime: '황금 슬라임', migration: '몬스터 이동' };
+const EV_LABEL = { birthday: '팀 생일', invasion: '대침공', bonus: '보너스 타임', merchant: '떠돌이 상인', rain: '비', boss: '보스 습격', wolfPack: '늑대 무리', goldSlime: '황금 슬라임', migration: '몬스터 이동' };
 const speciesName = (k) => { try { return G().play.species().find((s) => s.key === k)?.name || k; } catch { return k; } };
 function lobbyCenter() {
   const W = G().WORLD, r = W?.rooms?.find((q) => q.id === 'lobby');
   return r ? { gx: (r.x0 + r.x1) / 2, gy: (r.y0 + r.y1) / 2 } : null;
+}
+// 아무 일도 없을 때: AMBIENT_GAP마다 길드원 한 명이나 방 하나를 천천히 비췄다가 돌아온다(배율은 그대로)
+const AMBIENT_GAP = 22000;
+let ambientLast = null;
+function ambientVisit(now) {
+  const g = G(), D = director;
+  if (!enabled || D.mode !== 'idle' || userRecent(now) || g.play?.waveActive?.()) return;
+  if (now < 10000 || now - Math.max(D.lastVisit, lastUser) < AMBIENT_GAP) return;
+  let fn = null;
+  const ms = [...(g.members?.values?.() || [])].filter((m) => Number.isFinite(m.x) && m.id !== ambientLast);
+  const rooms = (g.WORLD?.rooms || []).filter((r) => r.id !== ambientLast && r.id !== 'gate');
+  if (ms.length && (Math.random() < 0.6 || !rooms.length)) {
+    const m = ms[(Math.random() * ms.length) | 0]; ambientLast = m.id;
+    fn = locFn({ memberId: m.id });
+  } else if (rooms.length) {
+    const r = rooms[(Math.random() * rooms.length) | 0]; ambientLast = r.id;
+    fn = locFn({ gx: (r.x0 + r.x1) / 2, gy: (r.y0 + r.y1) / 2 });
+  }
+  if (fn) D.visit(now, fn, rnd(5000, 7000));
+  else D.lastVisit = now;
 }
 function observe(now) {
   const g = G(), P = g.play;
@@ -429,13 +461,28 @@ function observe(now) {
     const evName = ev?.name || null;
     if (evName !== evPrev) {
       if (evName && !String(evName).match(/^(wave|invasion)$/)) {
-        const loc = lobbyCenter();
-        const e = push({ text: `이벤트: ${EV_LABEL[evName] || evName}`, kind: 'event', ...(loc || {}) });
-        if (e && loc && enabled && !P.waveActive() && director.mode === 'idle' && !userRecent(now) && now - director.lastVisit > VISIT_GAP) director.visit(now, locFn(e), 5000);
+        const f = ev.focus, loc = f && Number.isFinite(f.gx) ? { gx: f.gx, gy: f.gy } : lobbyCenter();
+        push({ text: `이벤트: ${ev.label || EV_LABEL[evName] || evName}`, kind: 'event', ...(loc || {}) });
+        evCamAt = now; evCamDone = false;
       }
       evPrev = evName;
     }
+    // 이벤트가 벌어지는 곳(focus)을 비추고 끝날 때까지(최대 10초) 머문다 — 넋 놓고 보게. focus가 없으면(화면 전체 효과) 넓게 둔다
+    if (evName && !evCamDone && !String(evName).match(/^(wave|invasion)$/) && now - evCamAt < 4000) {
+      const f = ev.focus;
+      if (f && Number.isFinite(f.gx) && enabled && !P.waveActive() && (director.mode === 'idle' || director.mode === 'visit') && !userRecent(now)) {
+        evCamDone = true;
+        const fn = () => {
+          const a = G().play?.activeEvent?.(), q = a?.focus && Number.isFinite(a.focus.gx) ? a.focus : f;
+          const [x, y] = G().WORLD.toScreen(q.gx, q.gy); return { x, y };
+        };
+        const hold = Math.max(4000, Math.min(10000, (ev.leftMs || 7000) - 300));
+        if (director.mode === 'visit') { director.followFn = fn; director.until = now + hold; director.lastVisit = now; } // 구경 중이면 돌아갈 자리는 그대로 두고 이벤트로 바로 넘어간다
+        else director.visit(now, fn, hold);
+      }
+    }
   }
+  ambientVisit(now);
   if (now < pollAt) return;
   pollAt = now + 400;
   // 손님
@@ -501,7 +548,7 @@ function startCheer(now) {
   const g = G();
   if (cheer || !g.WORLD) return;
   const crew = [...g.members.values()].filter((m) => idle(m, now)).slice(0, 8);
-  if (!crew.length) { push({ text: '습격을 막아냈지만 환호할 여유가 있는 길드원이 없습니다', kind: 'react' }); return; }
+  if (!crew.length) { push({ text: '습격을 막아냈지만 환호할 여유가 있는 팀원이 없습니다', kind: 'react' }); return; }
   const tiles = lobbyTiles();
   if (!tiles.length) return;
   const id = ++cheerSeq;

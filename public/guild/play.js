@@ -602,6 +602,7 @@ function spawnFromQueue(now) {
   else if (wave.yard && yard()) { sp = { ...wave.sp, gx: wave.sp.tx + 0.5 + rnd(-0.25, 0.25), gy: wave.sp.ty + 0.5 + rnd(-0.25, 0.25) }; opts.gather = true; }
   else sp = spawnPoint();
   const mon = addMonster(it.kind, sp, opts);
+  wave.lastSpawn = now;
   if (mon && wave.inside) { mon.fade = 0.3; mon.kt = now; }
   wave.nextSpawn = now + (wave.inside ? 350 : wave.yard ? (it.pack ? 220 : 500 + Math.random() * 500) : 1400 + Math.random() * 900);
   renderHud();
@@ -1427,7 +1428,7 @@ function rallyAtGate(now, count) {
     const gin = GATE_IN();
     for (const m of g.members.values()) {
       if (!canDefend(m)) continue;
-      const pri = (m.spot?.act === 'guard' ? 0 : m.status === 'rest' ? 10 : 30) - Math.min(8, gearLv(m) * 2); // 장비 좋은 길드원 먼저
+      const pri = (m.spot?.act === 'guard' ? 0 : m.status === 'rest' ? 10 : 30) - Math.min(8, gearLv(m) * 2) - (g.traits?.raidBonus?.(m) || 0); // 장비 좋은 길드원 먼저
       const d = pri + Math.hypot(m.gx - gin[0], m.gy - gin[1]);
       if (!best || d < best.d) best = { m, d };
     }
@@ -1457,7 +1458,7 @@ function recruitDefenders(now) {
       const restBonus = m.status === 'rest' ? 0 : 6; // 확인 대기·오류 길드원은 마지막에
       for (const mon of alive) {
         // 아직 동굴 길 깊숙이 있는 몬스터는 길드 안 몬스터보다 덜 급하다
-        const d = Math.hypot(m.gx - mon.gx, m.gy - mon.gy) + restBonus + (mon.state === 'enter' ? 4 : 0) - Math.min(8, gearLv(m) * 2) - (behOf(mon) === 'healer' ? 3 : 0); // 치유하는 나무정령 먼저
+        const d = Math.hypot(m.gx - mon.gx, m.gy - mon.gy) + restBonus + (mon.state === 'enter' ? 4 : 0) - Math.min(8, gearLv(m) * 2) - (behOf(mon) === 'healer' ? 3 : 0) - (g.traits?.raidBonus?.(m) || 0); // 치유하는 나무정령 먼저(성격: 호전적은 앞장, 겁쟁이는 뒤로)
         if (!best || d < best.d) best = { m, mon, d };
       }
     }
@@ -1743,6 +1744,26 @@ function drawBugPlates(nowMs) {
     if (mon.fade < 0.3) continue;
     const b = monBounds(mon, t);
     const p = g.screenOf((b.x0 + b.x1) / 2, b.y0);
+    // 눈에 띄게: 발밑 경고 링(맥박) + 스프라이트 모서리 괄호(깜빡임). 전부 정수 픽셀
+    {
+      const fp = g.screenOf(mon.x, mon.y), pulse = Math.floor(nowMs / 140) % 6;
+      const col = mon.weak ? '#ffd36b' : (Math.floor(nowMs / 280) % 2 ? '#ff4a3a' : '#ffb04a');
+      ctx.globalAlpha = Math.max(0, Math.min(1, mon.fade));
+      const rx = (14 + (pulse < 3 ? pulse : 6 - pulse) * 2) * u, ry = Math.round(rx / 2);
+      const cx = Math.round(fp.x), cy = Math.round(fp.y);
+      const dot = (px, py, c) => { ctx.fillStyle = c; ctx.fillRect(px, py, u, u); };
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2, px = cx + Math.round(Math.cos(a) * rx / u) * u, py = cy + Math.round(Math.sin(a) * ry / u) * u;
+        dot(px + u, py + u, INK); dot(px, py, col);
+      }
+      const bw = Math.round((b.x1 - b.x0) / u) * u, bx0 = Math.round(p.x - bw / 2 - 3 * u), bx1 = bx0 + bw + 6 * u;
+      const by0 = Math.round(g.screenOf(0, b.y0).y - 2 * u), by1 = Math.round(fp.y + 2 * u), L = 4 * u;
+      const off = (Math.floor(nowMs / 200) % 2) * u;
+      for (const [x, y, sx, sy] of [[bx0 - off, by0 - off, 1, 1], [bx1 + off, by0 - off, -1, 1], [bx0 - off, by1 + off, 1, -1], [bx1 + off, by1 + off, -1, -1]]) {
+        ctx.fillStyle = INK; ctx.fillRect(sx > 0 ? x - u : x - L, sy > 0 ? y - u : y - u + 0, L + u, 3 * u); ctx.fillRect(sx > 0 ? x - u : x - u, sy > 0 ? y - u : y - L, 3 * u, L + u);
+        ctx.fillStyle = col; ctx.fillRect(sx > 0 ? x : x - L + u, y, L, u); ctx.fillRect(x, sy > 0 ? y : y - L + u, u, L);
+      }
+    }
     const label = mon.weak ? `약화 ${mon.bugShort}` : `BUG ${mon.bugShort}`;
     const tw = Math.ceil(ctx.measureText(label).width), pad = 3 * u, h = 13 * u, w = tw + pad * 2;
     const x = Math.round(p.x - w / 2), y = Math.round(p.y - h - 14 * u);
@@ -2214,7 +2235,7 @@ function updateInjury(dt, now) {
     m.holdUntil = now + 600000;
     m.forceAnim = 'sleep';
     m.nextChat = now + 1e9;
-    e.hp = Math.min(e.max, e.hp + (e.max / (INJ_MS / 1000)) * dt * (now < (e.boostUntil || 0) ? 3 : 1));
+    e.hp = Math.min(e.max, e.hp + (e.max / (INJ_MS / 1000)) * dt * (now < (e.boostUntil || 0) ? 3 : 1) * (g.traits?.healMul?.(m) || 1));
     if (now > e.nextFx) { e.nextFx = now + 1400 + Math.random() * 600; plusFx(m.x + rnd(-4, 4), m.y - 12 * g.CS); }
     if (now >= e.until) healDone(m, e, now);
   }
@@ -2306,6 +2327,99 @@ function updateNightRaid(now) {
   if (wave) { raidCtl.at = now + 3000; return; } // 다른 습격이 끝나면
   raidCtl.done = true;
   if (!EV.fire('nightraid')) nightRaid();
+}
+
+// ── 습격 경보: 밤의 습격 약 60초 전부터 카운트다운 · 붉은 경광등 · 길드원 외침 ──
+const WARN_MS = INJ_FAST ? 15000 : 60000;
+const raidWarn = { active: false, left: 0, at: 0, fake: 0, said: new Set(), el: null, sec: -1 };
+const WARN_SAY = ['곧 습격이다!', '밤이 온다, 준비해!', '무기 챙겨!', '정문 지켜!', '또 오겠지…', '다들 제자리로!'];
+function warnDom() {
+  if (raidWarn.el) return raidWarn.el;
+  const el = document.createElement('div');
+  el.id = 'raidWarn'; el.hidden = true;
+  (document.getElementById('stage') || document.body).appendChild(el);
+  return (raidWarn.el = el);
+}
+function warnShout(now, n) {
+  const ms = [...G().members.values()].filter((m) => !m.leaving && !m.held && !injAway(m));
+  for (let i = 0; i < n && ms.length; i++) {
+    const m = ms.splice(Math.floor(Math.random() * ms.length), 1)[0];
+    m.chatter = { text: pickOne(WARN_SAY), until: now + 2600 }; m.nextChat = now + 9000;
+  }
+}
+function updateRaidWarn(now) {
+  const g = G(), W = raidWarn;
+  let left = 0;
+  if (W.fake) { left = W.fake - now; if (left <= 0) { W.fake = 0; left = 0; } }
+  else {
+    const dn = g.daynight;
+    try { if (dn?.nextChangeAt && !dn.isNight()) { const nx = dn.nextChangeAt(); if (nx) left = nx - Date.now(); } } catch { left = 0; }
+    if (left > WARN_MS || left <= 0 || wave) left = 0;
+  }
+  const on = left > 0 && monstersReady && g.members.size > 0;
+  if (!on) {
+    if (W.active) { W.active = false; W.left = 0; W.said.clear(); if (W.el) W.el.hidden = true; document.body.classList.remove('raidwarn-on'); }
+    return;
+  }
+  W.left = left;
+  const el = warnDom();
+  const total = W.fake ? Math.max(left, W.total || left) : WARN_MS;
+  if (!W.active) {
+    W.active = true; W.at = now; W.said.clear(); W.sec = -1; W.total = W.fake ? left : WARN_MS;
+    el.hidden = false; document.body.classList.add('raidwarn-on');
+    sfx('eventStart');
+    warnShout(now, 3);
+    feedPush({ text: `습격 경보: ${Math.ceil(left / 1000)}초 뒤 밤의 습격`, kind: 'error', notable: true });
+    W.said.add('start');
+  }
+  const frac = left / (W.total || total);
+  for (const [key, f, n] of [['half', 0.5, 2], ['last', 0.17, 3]]) {
+    if (frac <= f && !W.said.has(key)) { W.said.add(key); warnShout(now, n); feedPush({ text: `습격까지 ${Math.ceil(left / 1000)}초`, kind: 'error' }); }
+  }
+  const sec = Math.ceil(left / 1000);
+  if (sec !== W.sec) {
+    W.sec = sec;
+    const mm = Math.floor(sec / 60), ss = String(sec % 60).padStart(2, '0');
+    el.className = 'on';
+    el.innerHTML = `<div class="plate pev k-raid"><span class="pev-ico">${ICON.slime ? iconImgTag(ICON.slime, 2) : ''}</span>
+      <div class="pev-txt"><b>습격 경보! <span class="rw-t">${mm}:${ss}</span></b><span>곧 밤의 습격 · 정문으로 몬스터가 몰려온다</span></div></div>`;
+  }
+}
+// 붉은 경광등: 정문 앞과 가로등 위에서 번쩍 + 화면 가장자리 붉은 띠
+function drawRaidWarn(nowMs) {
+  const W = raidWarn;
+  if (!W.active) return;
+  const g = G(), ctx = g.ctx, u = Math.max(1, Math.round(g.dpr));
+  const flash = Math.floor(nowMs / 250) % 2;
+  const urgent = W.left < (W.total || WARN_MS) * 0.17;
+  const spots = [];
+  const Y = yard();
+  try { const o = GATE_OUT(); if (o) spots.push(g.WORLD.toScreen(o[0] + 0.5, o[1] + 0.5)); } catch {}
+  if (Y) for (const l of Y.lamps) spots.push(g.WORLD.toScreen(l.gx, l.gy));
+  spots.forEach((s, i) => {
+    const p = g.screenOf(s[0], s[1]);
+    const cx = Math.round(p.x), cy = Math.round(p.y);
+    const on = (flash + i) % 2 === 0 || urgent;
+    const top = cy - (i === 0 ? 34 : 40) * u; // 경광등 높이
+    ctx.fillStyle = INK; ctx.fillRect(cx - 3 * u, top - 4 * u, 6 * u, 6 * u); ctx.fillRect(cx - 4 * u, top + 2 * u, 8 * u, 2 * u);
+    ctx.fillStyle = on ? '#ff4a3a' : '#7a2a22'; ctx.fillRect(cx - 2 * u, top - 3 * u, 4 * u, 4 * u);
+    if (on) {
+      ctx.fillStyle = '#ffd0c8'; ctx.fillRect(cx - u, top - 3 * u, u, u);
+      ctx.globalAlpha = 0.55; ctx.fillStyle = '#ff4a3a';
+      ctx.fillRect(cx - 6 * u, top - u, 2 * u, u); ctx.fillRect(cx + 4 * u, top - u, 2 * u, u); ctx.fillRect(cx - u, top - 7 * u, u, 2 * u);
+      ctx.globalAlpha = 1;
+      if (i === 0) { // 정문 앞 바닥 경고 링
+        ctx.fillStyle = '#ff4a3a';
+        for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2; ctx.fillRect(cx + Math.round(Math.cos(a) * 18) * u, cy + Math.round(Math.sin(a) * 9) * u, u, u); }
+      }
+    }
+  });
+  if (flash || urgent) {
+    const w = g.cv.width, h = g.cv.height, b = 3 * u;
+    ctx.globalAlpha = urgent ? 0.8 : 0.5; ctx.fillStyle = '#c0301f';
+    ctx.fillRect(0, 0, w, b); ctx.fillRect(0, h - b, w, b); ctx.fillRect(0, 0, b, h); ctx.fillRect(w - b, 0, b, h);
+    ctx.globalAlpha = 1;
+  }
 }
 
 // ── 보스 등장 컷인 ──────────────────────────────────────────────────
@@ -2962,10 +3076,10 @@ function buildDom() {
   if (!hud) {
     hud = document.createElement('div');
     hud.className = 'plate play-hud';
-    hud.innerHTML = `<span class="pc pc-ore" title="길드가 캔 광석">${iconImgTag(ICON.ore, 2)}<b>0</b></span>
-      <span class="pc pc-coin" title="길드 금화">${iconImgTag(ICON.coin, 2)}<b>0</b></span>
+    hud.innerHTML = `<span class="pc pc-ore" title="팀이 캔 광석">${iconImgTag(ICON.ore, 2)}<b>0</b></span>
+      <span class="pc pc-coin" title="팀 금화">${iconImgTag(ICON.coin, 2)}<b>0</b></span>
       <span class="pc pc-mon" hidden title="남은 몬스터">${iconImgTag(ICON.pick, 2)}<b>0</b></span>`;
-    stage.appendChild(hud);
+    (stage.querySelector('.hud-top') || stage).appendChild(hud);
   }
   if (!evBox) {
     evBox = document.createElement('div');
@@ -2991,15 +3105,19 @@ function renderHud(bump) {
   for (const b of evBox?.querySelectorAll('button[data-trade]') || []) b.disabled = !(b._en ? b._en() : bank.ore >= TRADE.ore);
 }
 const isMobile = () => matchMedia('(max-width: 760px)').matches;
+// 팝업 윗줄 분류 글자
+const PEV_TAG = { weather: '날씨', office: '사무실 소식', bday: '축하', ore: '광산 소식', raid: '긴급', win: '경사', calm: '소식', shop: '상점', pet: '펫 소식' };
 function banner({ kind, icon, iconScale = 3, head, body, ms = 6000, button }) {
   if (!evBox) buildDom();
   const mob = isMobile();
   if (mob) iconScale = Math.max(1, Math.min(iconScale, icon && icon.width > 12 ? 1 : 2)); // 휴대폰: 아이콘 작게
   const el = document.createElement('div');
   el.className = `plate pev k-${kind}`;
+  el.style.setProperty('--pev-ms', ms + 'ms');
   el.innerHTML = `<span class="pev-ico">${icon ? iconImgTag(icon, iconScale) : ''}</span>
-    <div class="pev-txt"><b>${esc(head)}</b><span>${esc(body)}</span></div>
-    ${button ? `<button type="button" class="btn-ink" data-trade="1">${esc(button.label)}</button>` : ''}`;
+    <div class="pev-txt"><i class="pev-tag">${esc(PEV_TAG[kind] || '이벤트')}</i><b>${esc(head)}</b><span>${esc(body)}</span></div>
+    ${button ? `<button type="button" class="btn-ink" data-trade="1">${esc(button.label)}</button>` : ''}
+    <i class="pev-bar" aria-hidden="true"></i>`;
   if (button) {
     const b = el.querySelector('button');
     b._en = button.enabled;
@@ -3011,13 +3129,15 @@ function banner({ kind, icon, iconScale = 3, head, body, ms = 6000, button }) {
   if (mob) setTimeout(() => el.classList.add('slim'), 2500); // 휴대폰: 2.5초 뒤 제목만 남긴 얇은 띠
   while (evBox.children.length > 2) evBox.lastElementChild.remove();
   document.body.classList.add('pev-on');
-  let done = false;
+  // 시간이 다 되면 스르르 사라진다. 마우스를 올리면 멈췄다가 떼면 남은 시간만큼 더 보인다
+  let done = false, left = ms, startAt = performance.now(), timer = setTimeout(close, ms);
+  el.addEventListener('mouseenter', () => { if (done) return; clearTimeout(timer); left -= performance.now() - startAt; el.classList.add('hold'); });
+  el.addEventListener('mouseleave', () => { if (done) return; startAt = performance.now(); timer = setTimeout(close, Math.max(800, left)); el.classList.remove('hold'); });
   function close() {
-    if (done) return; done = true;
+    if (done) return; done = true; clearTimeout(timer);
     el.classList.add('out');
-    setTimeout(() => { el.remove(); if (!evBox.children.length) document.body.classList.remove('pev-on'); }, 300);
+    setTimeout(() => { el.remove(); if (!evBox.children.length) document.body.classList.remove('pev-on'); }, 600);
   }
-  setTimeout(close, ms);
   return el;
 }
 
@@ -3149,9 +3269,13 @@ const plugin = {
       // 다 모이면 잠깐 숨 고르고 하나씩 정문으로 행진(무리는 붙어서)
       if (wave.yard && !wave.marchAt && !wave.queue.length) {
         const gath = waveMons().filter((m) => m.state === 'gather');
-        if (gath.every((m) => m.fade >= 1 && !m.path.length)) {
+        // 유령은 흐려진 동안 fade가 1 아래로 눌려 있다 → 다 모였는지 볼 때 fade·phase는 무시하고, 길이 남았는지만 본다
+        const ready = gath.every((m) => !m.path.length && (m.fade >= 0.95 || behOf(m) === 'phase'));
+        // 안전장치: 마지막 소환 뒤 6초가 지나면 무조건 행진
+        const stale = nowMs - (wave.lastSpawn || wave.started) > 6000;
+        if (ready || stale) {
           if (!wave.readyAt) wave.readyAt = nowMs;
-          if (nowMs - wave.readyAt > 1200) {
+          if (stale || nowMs - wave.readyAt > 1200) {
             wave.marchAt = nowMs;
             let at = nowMs, prev = null;
             for (const m of gath) { if (prev) at += m.pack && m.pack === prev.pack ? 250 : 700; m.marchAt = at; prev = m; }
@@ -3173,6 +3297,7 @@ const plugin = {
     updateInjury(dt, nowMs);
     updateTend(nowMs);
     updateNightRaid(nowMs);
+    updateRaidWarn(nowMs);
     updateBugs(dt, nowMs);
     updateClouds(dt, nowMs);
     updateShots(dt, nowMs);
@@ -3194,6 +3319,7 @@ const plugin = {
     g.ctx.imageSmoothingEnabled = false;
     drawHpBars(t);
     drawInjuryUI(nowMs);
+    drawRaidWarn(nowMs);
     drawBugPlates(nowMs);
     drawMonSays(nowMs);
     drawOuch(nowMs);
@@ -3223,7 +3349,7 @@ function expose() {
   g.play = {
     startWave: (n) => startWave(n),
     // 이벤트: GUILD.play.event('rain') · eventNames · eventLog() (localStorage 'guild.events')
-    event: (name, arg) => (name === 'bug' ? bugTest(false) : EV.fire(name, arg)), // 'bug' = 일하는 길드원 한 명의 책상에 버그 소환(시험용)
+    event: (name, arg) => (name === 'bug' ? bugTest(false) : name === 'warn' ? (raidWarn.fake = performance.now() + (Number(arg) || 20000), true) : EV.fire(name, arg)), // 'bug' = 일하는 길드원 한 명의 책상에 버그 소환(시험용)
     bugs: () => bugs().map((x) => ({ name: x.bugName, hp: x.hp, max: x.max, weak: x.weak, owner: x.owner, state: x.state, fighters: [...defenders.values()].filter((d) => d.mon === x).length })),
     bugRecover: () => bugTest(true),
     eventNames: EV.names(),
@@ -3269,6 +3395,7 @@ function expose() {
     },
     hurt: (m, n = 99) => { const x = typeof m === 'string' ? G().members.get(m) : m; if (!x) return false; injure(x, n); return true; }, // 시험용
     nightRaid,
+    get raidWarn() { return { active: raidWarn.active, leftMs: Math.round(raidWarn.left), fake: !!raidWarn.fake }; },
     cutin: () => !!cutin
   };
 }

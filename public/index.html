@@ -3,35 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>모험가 길드 본부</title>
+  <title>플렉서스 본부</title>
   <link rel="preload" href="/assets/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/guild/guild.css">
 </head>
 <body>
   <main id="stage">
-    <canvas id="world" aria-label="모험가 길드 본부 지도"></canvas>
+    <canvas id="world" aria-label="플렉서스 본부 지도"></canvas>
 
     <header class="hud-top">
-      <div class="plate guild-plate">
+      <div class="plate guild-plate tape">
         <div class="crest" aria-hidden="true"></div>
         <div>
-          <h1>모험가 길드 본부</h1>
+          <h1>플렉서스 본부</h1>
           <p id="clock">--월 --일 --:--</p>
         </div>
       </div>
       <div class="counters">
-        <div class="plate counter" title="지금 의뢰를 수행 중인 길드원">
+        <div class="plate counter" title="지금 의뢰를 수행 중인 팀원">
           <span class="ico ico-work" aria-hidden="true"></span>
-          <span class="label">의뢰 수행 중</span><b id="cWork">0</b>
+          <span class="label">근무</span><b id="cWork">0</b>
         </div>
-        <div class="plate counter alert" title="확인이 필요한 길드원">
+        <div class="plate counter alert" title="확인이 필요한 팀원">
           <span class="ico ico-alert" aria-hidden="true"></span>
-          <span class="label">확인 필요</span><b id="cWait">0</b>
+          <span class="label">확인</span><b id="cWait">0</b>
         </div>
         <div class="plate counter" title="오늘 끝낸 의뢰">
           <span class="ico ico-done" aria-hidden="true"></span>
-          <span class="label">오늘 완료</span><b id="cDone">0</b>
+          <span class="label">완료</span><b id="cDone">0</b>
         </div>
       </div>
     </header>
@@ -48,23 +48,34 @@
       <div class="plate conn" id="conn"><i></i><span>연결 중…</span></div>
     </div>
 
+    <div id="ledgerScrim" class="ledger-scrim" hidden></div>
     <aside id="panel" class="panel">
-      <button id="panelToggle" class="panel-tab" type="button" aria-expanded="true">길드원 <b id="memberCount">0</b></button>
+      <button id="panelToggle" class="panel-tab" type="button" aria-expanded="true"><span id="ledgerTabFaces" class="tab-faces" aria-hidden="true"></span>팀 명부 <b id="memberCount">0</b></button>
+      <!-- 데스크톱 접기 손잡이·접힌 띠: hud.js가 상태(펼침/좁게/숨김)를 붙이고 localStorage 'guild.hud.ledger'에 기억한다 -->
+      <button id="ledgerHandle" class="ledger-handle" type="button" aria-controls="panel" aria-expanded="true" title="팀 명부 접기"><span class="lh-ico" aria-hidden="true"></span></button>
+      <div id="ledgerStrip" class="ledger-strip" aria-label="팀 명부(접힘)"></div>
       <div class="panel-body">
         <div class="panel-head">
-          <h2>길드원</h2>
-          <div class="filters" role="tablist">
-            <button type="button" data-filter="all" class="on">전체</button>
-            <button type="button" data-filter="busy">근무</button>
-            <button type="button" data-filter="rest">휴식</button>
+          <div class="title-row">
+            <h2>팀 명부</h2><span id="bookCount"></span>
+            <div class="filters" role="tablist">
+              <button type="button" data-filter="all" class="on">전체</button>
+              <button type="button" data-filter="busy">근무</button>
+              <button type="button" data-filter="rest">휴식</button>
+            </div>
+            <button id="ledgerFold" class="ledger-fold" type="button" aria-label="팀 명부 접기" title="접기"><span class="lh-ico" aria-hidden="true"></span></button>
           </div>
+          <div id="projects" class="projects" aria-label="진행 중인 프로젝트"></div>
         </div>
         <ul id="members" class="members"></ul>
       </div>
     </aside>
 
-    <div id="loading" class="loading">길드 본부로 가는 중…</div>
+    <div id="loading" class="loading">주사위 굴리는 중…</div>
   </main>
   <script type="module" src="/guild/guild.js"></script>
+  <link rel="stylesheet" href="/guild/theme-a.css">
+  <link rel="stylesheet" href="/guild/ui-trim.css">
+  <link rel="stylesheet" href="/guild/team-book.css">
 </body>
 </html>

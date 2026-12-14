@@ -1,4 +1,4 @@
-// 파티 명부 접기 플러그인. guild.js는 고치지 않고 window.GUILD와 화면 DOM만 쓴다.
+// 팀 명부 접기 플러그인. guild.js는 고치지 않고 window.GUILD와 화면 DOM만 쓴다.
 // 데스크톱: 펼침 · 좁게(얼굴 띠) · 숨김 + 도트 손잡이. 모바일: 기본 접힘, 아래 시트로 열림(바깥 누르기·Esc로 닫힘).
 // localStorage 'guild.hud.ledger' = 'open' | 'mini' | 'hidden' (데스크톱 마지막 상태)
 const G = () => window.GUILD;
@@ -75,12 +75,12 @@ function applyLedger() {
   document.body.classList.toggle('ledger-mini', mini); document.body.classList.toggle('ledger-hidden', hid);
   const h = $id('ledgerHandle'), open = L.state === 'open';
   h.setAttribute('aria-expanded', String(open));
-  h.title = open ? '파티 명부 접기' : '파티 명부 펼치기'; h.setAttribute('aria-label', h.title);
+  h.title = open ? '팀 명부 접기' : '팀 명부 펼치기'; h.setAttribute('aria-label', h.title);
   if (h.dataset.ic !== (open ? 'r' : 'l')) { h.querySelector('.lh-ico').innerHTML = img(open ? ICON.chevR : ICON.chevL); h.dataset.ic = open ? 'r' : 'l'; }
   const f = $id('ledgerFold');
   if (f.dataset.ic !== (mob ? 'x' : 'r')) {
     f.querySelector('.lh-ico').innerHTML = img(mob ? ICON.x : ICON.chevR);
-    f.title = mob ? '닫기' : '접기'; f.setAttribute('aria-label', mob ? '파티 명부 닫기' : '파티 명부 접기');
+    f.title = mob ? '닫기' : '접기'; f.setAttribute('aria-label', mob ? '팀 명부 닫기' : '팀 명부 접기');
     f.dataset.ic = mob ? 'x' : 'r';
   }
   $id('ledgerScrim').hidden = !(mob && !panel.classList.contains('closed'));
@@ -94,7 +94,7 @@ function renderStrip(force) {
   const list = (g.roster?.() || []).map((a) => ({ a, m: g.members.get(a.id) })).filter((x) => x.m && !x.m.leaving);
   if (!MOBILE() && L.state === 'mini') {
     const fid = document.querySelector('#members .card.focus')?.dataset.id;
-    const html = `<div class="ls-head" title="파티 명부 펼치기">명부<b>${list.length}</b></div>` + list.map(({ a, m }) => {
+    const html = `<div class="ls-head" title="팀 명부 펼치기">명부<b>${list.length}</b></div>` + list.map(({ a, m }) => {
       const chip = g.STATUS_CHIP?.[g.chipKey?.(m)]?.[1] || '';
       const name = g.charName ? g.charName(a) : a.id;
       return `<button type="button" class="ls-mem st-${esc(m.status)}${fid === a.id ? ' focus' : ''}" data-id="${esc(a.id)}" title="${esc(name)} · ${esc(chip)}" aria-label="${esc(name)} ${esc(chip)}"><span class="portrait r-${esc(m.race)}" style="${g.portraitStyle?.(m.key, 44) || ''}"></span><i class="ls-st ${esc(m.status)}"></i><b class="ls-lv">${levelOf(recs[a.id]?.xp)}</b></button>`;

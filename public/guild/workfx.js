@@ -13,7 +13,7 @@ const KEEP_DAYS = 14;
 const LONG_MS = 30 * 60 * 1000;
 const INK = '#2a2420';
 const RACES = ['claude', 'gemini', 'codex'];
-const GUILD_NAME = { claude: '클로드 길드', gemini: '제미나이 길드', codex: 'GPT 길드' };
+const GUILD_NAME = { claude: '클로드 팀', gemini: '제미나이 팀', codex: 'GPT 팀' };
 const ROOM_ID = { claude: 'claude', gemini: 'gemini', codex: 'gpt' };
 
 if (!document.querySelector('link[data-workfx-css]')) {
@@ -726,7 +726,7 @@ function renderCard() {
   const max = Math.max(1, ...RACES.map((r) => d.done[r] || 0));
   const total = RACES.reduce((s, r) => s + (d.done[r] || 0), 0);
   const roomName = (r) => g?.WORLD?.rooms?.find((q) => q.id === ROOM_ID[r])?.name || GUILD_NAME[r];
-  $('.wfx-guilds').innerHTML = `<div class="wfx-h">길드별 완료 의뢰<small>합계 ${total}건</small></div>` + RACES.map((r) => {
+  $('.wfx-guilds').innerHTML = `<div class="wfx-h">팀별 완료 의뢰<small>합계 ${total}건</small></div>` + RACES.map((r) => {
     const n = d.done[r] || 0, on = n ? Math.max(1, Math.round((n / max) * 12)) : 0;
     return `<div class="wfx-g">${g?.iconSVG ? g.iconSVG(r, 16) : ''}<span class="nm">${esc(roomName(r))}</span>
       <span class="wfx-cells ${r}">${Array.from({ length: 12 }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span><b class="n">${n}</b></div>`;

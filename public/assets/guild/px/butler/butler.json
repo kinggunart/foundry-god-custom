@@ -1,0 +1,91 @@
+{
+ "frameW": 36,
+ "frameH": 36,
+ "foot": [
+  18,
+  29
+ ],
+ "frames": [
+  "down",
+  "down_blink",
+  "down_walk1",
+  "down_walk2",
+  "up",
+  "up_walk1",
+  "up_walk2",
+  "post",
+  "post_blink",
+  "post2",
+  "bow1",
+  "bow2",
+  "watch1",
+  "watch2",
+  "usher",
+  "side",
+  "side_blink",
+  "side_walk1",
+  "side_walk2",
+  "side_walk3",
+  "side_walk4",
+  "side_up",
+  "side_up_walk1",
+  "side_up_walk2",
+  "side_up_walk3",
+  "side_up_walk4"
+ ],
+ "img": "butler.png",
+ "anims": {
+  "side_walk": [
+   "side_walk1",
+   "side_walk2",
+   "side_walk3",
+   "side_walk4"
+  ],
+  "side_up_walk": [
+   "side_up_walk1",
+   "side_up_walk2",
+   "side_up_walk3",
+   "side_up_walk4"
+  ]
+ },
+ "info": {
+  "name": "세바스찬",
+  "label": "로비 집사",
+  "desc": "길드 로비를 지키는 집사. 정문 옆 제자리에서 손님을 맞고, 가끔 로비를 한 바퀴 둘러본다.",
+  "greet": [
+   "어서 오십시오",
+   "환영합니다",
+   "편히 둘러보십시오",
+   "잘 오셨습니다"
+  ],
+  "farewell": [
+   "살펴 가십시오",
+   "또 들러 주십시오",
+   "안녕히 가십시오"
+  ],
+  "member": [
+   "수고 많으십니다",
+   "오늘도 힘내십시오",
+   "차 한 잔 준비할까요"
+  ],
+  "idle": [
+   "로비 이상 없습니다",
+   "오늘도 평온하군요",
+   "시간이 벌써…",
+   "먼지 하나 없군요"
+  ],
+  "night": [
+   "밤이 깊었습니다",
+   "문단속은 제가 하지요"
+  ],
+  "wave": [
+   "모두 안으로 드십시오!",
+   "로비는 제가 지키겠습니다"
+  ],
+  "click": [
+   "부르셨습니까",
+   "분부만 내리십시오",
+   "무엇을 도와드릴까요"
+  ]
+ }
+}

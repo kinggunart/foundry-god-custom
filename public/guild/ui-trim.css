@@ -1,0 +1,9 @@
+/* 중복·불필요 UI 정리 (2026-12-14). 되돌리려면 index.html의 이 파일 링크만 지우면 된다. */
+/* 1) 명부 위 '진행 중인 퀘스트' 묶음: 상단 '의뢰 수행 중' 계수기와 아래 길드원 카드가 같은 내용을 보여 준다 */
+#projects { display: none !important; }
+/* 2) 명부가 펼쳐져 있을 때 옆 손잡이: 명부 머리의 접기 버튼과 같은 기능. 접힌(좁게/숨김) 상태에선 펼치기용으로 남긴다 */
+body:not(.ledger-mini):not(.ledger-hidden) #ledgerHandle { display: none !important; }
+/* 3) 연결 표시: 정상(실시간 연결)·테스트 데이터일 땐 숨기고, 끊겼을 때만 보인다 */
+#conn.ok, #conn.demo { display: none !important; }
+/* 4) 확대 배율 숫자(×1): −/＋ 버튼으로 충분 */
+#zoomLabel { display: none !important; }

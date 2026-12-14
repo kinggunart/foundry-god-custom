@@ -105,12 +105,12 @@ function mkSide(m, spot, sgn) {
   return { m, spot, sgn, hp: HP, role: roleOf(m), pw: powerOf(m), home: { gx: spot.gx, gy: spot.gy }, kb: null, dodge: null, lunge: 0, buff: false, combo: 0 };
 }
 
-function startDuel(am, bm, manual = false) {
+function startDuel(am, bm, manual = false, tnRef = null) {
   const g = G(), now = performance.now();
   if (duel || !ready || am === bm) return false;
   if (waveOn()) return false;
   const a = mkSide(am, spotA, +1), b = mkSide(bm, spotB, -1);
-  duel = { a, b, spec: [], phase: 'gather', t0: now, phaseAt: now, turns: 0, turn: null, nextTurnAt: 0, manual, winner: null, endReason: '' };
+  duel = { a, b, spec: [], phase: 'gather', t0: now, phaseAt: now, turns: 0, turn: null, nextTurnAt: 0, manual, winner: null, endReason: '', tn: tnRef };
   for (const [s, m] of [[spotA, am], [spotB, bm]]) {
     if (m.spot && g.reserved.get(m.spot.id) === m.id) g.reserved.delete(m.spot.id);
     g.reserved.set(s.id, m.id);
@@ -118,13 +118,14 @@ function startDuel(am, bm, manual = false) {
     m.holdUntil = now + 120000; m.wanderAt = now + 120000;
     g.sendTo(m, s);
   }
-  say(am, '한 판 붙자!', 2400);
+  say(am, '달려간다!', 2000); say(bm, '달려간다!', 2000);
+  for (const m of [am, bm]) pops.push({ wx: m.x, wy: g.headTop(m) - 4, text: '달려간다!', col: '#f2c14e', t0: now });
   // 구경꾼: 쉬는 다른 길드원 1~3명을 구경 자리로
   const others = freeList().filter((m) => m !== am && m !== bm);
   const seats = watchSpots.filter((s) => !g.reserved.has(s.id));
   const want = Math.min(seats.length, others.length, 1 + Math.floor(Math.random() * 3));
   for (let i = 0; i < want; i++) {
-    const k = Math.floor(Math.random() * others.length), m = others.splice(k, 1)[0], s = seats.shift();
+    const k = g.traits?.sparIndex?.(others) ?? Math.floor(Math.random() * others.length), m = others.splice(k, 1)[0], s = seats.shift();
     if (m.spot && g.reserved.get(m.spot.id) === m.id) g.reserved.delete(m.spot.id);
     g.reserved.set(s.id, m.id);
     m.holdUntil = now + 120000; m.wanderAt = now + 120000;
@@ -133,7 +134,7 @@ function startDuel(am, bm, manual = false) {
   }
   // 이미 구경 자리에 앉아 있는 사람도 같이 환호
   for (const m of g.members.values()) if (m.spot?.act === 'spar' && m.atSpot && !duel.spec.some((s) => s.m === m) && m !== am && m !== bm && freeMember(m)) duel.spec.push({ m, spot: m.spot, cheerAt: 0, saidAt: 0, own: true });
-  g.feed?.push?.({ text: `대련 시작: ${nameOf(am)} vs ${nameOf(bm)}`, kind: 'event', memberId: am.id, ...ringCenter(), notable: true });
+  if (!tnRef) g.feed?.push?.({ text: `대련 시작: ${nameOf(am)} vs ${nameOf(bm)}`, kind: 'event', memberId: am.id, ...ringCenter(), notable: true });
   return true;
 }
 function ringCenter() {
@@ -151,10 +152,28 @@ function release(m, keepReserved) {
 function abortDuel(why) {
   lastAbort = why;
   if (!duel) return;
+  const tnRef = duel.tn, ida = duel.a.m.id, idb = duel.b.m.id;
   const all = [duel.a, duel.b];
   for (const s of all) { if (s.m && G().members.has(s.m.id)) { s.m.gx = s.home.gx; s.m.gy = s.home.gy; const [x, y] = G().WORLD.toScreen(s.m.gx, s.m.gy); s.m.x = x; s.m.y = y; } }
   for (const o of [duel.a.m, duel.b.m, ...duel.spec.map((s) => s.m)]) { if (o && G().members.has(o.id)) release(o); }
   duel = null;
+  if (tnRef) tnAborted(tnRef, ida, idb, why);
+}
+
+// 걷는 중인 길드원을 더 빠르게 달리게 한다(순간이동 없이 경로를 따라 추가 이동)
+function boost(m, dt, mul, now) {
+  const g = G();
+  if (!m.path?.length || m.held) return;
+  let extra = 1.6 * mul * dt;
+  while (extra > 0 && m.path.length) {
+    const st = m.path[0], dx = st.gx - m.gx, dy = st.gy - m.gy, d = Math.hypot(dx, dy);
+    if (d <= extra) {
+      extra -= d; m.gx = st.gx; m.gy = st.gy; m.path.shift();
+      if (st.final) { m.atSpot = true; if (m.spot) { m.face = m.spot.face || 'down'; m.flip = m.spot.dir === 'left'; } break; }
+    } else { m.gx += (dx / d) * extra; m.gy += (dy / d) * extra; extra = 0; }
+  }
+  const [x, y] = g.WORLD.toScreen(m.gx, m.gy); m.x = x; m.y = y;
+  if (now - (m._dustAt || 0) > 90) { m._dustAt = now; g.spawn({ x: m.x + rnd(-3, 3), y: m.y - 1, vx: rnd(-10, 10), vy: rnd(-14, -4), g: 20, life: 0.35, max: 0.35, c: '#d8cfb8', s: 2 }); }
 }
 
 // ── 턴 진행 ─────────────────────────────────────────────────────────
@@ -188,7 +207,7 @@ function applyHit(T, k, now, zap) {
   sparks(cx, cy, crit ? 9 : 5, crit ? ['#f2c14e', '#fff3a8', '#ffffff'] : ['#fff3a8', '#ffffff']);
   pops.push({ wx: cx + rnd(-5, 5), wy: G().headTop(def.m) - 2, text: crit ? `${n}!` : String(n), col: crit ? '#f2c14e' : '#ffffff', t0: now, big: crit });
   def.m.forceAnim = 'idle';
-  for (const s of duel.spec) if (Math.random() < 0.5 && now > s.cheerAt) { s.cheerAt = now + 1000; s.m.forceAnim = 'cheer'; if (now - s.saidAt > 4000 && Math.random() < 0.5) { s.saidAt = now; say(s.m, pickOne(['와!', '좋은 한 방!', '아야…', '끝내 줘!', '어어어!']), 1500); } }
+  for (const s of duel.spec) if (s.m.atSpot && Math.random() < 0.5 && now > s.cheerAt) { s.cheerAt = now + 1000; s.m.forceAnim = 'cheer'; if (now - s.saidAt > 4000 && Math.random() < 0.5) { s.saidAt = now; say(s.m, pickOne(['와!', '좋은 한 방!', '아야…', '끝내 줘!', '어어어!']), 1500); } }
 }
 function fire(T, e, now) {
   const [, kind, k] = e, { att, def } = T, g = G();
@@ -260,6 +279,7 @@ function judge(now) {
   save();
   const T = G().titles;
   try { T?.record?.(w.m.id, 'spar_win'); T?.record?.(w.m.id, 'spar_streak', rw.s); } catch {}
+  if (d.tn) tnResult(d.tn, w.m.id, lose.m.id);
   const close = w.hp <= HP * 0.3;
   try { if (close) G().social?.rival?.(w.m, lose.m, 1, '대련 접전'); else G().social?.befriend?.(w.m, lose.m, 1); } catch {}
   const streakTxt = rw.s >= 2 ? ` (${rw.s}연승)` : '';
@@ -273,7 +293,7 @@ function judge(now) {
 
 // ── 메인 루프 ───────────────────────────────────────────────────────
 let board = null;
-function update(now) {
+function update(now, dt) {
   const d = duel;
   if (!d) return;
   const g = G();
@@ -281,6 +301,9 @@ function update(now) {
   // 중간에 조건이 깨지면(침략·일 시작·부상·이탈) 중단
   if (d.phase !== 'end' && (waveOn() || fighters.some((s) => !staysFit(s.m)))) { abortDuel(waveOn() ? '침략' : '조건: ' + fighters.map((s) => s.m.id + ':' + s.m.status + ':' + (s.m.data?.status || '') + ':' + injured(s.m)).join(',')); return; }
   d.spec = d.spec.filter((s) => g.members.has(s.m.id) && !s.m.leaving && staysFit(s.m));
+  // 구경꾼은 도착이 늦어도 된다: 본경기 중에도 달려와서 합류한다
+  if (d.phase === 'gather') for (const s of fighters) boost(s.m, dt, now - d.t0 > 5000 ? 8 : now - d.t0 > 3500 ? 4 : 1.6, now);
+  for (const s of d.spec) { boost(s.m, dt, 1.6, now); if (s.m.atSpot && !s.m.path.length && !s.m.forceAnim) s.m.forceAnim = 'idle'; }
   if (d.phase === 'gather') {
     if (now - (d.reassertAt || 0) > 1500) { // 다른 플러그인이 자리를 바꿔 놓으면 다시 보낸다
       d.reassertAt = now;
@@ -290,14 +313,12 @@ function update(now) {
     }
     const arrived = fighters.every((s) => s.m.atSpot && !s.m.path.length && s.m.spot === s.spot);
     if (arrived) {
-      if (!d.arrivedAt) { d.arrivedAt = now; for (const s of fighters) { s.m.face = 'side'; s.m.flip = s.sgn < 0; s.m.sideUp = false; s.m.forceAnim = 'idle'; } say(d.b.m, '좋아!', 2000); }
-      if (now - d.arrivedAt > 1500) {
+      if (!d.arrivedAt) { d.arrivedAt = now; for (const s of fighters) { s.m.face = 'side'; s.m.flip = s.sgn < 0; s.m.sideUp = false; s.m.forceAnim = 'idle'; } say(d.b.m, '좋아!', 1200); }
+      if (now - d.arrivedAt > 400) {
         d.phase = 'bout'; d.phaseAt = now; d.first = Math.random() < 0.5 ? d.a : d.b; d.nextTurnAt = now + 300;
         pops.push({ wx: (d.a.m.x + d.b.m.x) / 2, wy: Math.min(g.headTop(d.a.m), g.headTop(d.b.m)) - 12, text: '시작!', col: '#f2c14e', t0: now, big: true });
       }
     } else if (now - d.t0 > 90000) { abortDuel('지각'); return; }
-    // 구경꾼은 도착하면 앞(링)을 본다
-    for (const s of d.spec) if (s.m.atSpot && !s.m.path.length && !s.m.forceAnim) s.m.forceAnim = 'idle';
     return;
   }
   if (d.phase === 'bout') {
@@ -327,7 +348,7 @@ function update(now) {
       for (const s of fighters) { s.m.gx = s.home.gx; s.m.gy = s.home.gy; }
       for (const o of [d.a.m, d.b.m, ...spec.map((s) => s.m)]) release(o);
       duel = null;
-      if (Math.random() < 0.5) { try { g.train?.send?.(lm); } catch {} } // 진 쪽은 가끔 훈련장으로
+      if (!d.tn && Math.random() < 0.5) { try { g.train?.send?.(lm); } catch {} } // 진 쪽은 가끔 훈련장으로
     }
   }
 }
@@ -349,6 +370,194 @@ function pickPair() {
   return pairs.length ? [pairs[0][0], pairs[0][1]] : null;
 }
 const autoGap = () => (FAST ? rnd(6000, 10000) : rnd(60000, 120000));
+
+// ── 토너먼트(단판 토너먼트: 4명 또는 8명이 링에서 연속 대련) ─────────────
+// 쉬는 길드원 4/8명을 전적 순으로 시드 배정 → 링에서 한 경기씩. 경기 사이에 일을 받으면 기권패, 침략이면 잠시 멈춘다.
+let tn = null, nextTnAt = 0, tnBanner = null;
+const tnBusy = () => !!tn && tn.phase !== 'done';
+const TN_ROUND = { 2: '결승', 4: '4강', 8: '8강' };
+const fitTn = (m) => !!m && G().members.get(m.id) === m && staysFit(m) && !m.held && m.fade >= 1 && !m.data?.isSubagent;
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const tnName = (id) => tn?.names[id] || '';
+function startTournament(n) {
+  if (!ready || tnBusy() || waveOn()) return false;
+  const list = freeList();
+  const size = n === 4 || n === 8 ? n : list.length >= 8 ? 8 : 4;
+  if (list.length < size) return false;
+  const picks = shuffle(list).slice(0, size);
+  picks.sort((a, b) => { const ra = recOf(a), rb = recOf(b); return (rb.w - rb.l) - (ra.w - ra.l) || rb.w - ra.w; });
+  const order = size === 8 ? [0, 7, 3, 4, 1, 6, 2, 5] : [0, 3, 1, 2];
+  const seeded = order.map((i) => picks[i]);
+  const names = {}, seeds = {};
+  picks.forEach((m, i) => { names[m.id] = nameOf(m); seeds[m.id] = i + 1; });
+  const rounds = [];
+  for (let c = size / 2; c >= 1; c /= 2) rounds.push(Array.from({ length: c }, () => ({ a: null, b: null, state: 'wait', win: null, note: '', fails: 0 })));
+  rounds[0].forEach((mt, i) => { mt.a = seeded[i * 2].id; mt.b = seeded[i * 2 + 1].id; });
+  const now = performance.now();
+  tn = { phase: 'open', size, names, seeds, rounds, t0: now, wait: now + 3500, cur: null, champion: null, doneAt: 0, cheerUntil: 0 };
+  tnBanner = { title: '대련 토너먼트 개막', sub: `${TN_ROUND[size]} · ${size}명 출전`, t0: now, until: now + 3400, gold: false };
+  G().feed?.push?.({ text: `대련 토너먼트 개막: ${size}명 출전 (${picks.map((m) => nameOf(m)).join(', ')})`, kind: 'event', memberId: picks[0].id, ...ringCenter(), notable: true });
+  for (const m of picks) say(m, pickOne(['출전한다!', '이번엔 내가 우승', '잘 부탁해', '한번 해 보자']), 2600);
+  return true;
+}
+function cancelTn(why) {
+  if (!tnBusy()) return false;
+  const t = tn;
+  t.phase = 'done'; t.doneAt = performance.now() - 15000; t.cancelled = why; t.cheerUntil = 0;
+  if (duel?.tn) abortDuel('토너먼트 ' + why);
+  G().feed?.push?.({ text: `대련 토너먼트 중단: ${why}`, kind: 'info' });
+  return true;
+}
+function tnSetWinner(ref, id, note) {
+  const mt = tn.rounds[ref.ri][ref.mi];
+  mt.win = id; mt.state = 'done'; mt.note = note || '';
+  if (ref.ri + 1 < tn.rounds.length) tn.rounds[ref.ri + 1][ref.mi >> 1][ref.mi % 2 === 0 ? 'a' : 'b'] = id;
+  else tn.champion = id;
+}
+function tnResult(ref, winId) { if (tn) tnSetWinner(ref, winId, ''); }
+function tnForfeit(ref, aFit, bFit, why) {
+  const mt = tn.rounds[ref.ri][ref.mi];
+  const win = !aFit && !bFit ? (recOf(mt.a).w >= recOf(mt.b).w ? mt.a : mt.b) : aFit ? mt.a : mt.b;
+  const lose = win === mt.a ? mt.b : mt.a;
+  tnSetWinner(ref, win, !aFit && !bFit ? '둘 다 불참' : '기권');
+  G().feed?.push?.({ text: `토너먼트 ${TN_ROUND[tn.rounds[ref.ri].length * 2]}: ${tnName(lose)} 기권 (${why}) · ${tnName(win)} 부전승`, kind: 'event', memberId: win, ...ringCenter() });
+  const wm = G().members.get(win); if (wm && fitTn(wm)) say(wm, '부전승…?', 1800);
+  tn.wait = performance.now() + 1500; tn.cur = null;
+}
+function tnAborted(ref, ida, idb, why) {
+  if (!tn || !tnBusy()) return;
+  const mt = tn.rounds[ref.ri][ref.mi];
+  if (mt.state === 'done') return;
+  const fa = fitTn(G().members.get(ida)), fb = fitTn(G().members.get(idb));
+  tn.cur = null;
+  if (!fa || !fb) { tnForfeit(ref, fa, fb, !fa && !fb ? '둘 다 자리를 비움' : '일이 생김'); return; }
+  mt.state = 'wait'; mt.fails++; tn.wait = performance.now() + 4000;
+  if (mt.fails >= 4) tnSetWinner(ref, Math.random() < 0.5 ? mt.a : mt.b, '추첨');
+}
+function tnFinish(now) {
+  const t = tn, id = t.champion, m = G().members.get(id);
+  t.phase = 'done'; t.doneAt = now; t.cheerUntil = now + 4500;
+  const nm = tnName(id);
+  (store.champs ||= []).push({ id, name: nm, at: Date.now(), size: t.size }); if (store.champs.length > 30) store.champs.shift();
+  save();
+  try { G().titles?.record?.(id, 'tourney_win'); } catch {}
+  G().feed?.push?.({ text: `대련 토너먼트 우승: ${nm}`, kind: 'level', memberId: id, ...ringCenter(), notable: true });
+  tnBanner = { title: '대련 챔피언', sub: nm, t0: now, until: now + 7000, gold: true };
+  if (m && fitTn(m)) { say(m, pickOne(['우승이다!', '내가 최강!', '해냈다!']), 4000); m.forceAnim = 'cheer'; }
+  const fin = t.rounds[t.rounds.length - 1][0], runner = fin.a === id ? fin.b : fin.a, rm = G().members.get(runner);
+  if (rm && fitTn(rm)) say(rm, pickOne(['아깝다…', '다음엔 내가…', '다음 주엔 안 져']), 3600);
+  const crowd = shuffle(freeList().filter((x) => x.id !== id && x.id !== runner)).slice(0, 3);
+  for (const x of crowd) say(x, pickOne(['축하해!', '멋진 승부였어', '대단하다!', '챔피언이다!']), 3200);
+}
+function tickTn(now) {
+  if (ready && !tnBusy() && !duel && now > nextTnAt) { nextTnAt = now + (FAST ? 45000 : 15 * 60000); if (!startTournament()) nextTnAt = now + 60000; }
+  const t = tn;
+  if (!t) return;
+  if (t.phase === 'done') {
+    if (now < t.cheerUntil) { const m = G().members.get(t.champion); if (m && !duel && fitTn(m)) { m.forceAnim = 'cheer'; if (Math.random() < 0.2) glitter(m, 1); } }
+    else if (t.cheerUntil) { t.cheerUntil = 0; const m = G().members.get(t.champion); if (m && m.forceAnim === 'cheer') delete m.forceAnim; }
+    return;
+  }
+  if (now - t.t0 > 25 * 60000) { cancelTn('시간 초과'); return; }
+  if (t.phase === 'open') { if (now >= t.wait) t.phase = 'run'; return; }
+  if (duel || now < t.wait || waveOn()) return;
+  let ref = null;
+  outer: for (let ri = 0; ri < t.rounds.length; ri++) for (let mi = 0; mi < t.rounds[ri].length; mi++) if (t.rounds[ri][mi].state !== 'done') { ref = { ri, mi }; break outer; }
+  if (!ref) { tnFinish(now); return; }
+  const mt = t.rounds[ref.ri][ref.mi];
+  if (!mt.a || !mt.b) { t.wait = now + 500; return; }
+  const ma = G().members.get(mt.a), mb = G().members.get(mt.b);
+  const fa = fitTn(ma), fb = fitTn(mb);
+  if (!fa || !fb) { tnForfeit(ref, fa, fb, !fa && !fb ? '둘 다 자리를 비움' : '일을 받음'); return; }
+  mt.state = 'live'; t.cur = ref;
+  const label = `${TN_ROUND[t.rounds[ref.ri].length * 2]}${t.rounds[ref.ri].length > 1 ? ` ${ref.mi + 1}경기` : ''}`;
+  if (!startDuel(ma, mb, true, ref)) { mt.state = 'wait'; mt.fails++; t.cur = null; t.wait = now + 2000; if (mt.fails >= 5) tnSetWinner(ref, Math.random() < 0.5 ? mt.a : mt.b, '추첨'); return; }
+  G().feed?.push?.({ text: `토너먼트 ${label}: ${tnName(mt.a)} vs ${tnName(mt.b)}`, kind: 'event', memberId: mt.a, ...ringCenter() });
+}
+function tnState() {
+  if (!tn) return null;
+  return JSON.parse(JSON.stringify({ phase: tn.phase, size: tn.size, round: tn.cur?.ri ?? null, cur: tn.cur, champion: tn.champion, cancelled: tn.cancelled || null, names: tn.names, seeds: tn.seeds, rounds: tn.rounds }));
+}
+
+// 대진표 패널 + 배너 (화면 고정, 테마 A 종이 패널)
+function clipText(ctx, text, w) {
+  if (ctx.measureText(text).width <= w) return text;
+  while (text.length > 1 && ctx.measureText(text + '…').width > w) text = text.slice(0, -1);
+  return text + '…';
+}
+function drawTn(now) {
+  const g = G(), ctx = g.ctx, u = Math.max(1, Math.round(g.dpr));
+  ctx.textBaseline = 'top';
+  const t = tn;
+  if (t && (t.phase !== 'done' || now < t.doneAt + 18000)) {
+    const fade = t.phase === 'done' ? clamp((t.doneAt + 18000 - now) / 800, 0, 1) : 1;
+    ctx.globalAlpha = fade;
+    const nR = t.rounds.length, NW = 74, RH = 15, MH = RH * 2 + 1, COLW = NW + 14, PAD = 6, HEAD = 24;
+    const firstN = t.rounds[0].length, slot = MH + 6;
+    const bodyH = firstN * slot - 6, W = PAD * 2 + nR * COLW - 14 + 0, H = HEAD + bodyH + PAD * 2;
+    const px = 10 * u, py = 96 * u;
+    const X = (v) => px + v * u, Y = (v) => py + v * u;
+    ctx.fillStyle = INK; ctx.fillRect(X(-1), Y(-1), (W + 2) * u, (H + 2) * u);
+    ctx.fillStyle = '#f6edd2'; ctx.fillRect(X(0), Y(0), W * u, H * u);
+    ctx.fillStyle = INK; ctx.fillRect(X(0), Y(0), W * u, 13 * u);
+    ctx.font = g.tagFont(12); ctx.fillStyle = '#f2c14e';
+    ctx.fillText(t.phase === 'done' ? (t.cancelled ? '토너먼트 중단' : '토너먼트 종료') : '대련 토너먼트', X(PAD), Y(1));
+    const ctr = (ri, mi) => { // 경기 상자의 세로 중심(왼쪽 위 y)
+      const span = Math.pow(2, ri); return HEAD + PAD + (mi * span + (span - 1) / 2) * slot;
+    };
+    ctx.font = g.tagFont(12);
+    for (let ri = 0; ri < nR; ri++) {
+      const cx = PAD + ri * COLW;
+      ctx.fillStyle = '#7a5a1c'; ctx.fillText(TN_ROUND[t.rounds[ri].length * 2], X(cx), Y(14));
+      for (let mi = 0; mi < t.rounds[ri].length; mi++) {
+        const mt = t.rounds[ri][mi], my = ctr(ri, mi) + 4;
+        // 연결선
+        if (ri + 1 < nR) {
+          const ny = ctr(ri + 1, mi >> 1) + 4 + MH / 2, y0 = my + MH / 2;
+          ctx.fillStyle = mt.state === 'done' ? INK : '#b9ab88';
+          ctx.fillRect(X(cx + NW), Y(y0), 7 * u, u); ctx.fillRect(X(cx + NW + 6), Y(Math.min(y0, ny)), u, Math.abs(ny - y0) * u + u); ctx.fillRect(X(cx + NW + 6), Y(ny), 8 * u, u);
+        }
+        const live = mt.state === 'live';
+        const blink = live && Math.floor(now / 350) % 2 === 0;
+        ctx.fillStyle = live ? (blink ? '#f2c14e' : '#c99a2e') : INK; ctx.fillRect(X(cx - 1), Y(my - 1), (NW + 2) * u, (MH + 2) * u);
+        for (const [k, id] of [[0, mt.a], [1, mt.b]]) {
+          const ry = my + k * (RH + 1), won = mt.win && mt.win === id, lost = mt.win && id && mt.win !== id;
+          ctx.fillStyle = won ? '#cfe8c0' : live ? '#fff3c4' : '#fffaf0'; ctx.fillRect(X(cx), Y(ry), NW * u, RH * u);
+          const txt = id ? clipText(ctx, tnName(id), NW - 6) : '·';
+          ctx.fillStyle = lost ? '#8a8090' : id ? INK : '#b9ab88'; ctx.fillText(txt, X(cx + 3), Y(ry + 1.5));
+          if (lost) { ctx.fillRect(X(cx + 2), Y(ry + 8), Math.min(NW - 4, Math.ceil(ctx.measureText(txt).width / u) + 2) * u, u); }
+          if (won) { ctx.fillStyle = '#3f8a4a'; ctx.fillRect(X(cx + NW - 4), Y(ry + 4), 2 * u, 5 * u); }
+        }
+        if (mt.note) { ctx.fillStyle = '#b05040'; ctx.fillRect(X(cx), Y(my + MH), 1, 1); }
+        if (live) { ctx.fillStyle = INK; ctx.fillRect(X(cx - 6), Y(my + MH / 2 - 1), 3 * u, 3 * u); ctx.fillStyle = '#e8574a'; ctx.fillRect(X(cx - 5), Y(my + MH / 2), u, u); }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  const b = tnBanner;
+  if (b) {
+    if (now > b.until) tnBanner = null;
+    else {
+      const age = (now - b.t0) / 1000, left = (b.until - now) / 1000;
+      ctx.globalAlpha = left < 0.6 ? left / 0.6 : Math.min(1, age / 0.25);
+      ctx.font = g.tagFont(12);
+      const w1 = Math.ceil(ctx.measureText(b.title).width), w2 = Math.ceil(ctx.measureText(b.sub).width);
+      const bw = Math.max(w1, w2) + 28 * u, bh = 34 * u, x = Math.round((ctx.canvas.width - bw) / 2), y = Math.round(34 * u - (1 - Math.min(1, age / 0.25)) * 8 * u);
+      const col = b.gold ? '#f2c14e' : '#efe6d2';
+      ctx.fillStyle = col; ctx.fillRect(x - u, y - u, bw + 2 * u, bh + 2 * u);
+      ctx.fillStyle = INK; ctx.fillRect(x, y, bw, bh);
+      ctx.fillStyle = col; ctx.fillRect(x + u, y + u, bw - 2 * u, u);
+      ctx.fillStyle = b.gold ? '#f2c14e' : '#efe6d2'; ctx.fillText(b.title, Math.round(x + (bw - w1) / 2), y + 6 * u);
+      ctx.fillStyle = '#ffffff'; ctx.fillText(b.sub, Math.round(x + (bw - w2) / 2), y + 20 * u);
+      if (b.gold) {
+        const bob = Math.floor(age * 3) % 2;
+        pix(ctx, CROWN, Math.round(x + bw / 2 - 9 * u), y - 12 * u + bob * u, { k: INK, y: '#f2c14e' }, 2 * u);
+        for (let k = 0; k < 6; k++) { const ph = age * 2.4 + k * 1.05; if (Math.floor(ph * 3 + k) % 3) continue; ctx.fillStyle = k % 2 ? '#fff6d0' : '#f2c14e'; ctx.fillRect(Math.round(x + bw / 2 + Math.cos(ph) * (bw / 2 + 4 * u)), Math.round(y + bh / 2 + Math.sin(ph) * (bh / 2 + 4 * u)), 2 * u, 2 * u); }
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+}
 
 // ── 그리기 ──────────────────────────────────────────────────────────
 const CROWN = ['k.k...k.k', 'kykk.kkyk', 'kyyykyyyk', 'kyyyyyyyk', 'kkkkkkkkk'];
@@ -471,15 +680,16 @@ function drawBars(now) {
 const plugin = {
   name: 'spar',
   update(dt, nowMs) {
-    if (!ready) { ready = init(); if (!ready) return; nextAutoAt = nowMs + (FAST ? 3000 : rnd(25000, 50000)); }
-    if (duel) update(nowMs);
-    else if (nowMs > nextAutoAt) {
+    if (!ready) { ready = init(); if (!ready) return; nextAutoAt = nowMs + (FAST ? 3000 : rnd(25000, 50000)); nextTnAt = nowMs + (FAST ? 45000 : 15 * 60000); }
+    if (duel) update(nowMs, dt);
+    tickTn(nowMs);
+    if (!duel && !tnBusy() && nowMs > nextAutoAt) {
       nextAutoAt = nowMs + autoGap();
       if (!waveOn()) { const p = pickPair(); if (p) startDuel(p[0], p[1]); }
     }
   },
   drawWorld(t, nowMs) { if (ready) drawWorldFx(nowMs); },
-  drawUI(t, nowMs) { if (ready) drawBars(nowMs); }
+  drawUI(t, nowMs) { if (ready) { drawBars(nowMs); drawTn(nowMs); } }
 };
 
 // ── 수동 대련 신청 UI ───────────────────────────────────────────────
@@ -574,6 +784,7 @@ function expose() {
     start, record: (m) => ({ ...recOf(m) }), active: () => !!duel,
     state: () => (duel ? { phase: duel.phase, turns: duel.turns, a: { id: duel.a.m.id, hp: duel.a.hp, role: duel.a.role }, b: { id: duel.b.m.id, hp: duel.b.hp, role: duel.b.role }, spec: duel.spec.length, winner: duel.winner?.m.id || null } : null),
     lastAbort: () => lastAbort,
+    tournament: { start: startTournament, cancel: () => cancelTn('취소'), active: tnBusy, state: tnState, history: () => (store.champs || []).slice() },
     board: () => (board ? { ...board } : null),
     stats: () => JSON.parse(JSON.stringify(store.rec))
   };
