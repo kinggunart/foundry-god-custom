@@ -828,7 +828,9 @@ function mergeSessions(logAgents, t3) {
       ...a, title: title || a.title, project, projectId, isBusy, runStatus: status,
       sessionStatus: isBusy ? 'running' : 'ready',
       isSubagent: Boolean(rel), parentThreadId: parent?.id || null,
-      state: isRecentError ? 'error' : isBusy ? 'working' : (status === 'completed' && mergedAgeSec <= 300) ? 'celebrating' : 'ready',
+      // 사용자 확인을 기다리는 실행은 '확인 필요'(waiting_user)로 보낸다 — 상단 확인 필요 숫자·말풍선에 잡히게
+      state: isRecentError ? 'error' : (status === 'waiting' || status === 'waiting_for_user') ? 'waiting_user' : isBusy ? 'working' : (status === 'completed' && mergedAgeSec <= 300) ? 'celebrating' : 'ready',
+      runStartedAt: row.requestedAt || null,
       activity: { ...a.activity, label: isRecentError ? '실행 오류' : status === 'failed' ? '이전 실행 실패' : (nativeLog && nativeLog.isBusy === isBusy ? a.activity.label : label), detail: summarizeToolDetail(a.activity?.action, a.activity?.detail) },
       updatedAt: new Date(mergedUpdatedMs).toISOString(),
       ageSec: mergedAgeSec

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1a1430">
+  <title>FOUNDRY GUILD — 2D 픽셀 모험가 길드 방치형 시뮬레이션</title>
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/simulation.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 메인 2D 픽셀 아이소메트릭 오피스 무대 -->
+    <main class="stage-main">
+      <div class="viewport" id="viewport">
+        <canvas id="office-canvas" width="960" height="540" aria-label="길드장실, 의뢰 홀, 주점, 온천, 작전실, 입구 홀로 나뉜 2D 픽셀 모험가 길드에서 AI 길드원들이 의뢰를 수행하고 쉬다가 침공을 막아내는 방치형 시뮬레이션"></canvas>
+        <div id="loading" class="loading-overlay">2D 픽셀 오피스를 불러오고 있어요…</div>
+
+        <!-- 상단 HUD: 맵 위에 떠 있는 모바일 게임식 배치 -->
+        <header class="hud-top">
+          <div class="hud-left">
+            <a class="profile-card" href="/" title="길드 정보">
+              <span class="profile-emblem"><i data-icon="building" data-icon-size="30"></i></span>
+              <span class="profile-level" id="company-level">1</span>
+              <span class="profile-text">
+                <strong>FOUNDRY GUILD</strong>
+                <small id="company-rank">방어 0회</small>
+              </span>
+            </a>
+            <div class="resource" id="gold-pill" title="길드 꾸미기 골드">
+              <i class="resource-icon" data-icon="coin" data-icon-size="26"></i>
+              <b id="gold-amount">140</b>
+            </div>
+            <div class="connection" id="connection" role="status">연결 중</div>
+          </div>
+
+          <div class="stage-banner" id="stage-banner">
+            <div class="stage-row">
+              <span class="stage-chip" id="stage-chip">일상 업무</span>
+              <h1 class="stage-name" id="stage-name">평화로운 모험가 길드</h1>
+            </div>
+            <div class="stage-progress">
+              <i data-icon="clock" data-icon-size="14"></i>
+              <div class="stage-bar-track">
+                <div class="stage-bar-fill" id="stage-bar-fill"></div>
+              </div>
+              <span class="stage-hp-text" id="stage-hp-text">업무 효율 100%</span>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <div class="summary-pills" id="summary" aria-live="polite"></div>
+          </div>
+        </header>
+
+        <!-- 우측 세로 메뉴 버튼 -->
+        <nav class="side-menu" aria-label="메뉴">
+          <button class="menu-btn build-toggle" id="build-toggle" aria-pressed="false" title="맵 꾸미기">
+            <span class="menu-face"><i data-icon="brush" data-icon-size="26"></i></span>
+            <span class="menu-label">꾸미기</span>
+          </button>
+          <button class="menu-btn" id="sources-button" aria-expanded="false" aria-controls="sources" title="AI 연결 설정">
+            <span class="menu-face"><i data-icon="robot" data-icon-size="26"></i></span>
+            <span class="menu-label">AI 연결</span>
+          </button>
+          <button class="menu-btn" id="fullscreen" title="전체화면">
+            <span class="menu-face"><i data-icon="expand" data-icon-size="22"></i></span>
+            <span class="menu-label">전체화면</span>
+          </button>
+          <button class="menu-btn danger" id="trigger-invasion" title="침공 이벤트 즉시 발생">
+            <span class="menu-face"><i data-icon="siren" data-icon-size="26"></i></span>
+            <span class="menu-label">침공</span>
+          </button>
+        </nav>
+
+        <section id="sources" class="sources-popover" hidden aria-label="AI 연결 설정"></section>
+
+        <!-- 맵 꾸미기 팔레트 -->
+        <div id="build-bar" class="build-bar" hidden>
+          <span class="build-hint">의뢰 홀·입구 홀 타일을 눌러 시설·트랩 배치</span>
+          <div id="build-items" class="build-items"></div>
+        </div>
+
+        <!-- 이벤트 배너 (침공 경보 / 방어 성공) -->
+        <div id="clear-banner" class="clear-banner" hidden>
+          <span class="clear-kicker" id="clear-kicker">DEFENSE CLEAR!</span>
+          <strong id="clear-title">평화로운 업무로 복귀!</strong>
+        </div>
+
+        <!-- 카메라 줌/이동 컨트롤 -->
+        <div class="cam-controls" aria-label="카메라 확대/축소">
+          <button type="button" id="cam-zoom-in" title="확대 (마우스 휠 위)">＋</button>
+          <button type="button" id="cam-reset" title="전체 보기 / 기본 줌">1.3×</button>
+          <button type="button" id="cam-zoom-out" title="축소 (마우스 휠 아래)">－</button>
+        </div>
+
+        <!-- 좌하단 대사 창 -->
+        <div class="dialogue-bubble" id="dialogue-bubble" hidden>
+          <div class="dialogue-portrait"><img class="dialogue-avatar" id="dialogue-avatar" alt=""></div>
+          <div class="dialogue-body">
+            <div class="dialogue-head">
+              <span class="dialogue-name" id="dialogue-name"></span>
+              <span class="dialogue-class" id="dialogue-class"></span>
+            </div>
+            <p class="dialogue-text" id="dialogue-text"></p>
+          </div>
+        </div>
+
+        <!-- 우하단 회사 상태 -->
+        <div class="mission-pill" id="mission-pill">
+          <span class="mission-icon" id="mission-icon"></span>
+          <div class="mission-copy">
+            <span class="mission-label" id="mission-label">길드 상태</span>
+            <strong class="mission-count" id="mission-count">평화로운 업무 중</strong>
+          </div>
+        </div>
+
+        <!-- 선택 캐릭터 상세 -->
+        <section id="detail" class="detail-popover" hidden aria-label="선택한 캐릭터 상세"></section>
+      </div>
+    </main>
+
+    <!-- 우측 캐릭터 프로젝트 패널 -->
+    <aside class="squad-dock" aria-label="캐릭터별 프로젝트와 숙련도">
+      <div class="dock-ribbon">
+        <strong>캐릭터</strong>
+        <span class="dock-count" id="team-count">0명</span>
+        <button type="button" class="dock-info" title="이 브라우저에서 관측한 작업으로 성장합니다. 동작 1건 2 XP, 완료 1건 20 XP. 스킬은 동작 종류로 분류하며 실제 능력 평가가 아닙니다." aria-label="숙련도 산정 기준">?</button>
+      </div>
+      <div class="dock-head">
+        <div class="filters" role="tablist" aria-label="스쿼드 필터">
+          <button class="active" data-filter="recent" aria-pressed="true">현재 출근</button>
+          <button data-filter="all" aria-pressed="false">전체 기록</button>
+        </div>
+        <span class="dock-note" id="list-note">작업 중 · 최근 8시간 활동</span>
+        <div class="synergy-pills" id="synergy-pills" hidden></div>
+      </div>
+      <div id="agent-list" class="squad-strip"></div>
+    </aside>
+  </div>
+
+  <script type="module" src="/simulation.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+{
+  "image": "tree.png",
+  "frameW": 81,
+  "frameH": 84,
+  "frames": [
+    "twinkle1",
+    "twinkle2",
+    "twinkle3",
+    "glow"
+  ],
+  "frameRects": {
+    "twinkle1": [
+      0,
+      0,
+      81,
+      84
+    ],
+    "twinkle2": [
+      81,
+      0,
+      81,
+      84
+    ],
+    "twinkle3": [
+      162,
+      0,
+      81,
+      84
+    ],
+    "glow": [
+      243,
+      0,
+      81,
+      84
+    ]
+  },
+  "anim": {
+    "twinkle": [
+      "twinkle1",
+      "twinkle2",
+      "twinkle3"
+    ],
+    "fps": 3,
+    "loop": true
+  },
+  "glowFrame": "glow",
+  "glowNote": "발광 마스크: 별·전구 픽셀만 불투명(색 그대로), 나머지 투명. 밤에 additive로 겹쳐 쓴다.",
+  "foot": [
+    40,
+    71
+  ],
+  "footNote": "트리 밑동 가운데(2×2 발자국의 가운데 꼭짓점)가 놓이는 프레임 픽셀 좌표",
+  "anchor": [
+    40,
+    39
+  ],
+  "anchorNote": "map3 소품 규칙: 원점 칸(발자국 왼쪽 위 칸) 마름모 위 꼭짓점이 놓이는 픽셀 = foot − (0, 32)",
+  "footprint": [
+    2,
+    2
+  ],
+  "tile": [
+    64,
+    32
+  ],
+  "blocking": true
+}

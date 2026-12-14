@@ -1,0 +1,2394 @@
+{
+ "version": 1,
+ "tile": 16,
+ "projection": "map_v3와 같음: sx = 2(X−Y), sy = X+Y−Z (월드 단위, 타일 1칸 = 16단위 = 64×32px). 길드원 도트는 맵 2배(CS=2).",
+ "placement": "소품 원점 = 발밑 칸의 뒤 모서리(월드 X=gx·16, Y=gy·16, Z=0). PNG에서 그 점의 위치가 anchor. 맵 좌표: x = OX + 32(gx−gy) − anchor[0], y = OY + 16(gx+gy) − anchor[1]. statics 항목은 { img, x, y, w, h, fp: [gx, gx+fx, gy, gy+fy] }.",
+ "fields": {
+  "footprint": "[fx, fy] 타일 수 (fx = +X 쪽, fy = +Y 쪽)",
+  "blocking": "true = 발밑 전부 막힘, false = 안 막힘, 배열 = y행마다 문자열(x마다 1 막힘 / 0 열림)",
+  "layer": "'static' = 다른 정적과 위상 정렬하는 스프라이트 / 'floor' = 바닥(bg)에 구워 넣음(낮아서 길드원을 가리지 않음)",
+  "glows": "[{ dx, dy, z, r, c }] dx·dy = 소품 원점에서 타일 단위(맵 glows의 gx = 소품 gx + dx), z 높이 단위, r 반지름 px, c \"r,g,b\"",
+  "frames": "애니메이션이 있는 소품: 파일 이름 배열(같은 anchor), ms = 한 장 시간"
+ },
+ "sprites": {
+  "serveCounter": {
+   "room": "cafeteria",
+   "file": "cafeteria/serveCounter.png",
+   "w": 128,
+   "h": 87,
+   "anchor": [
+    32,
+    27
+   ],
+   "footprint": [
+    3,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 1.5,
+     "dy": 0.5,
+     "z": 26,
+     "r": 30,
+     "c": "255,214,160"
+    }
+   ],
+   "note": "뒤 벽 배식대. 사람은 앞(+Y)에 줄 섬(face up)."
+  },
+  "kitchenRange": {
+   "room": "cafeteria",
+   "file": "cafeteria/kitchenRange.png",
+   "w": 92,
+   "h": 80,
+   "anchor": [
+    30,
+    35
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.6,
+     "dy": 0.5,
+     "z": 22,
+     "r": 22,
+     "c": "255,160,90"
+    }
+   ],
+   "note": "뒤 벽 레인지. 김은 외곽선 없는 효과 픽셀로 그림에 포함."
+  },
+  "coffeeMachine": {
+   "room": "cafeteria",
+   "file": "cafeteria/coffeeMachine.png",
+   "w": 60,
+   "h": 61,
+   "anchor": [
+    30,
+    32
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.6,
+     "z": 28,
+     "r": 14,
+     "c": "255,200,150"
+    }
+   ],
+   "note": "에스프레소 머신. 앞에 서서 커피 받는 자리 가능."
+  },
+  "smoothieBar": {
+   "room": "cafeteria",
+   "file": "cafeteria/smoothieBar.png",
+   "w": 96,
+   "h": 63,
+   "anchor": [
+    32,
+    19
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.6,
+     "dy": 0.4,
+     "z": 24,
+     "r": 18,
+     "c": "160,240,170"
+    }
+   ],
+   "note": "뒤 벽 스무디 바. 앞(+Y)에 서서 주문."
+  },
+  "juiceDispenser": {
+   "room": "cafeteria",
+   "file": "cafeteria/juiceDispenser.png",
+   "w": 52,
+   "h": 50,
+   "anchor": [
+    26,
+    23
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "음료 디스펜서. 옆에 서서 컵 채우기."
+  },
+  "diningTable": {
+   "room": "cafeteria",
+   "file": "cafeteria/diningTable.png",
+   "w": 88,
+   "h": 58,
+   "anchor": [
+    28,
+    14
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "식탁. 의자는 뒤(−Y) 줄에 두고 앉은 사람이 아래(시청자)를 봄."
+  },
+  "cafeChairCoral": {
+   "room": "cafeteria",
+   "file": "cafeteria/cafeChairCoral.png",
+   "w": 40,
+   "h": 41,
+   "anchor": [
+    20,
+    17
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "식당 의자. 앉는 자리(lift 6)."
+  },
+  "cafeChairSage": {
+   "room": "cafeteria",
+   "file": "cafeteria/cafeChairSage.png",
+   "w": 40,
+   "h": 41,
+   "anchor": [
+    20,
+    17
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "식당 의자. 앉는 자리(lift 6)."
+  },
+  "cafePlant": {
+   "room": "cafeteria",
+   "file": "cafeteria/cafePlant.png",
+   "w": 19,
+   "h": 27,
+   "anchor": [
+    10,
+    10
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "화분(장식)."
+  },
+  "treadmill": {
+   "room": "gym",
+   "file": "gym/treadmill.png",
+   "w": 86,
+   "h": 79,
+   "anchor": [
+    58,
+    34
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": [
+    "1",
+    "0"
+   ],
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.35,
+     "z": 33,
+     "r": 16,
+     "c": "63,191,180"
+    }
+   ],
+   "note": "러닝머신. 앞 칸(벨트)은 열려 있어 서는 자리(gym, face down)."
+  },
+  "benchPress": {
+   "room": "gym",
+   "file": "gym/benchPress.png",
+   "w": 80,
+   "h": 73,
+   "anchor": [
+    48,
+    35
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": [
+    "1",
+    "1"
+   ],
+   "layer": "static",
+   "glows": [],
+   "note": "벤치 프레스. 옆 칸에 서서 보조(gym) 또는 벤치 끝에 앉기."
+  },
+  "dumbbellRack": {
+   "room": "gym",
+   "file": "gym/dumbbellRack.png",
+   "w": 88,
+   "h": 66,
+   "anchor": [
+    28,
+    20
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "뒤 벽 덤벨 랙. 앞(+Y) 칸에 서서 운동(gym, face down)."
+  },
+  "punchingBag": {
+   "room": "gym",
+   "file": "gym/punchingBag.png",
+   "w": 56,
+   "h": 88,
+   "anchor": [
+    28,
+    58
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "샌드백. 왼쪽(−X) 칸에 서서 치기(gym, face down, dir right)."
+  },
+  "yogaMat": {
+   "room": "gym",
+   "file": "gym/yogaMat.png",
+   "w": 80,
+   "h": 44,
+   "anchor": [
+    56,
+    0
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": false,
+   "layer": "floor",
+   "glows": [],
+   "note": "요가 매트(바닥). 위에 서서 스트레칭(gym, face down)."
+  },
+  "spinBike": {
+   "room": "gym",
+   "file": "gym/spinBike.png",
+   "w": 44,
+   "h": 43,
+   "anchor": [
+    22,
+    16
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.7,
+     "z": 29,
+     "r": 10,
+     "c": "63,191,180"
+    }
+   ],
+   "note": "스피닝 자전거. 안장에 앉기(seat gym, lift 12)."
+  },
+  "springPool": {
+   "room": "spring",
+   "file": "spring/springPool.png",
+   "w": 192,
+   "h": 115,
+   "anchor": [
+    96,
+    19
+   ],
+   "footprint": [
+    3,
+    3
+   ],
+   "blocking": true,
+   "layer": "floor",
+   "glows": [
+    {
+     "dx": 1.5,
+     "dy": 1.5,
+     "z": 6,
+     "r": 50,
+     "c": "143,228,232"
+    }
+   ],
+   "note": "노천탕 3×3, 바닥에 구움. 발밑 9칸 막힘. 물 칸 가운데에 soak 자리(테두리 칸이 옆 바닥과 닿아야 도달 가능)."
+  },
+  "springRock": {
+   "room": "spring",
+   "file": "spring/springRock.png",
+   "w": 30,
+   "h": 20,
+   "anchor": [
+    15,
+    4
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "정원석. 탕 모서리나 울타리 앞 장식."
+  },
+  "stoneLantern": {
+   "room": "spring",
+   "file": "spring/stoneLantern.png",
+   "w": 48,
+   "h": 60,
+   "anchor": [
+    24,
+    34
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.5,
+     "z": 30,
+     "r": 44,
+     "c": "255,200,110"
+    }
+   ],
+   "note": "석등. 따뜻한 빛."
+  },
+  "bucketStack": {
+   "room": "spring",
+   "file": "spring/bucketStack.png",
+   "w": 20,
+   "h": 32,
+   "anchor": [
+    14,
+    10
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "히노키 물통 더미(장식, 막힘)."
+  },
+  "bambooFenceX": {
+   "room": "spring",
+   "file": "spring/bambooFenceX.png",
+   "w": 74,
+   "h": 81,
+   "anchor": [
+    14,
+    44
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "대나무 울타리(X 방향 2칸, 뒤 벽 앞)."
+  },
+  "bambooFenceY": {
+   "room": "spring",
+   "file": "spring/bambooFenceY.png",
+   "w": 74,
+   "h": 81,
+   "anchor": [
+    60,
+    44
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "대나무 울타리(Y 방향 2칸, 옆 벽 앞)."
+  },
+  "hinokiBench": {
+   "room": "spring",
+   "file": "spring/hinokiBench.png",
+   "w": 84,
+   "h": 49,
+   "anchor": [
+    26,
+    8
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "히노키 벤치. 쉬는 자리(bench, lift 6)."
+  },
+  "towelShelf": {
+   "room": "spring",
+   "file": "spring/towelShelf.png",
+   "w": 40,
+   "h": 66,
+   "anchor": [
+    14,
+    43
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "수건 선반(뒤 벽)."
+  },
+  "capsuleBunk": {
+   "room": "nap",
+   "file": "nap/capsuleBunk.png",
+   "w": 92,
+   "h": 105,
+   "anchor": [
+    28,
+    58
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 1,
+     "dy": 0.9,
+     "z": 14,
+     "r": 30,
+     "c": "255,214,150"
+    },
+    {
+     "dx": 1,
+     "dy": 0.9,
+     "z": 40,
+     "r": 24,
+     "c": "255,214,150"
+    }
+   ],
+   "note": "2층 캡슐 침대(뒤 벽). 장식. 안쪽 따뜻한 빛."
+  },
+  "napPod": {
+   "room": "nap",
+   "file": "nap/napPod.png",
+   "w": 90,
+   "h": 76,
+   "anchor": [
+    60,
+    33
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.6,
+     "z": 24,
+     "r": 20,
+     "c": "111,220,210"
+    }
+   ],
+   "note": "낮잠 포드. 앉는 자리 = 뒤 칸(lift 6). 머리 후드는 캐릭터 뒤에 보임."
+  },
+  "futon": {
+   "room": "nap",
+   "file": "nap/futon.png",
+   "w": 88,
+   "h": 47,
+   "anchor": [
+    60,
+    1
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": false,
+   "layer": "floor",
+   "glows": [],
+   "note": "요. 바닥에 구움, 안 막힘. 앞 칸에 앉는 자리(prop null, lift 2)."
+  },
+  "dimLamp": {
+   "room": "nap",
+   "file": "nap/dimLamp.png",
+   "w": 32,
+   "h": 55,
+   "anchor": [
+    16,
+    31
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.5,
+     "z": 40,
+     "r": 46,
+     "c": "255,206,140"
+    }
+   ],
+   "note": "종이 구 스탠드. 따뜻한 빛(수면실 주 조명)."
+  },
+  "nightstand": {
+   "room": "nap",
+   "file": "nap/nightstand.png",
+   "w": 56,
+   "h": 40,
+   "anchor": [
+    28,
+    12
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "협탁. 초록 숫자 시계·물컵."
+  },
+  "curtainY": {
+   "room": "nap",
+   "file": "nap/curtainY.png",
+   "w": 68,
+   "h": 86,
+   "anchor": [
+    50,
+    45
+   ],
+   "footprint": [
+    1,
+    2
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "커튼 칸막이(Y 방향 2칸)."
+  },
+  "arcadeBlue": {
+   "room": "arcade",
+   "file": "arcade/arcadeBlue.png",
+   "w": 52,
+   "h": 76,
+   "anchor": [
+    28,
+    50
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.9,
+     "z": 38,
+     "r": 30,
+     "c": "90,168,255"
+    }
+   ],
+   "note": "아케이드 기계. 화면은 앞(+Y)을 봄. 사람은 앞 칸에 서서 face up."
+  },
+  "arcadeTeal": {
+   "room": "arcade",
+   "file": "arcade/arcadeTeal.png",
+   "w": 52,
+   "h": 76,
+   "anchor": [
+    28,
+    50
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.9,
+     "z": 38,
+     "r": 30,
+     "c": "63,220,208"
+    }
+   ],
+   "note": "아케이드 기계. 화면은 앞(+Y)을 봄. 사람은 앞 칸에 서서 face up."
+  },
+  "arcadeGreen": {
+   "room": "arcade",
+   "file": "arcade/arcadeGreen.png",
+   "w": 52,
+   "h": 76,
+   "anchor": [
+    28,
+    50
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.9,
+     "z": 38,
+     "r": 30,
+     "c": "98,224,122"
+    }
+   ],
+   "note": "아케이드 기계. 화면은 앞(+Y)을 봄. 사람은 앞 칸에 서서 face up."
+  },
+  "arcadeRed": {
+   "room": "arcade",
+   "file": "arcade/arcadeRed.png",
+   "w": 52,
+   "h": 76,
+   "anchor": [
+    28,
+    50
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.9,
+     "z": 38,
+     "r": 30,
+     "c": "255,90,74"
+    }
+   ],
+   "note": "아케이드 기계. 화면은 앞(+Y)을 봄. 사람은 앞 칸에 서서 face up."
+  },
+  "clawMachine": {
+   "room": "arcade",
+   "file": "arcade/clawMachine.png",
+   "w": 64,
+   "h": 82,
+   "anchor": [
+    32,
+    52
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.5,
+     "z": 40,
+     "r": 30,
+     "c": "255,120,100"
+    }
+   ],
+   "note": "인형 뽑기. 앞 칸에 서서 face up."
+  },
+  "airHockey": {
+   "room": "arcade",
+   "file": "arcade/airHockey.png",
+   "w": 92,
+   "h": 59,
+   "anchor": [
+    30,
+    17
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [
+    {
+     "dx": 1,
+     "dy": 0.5,
+     "z": 14,
+     "r": 34,
+     "c": "63,220,208"
+    }
+   ],
+   "note": "에어하키. 양 끝(왼쪽·오른쪽 칸)에 서서 치기."
+  },
+  "loungeSofa": {
+   "room": "arcade",
+   "file": "arcade/loungeSofa.png",
+   "w": 90,
+   "h": 59,
+   "anchor": [
+    30,
+    15
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "라운지 소파. 앉는 자리 2개(bench, lift 6)."
+  },
+  "flowerBed": {
+   "room": "garden",
+   "file": "garden/flowerBed.png",
+   "w": 92,
+   "h": 58,
+   "anchor": [
+    30,
+    11
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "코르텐 화단. 앞 칸에 서서 face up(물 주기)."
+  },
+  "gardenTree": {
+   "room": "garden",
+   "file": "garden/gardenTree.png",
+   "w": 48,
+   "h": 65,
+   "anchor": [
+    24,
+    37
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "화분 나무. 장식(막힘)."
+  },
+  "gardenBench": {
+   "room": "garden",
+   "file": "garden/gardenBench.png",
+   "w": 86,
+   "h": 49,
+   "anchor": [
+    26,
+    8
+   ],
+   "footprint": [
+    2,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "정원 벤치. 앉는 자리 2개(bench, lift 4)."
+  },
+  "wateringCan": {
+   "room": "garden",
+   "file": "garden/wateringCan.png",
+   "w": 14,
+   "h": 11,
+   "anchor": [
+    7,
+    -6
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": false,
+   "layer": "static",
+   "glows": [],
+   "note": "물뿌리개(장식, 안 막힘)."
+  },
+  "pond": {
+   "room": "garden",
+   "file": "garden/pond.png",
+   "w": 128,
+   "h": 67,
+   "anchor": [
+    64,
+    3
+   ],
+   "footprint": [
+    2,
+    2
+   ],
+   "blocking": true,
+   "layer": "floor",
+   "glows": [],
+   "note": "연못 2×2. 바닥에 구움, 4칸 막힘."
+  },
+  "parasolTable": {
+   "room": "garden",
+   "file": "garden/parasolTable.png",
+   "w": 88,
+   "h": 69,
+   "anchor": [
+    44,
+    47
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "layer": "static",
+   "glows": [],
+   "note": "파라솔 테이블. 앞 칸에 서기."
+  }
+ },
+ "decals": {
+  "menuBoard": {
+   "room": "cafeteria",
+   "file": "cafeteria/decal_menuBoard.png",
+   "size": [
+    44,
+    15
+   ],
+   "rows": [
+    "oooooooooooooooooooooooooooooooooooooooooooo",
+    "ommmmmmmmmmmmmmommmmmmmmmmmmmmommmmmmmmmmmmm",
+    "omnnnnnnnnnnnmmmnnnnnnnnnnnnmmmnnnnnnnnnnnnm",
+    "omnnnuuuunnnnmmmnnnnnnnnnnnnmmmnnnnnnnnnnnnm",
+    "omnnuuuuuunnnmmmnnnwwwwwnnnnmmmnnnccccnnnnnm",
+    "omnngggggggnnmmmnnnwbbbwwnnnmmmnnnccccnnnnnm",
+    "omnnrrrrrrnnnmmmnnnwbbbwnnnnmmmnnnllllnnnnnm",
+    "omnnuuuuuunnnmmmnnnnwwwnnnnnmmmnnnllllnnnnnm",
+    "omnnnnnnnnnnnmmmnnnnnnnnnnnnmmmnnnnnnnnnnnnm",
+    "omnwwwwwnyyynmmmnwwwwwwnyyynmmmnwwwwwnyyynnm",
+    "omnnnnnnnnnnnmmmnnnnnnnnnnnnmmmnnnnnnnnnnnnm",
+    "omnwwwnnnyyynmmmnwwwwnnnyyynmmmnwwwwwwnyyynm",
+    "omnnnnnnnnnnnmmmnnnnnnnnnnnnmmmnnnnnnnnnnnnm",
+    "ommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "oooooooooooooooooooooooooooooooooooooooooooo"
+   ],
+   "palette": {
+    "o": "#100c12",
+    "m": "#2c2f36",
+    "n": "#1a1c21",
+    "y": "#ffd36a",
+    "Y": "#d99a2a",
+    "u": "#e0a050",
+    "g": "#8fd468",
+    "r": "#e0483b",
+    "w": "#eef1f2",
+    "c": "#7fd0ff",
+    "b": "#8e5a34",
+    "n2": "#000",
+    "t": "#f08460",
+    "l": "#62e0a0"
+   },
+   "glow": {
+    "c": "255,214,160",
+    "r": 36
+   },
+   "note": "뒤 벽 레인지·배식대 위(z 36 쯤). 화면 빛 c = 255,214,160"
+  },
+  "mirror": {
+   "room": "gym",
+   "file": "gym/decal_mirror.png",
+   "size": [
+    24,
+    36
+   ],
+   "rows": [
+    "oooooooooooooooooooooooo",
+    "okkkkkkkkkkkkkkkkkkkkkko",
+    "okmmmmmMMmWmmMmmmmmmmmko",
+    "okmmmmmMMmWmmMmmmmmmmmko",
+    "okmmmmMMmWmmMmmmmmmmmmko",
+    "okmmmmMMmWmmMmmmmmmmmmko",
+    "okmmmMMmWmmMmmmmmmmmmmko",
+    "okmmmMMmWmmMmmmmmmmmmmko",
+    "okmmMMmWmmMmmmmmmmmmmmko",
+    "okmmMMmWmmMmmmmmmmmmmmko",
+    "okmMMmWmmMmmmmmmmmmmmmko",
+    "okmMMmWmmMmmmmmmmmmmmmko",
+    "okMMmWmmMmmmmmmmmmmmmmko",
+    "okMMmWmmMmmmmmmmmmmmmmko",
+    "okMmWmmMmmmmmmmmmmmmmmko",
+    "okMmWmmMmmmmmmmmmmmmmmko",
+    "okmWmmMmmmmmmmmmmmmmmmko",
+    "okmWmmMmmmmmmmmmmmmmmmko",
+    "okWmmMmmmmmmmmmmmmmmmmko",
+    "okWmmMmmmmmmmmmmmmmmmmko",
+    "okmmMmmmmmmmmmmmmmmmmmko",
+    "okmmMmmmmmmmmmmmmmmmmmko",
+    "okmMmmmmmmmmmmmmmmmmmmko",
+    "okmMmmmmmmmmmmmmmmmmmmko",
+    "okMmmmmmmmmmmmmmmmmmmmko",
+    "okMnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "oknnnnnnnnnnnnnnnnnnnnko",
+    "okkkkkkkkkkkkkkkkkkkkkko",
+    "oooooooooooooooooooooooo"
+   ],
+   "palette": {
+    "o": "#121317",
+    "k": "#2c2f36",
+    "m": "#a9bfcc",
+    "M": "#c8dbe4",
+    "n": "#8aa2b2",
+    "W": "#eef6fa"
+   },
+   "glow": null,
+   "note": "옆 벽(X=0, face right)이나 뒤 벽에 z 6 정도부터. 사람 키 높이."
+  },
+  "moonLamp": {
+   "room": "nap",
+   "file": "nap/decal_moonLamp.png",
+   "size": [
+    20,
+    20
+   ],
+   "rows": [
+    "........oooo........",
+    ".....oooooooooo.....",
+    "....oossmmmmmmoo....",
+    "...oossmmmmmmmmoo...",
+    "..oossymmmmmmmmmoo..",
+    ".oossyymmmmmmmmmmoo.",
+    ".ossyyymmmmmmmmmmmo.",
+    ".ossyyymmmmmmmmmmmo.",
+    "oossyyYmmmmmmmmmmmoo",
+    "oosyyyYmmmmmmmmmmmoo",
+    "oosyyyYmmmmmmmmmmmoo",
+    "oossyyYYmmmmmmmmmmoo",
+    ".ossyyyYYmmmmmmmmmo.",
+    ".ossyyyyYYmmmmmmmso.",
+    ".oossyyyyyyymmmssoo.",
+    "..oossyyyyyyyyssoo..",
+    "...oossssyyssssoo...",
+    "....oossssssssoo....",
+    ".....oooooooooo.....",
+    "........oooo........"
+   ],
+   "palette": {
+    "o": "#100c12",
+    "m": "#1a2130",
+    "y": "#ffe9bc",
+    "Y": "#fff4d8",
+    "s": "#e8c890"
+   },
+   "glow": {
+    "c": "255,220,160",
+    "r": 30
+   },
+   "note": "뒤 벽 z 30 쯤. 빛 c = 255,220,160"
+  },
+  "neonPad": {
+   "room": "arcade",
+   "file": "arcade/decal_neonPad.png",
+   "size": [
+    26,
+    16
+   ],
+   "rows": [
+    "..TttttttttttttttT........",
+    ".TTttttttttttttttTT...RRRR",
+    ".TtTTTTTTTTTTTTTTtT...RrrR",
+    "TTtTTT.......RRRTtTT.RRrrR",
+    "TtTTtT.......RrRTTtT.RrrRR",
+    "TtTTtTT.....RRrRRTtTTRrrRR",
+    "tTTtttT.....RrRrRTTtTrrrrR",
+    "tTTtttT.....RrRrR.TtTrrrrR",
+    "tTTTtTT.....RRrRR.TtTRrrRR",
+    "tT.TtT.TTTTTTRrR..TtTRrrR.",
+    "tT.TTT.TttttTRRR..TtTrrRR.",
+    "tTT...TTttttTT...TTtTrrR..",
+    "TtT...TtTTTTtT...TtTTrRR..",
+    "TtTTTTTtT..TtTTTTTtTRrR...",
+    "TTtttttTT..TTtttttTTRRR...",
+    ".TtttttT....TtttttT......."
+   ],
+   "palette": {
+    "t": "#7ff4ea",
+    "r": "#ff7a6a",
+    "T": "#174442",
+    "R": "#4a1a1a"
+   },
+   "glow": {
+    "c": "63,220,208",
+    "r": 40
+   },
+   "note": "옆 벽(face right)이나 뒤 벽 z 24 쯤. 빛 c = 63,220,208"
+  }
+ },
+ "floors": {
+  "cafeChecker": {
+   "room": "cafeteria",
+   "file": "cafeteria/floor_cafeChecker.png",
+   "period": [
+    2,
+    2
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "AAAAAAAAAAAAAAAbTTTTTTTTTTTTTTTu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaddaaaaaabTttttttttttttttu",
+    "AaaaaaddddaaaaabTttttttttttttttu",
+    "AaaaaaddddaaaaabTttttttttttttttu",
+    "AaaaaaaddaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "AaaaaaaaaaaaaaabTttttttttttttttu",
+    "bbbbbbbbbbbbbbbbuuuuuuuuuuuuuuuu",
+    "TTTTTTTTTTTTTTTuAAAAAAAAAAAAAAAb",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaddaaaaaab",
+    "TttttttttttttttuAaaaaaddddaaaaab",
+    "TttttttttttttttuAaaaaaddddaaaaab",
+    "TttttttttttttttuAaaaaaaddaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "TttttttttttttttuAaaaaaaaaaaaaaab",
+    "uuuuuuuuuuuuuuuubbbbbbbbbbbbbbbb"
+   ],
+   "palette": {
+    "a": "#e8d4ae",
+    "A": "#f4e4c4",
+    "b": "#cbb28a",
+    "d": "#d8bf96",
+    "t": "#cc8862",
+    "T": "#d89a76",
+    "u": "#ad6c4c"
+   },
+   "note": "크림·테라코타 체크 (타일 단위 칸, 크림 칸에 작은 마름모)"
+  },
+  "gymRubber": {
+   "room": "gym",
+   "file": "gym/floor_gymRubber.png",
+   "period": [
+    1,
+    1
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "AAAAAAAAAAAAAAAd",
+    "Aaaaagaaaaaaaaad",
+    "Aaaaaaaaaaataaad",
+    "Aaaaaaaaaaaaaaad",
+    "Aaagaaaaaaaaaaad",
+    "Aaaaaaaaaaaaaaad",
+    "Aaaaaaaaaaaagaad",
+    "Aaaaaaaaagaaaaad",
+    "Aaaaaaaaaaaaaaad",
+    "Aaaaaaaaaaaaaaad",
+    "Aaaaaagaaaaaaaad",
+    "Aaaaaaaaaaaaaaad",
+    "Aaaaaaaaaaaaagad",
+    "Aataaaaaaaaaaaad",
+    "Aaaaaaaaaaaaaaad",
+    "dddddddddddddddd"
+   ],
+   "palette": {
+    "a": "#30343b",
+    "A": "#3c4148",
+    "d": "#1c1f24",
+    "g": "#4a5058",
+    "t": "#2d7f7a"
+   },
+   "note": "짙은 고무 매트(타일 단위) + 정해진 자리 알갱이"
+  },
+  "springSlate": {
+   "room": "spring",
+   "file": "spring/floor_springSlate.png",
+   "period": [
+    2,
+    2
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "AAAAAAAAAAAAAAAjBBBBBBBBBBBBBBBj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "CCCCCCCjAAAAAAAAAAAAAAAjCCCCCCCC",
+    "cccccccjAaaaaaaaaaaaaaajCccccccc",
+    "cccccccjAaaaaaaaaaaaaaajCccccccc",
+    "cccccccjAaaaaaaaaaaaaaajCccccccc",
+    "cccccccjAaaaaaaaaaaaaaajCccccccc",
+    "cccccccjAaaaaaaaaaaaaaajCccccccc",
+    "cccccccjAaaaaaaaaaaaaaajCccccccc",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "BBBBBBBBBBBBBBBjCCCCCCCCCCCCCCCj",
+    "BbbbbbbbbbbbbbbjCccccccccccccccj",
+    "BbbbbbbbbbbbbbbjCccccccccccccccj",
+    "BbbbbbbbbbbbbbbjCccccccccccccccj",
+    "BbbbbbbbbbbbbbbjCccccccccccccccj",
+    "BbbbbbbbbbbbbbbjCccccccccccccccj",
+    "BbbbbbbbbbbbbbbjCccccccccccccccj",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "AAAAAAAjCCCCCCCCCCCCCCCjAAAAAAAA",
+    "aaaaaaajCccccccccccccccjAaaaaaaa",
+    "aaaaaaajCccccccccccccccjAaaaaaaa",
+    "aaaaaaajCccccccccccccccjAaaaaaaa",
+    "aaaaaaajCccccccccccccccjAaaaaaaa",
+    "aaaaaaajCccccccccccccccjAaaaaaaa",
+    "aaaaaaajCccccccccccccccjAaaaaaaa",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj"
+   ],
+   "palette": {
+    "a": "#5c6663",
+    "b": "#66716d",
+    "c": "#545d5a",
+    "A": "#727d79",
+    "B": "#7b8783",
+    "C": "#69736f",
+    "j": "#2f3634"
+   },
+   "note": "슬레이트 판석(16×8, 반 어긋남), 판마다 밝기 3단"
+  },
+  "napCarpet": {
+   "room": "nap",
+   "file": "nap/floor_napCarpet.png",
+   "period": [
+    2,
+    2
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "AAAAAAAAAAAAAAAjbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "AAAAAAAAAAAAAAAjbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "AAAAAAAAAAAAAAAjbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "AAAAAAAAAAAAAAAjbBbbbBbbbBbbbBbj",
+    "aaaaaaaaaaaaaaajbBbbbBbbbBbbbBbj",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjAAAAAAAAAAAAAAAj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjAAAAAAAAAAAAAAAj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjAAAAAAAAAAAAAAAj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "bBbbbBbbbBbbbBbjAAAAAAAAAAAAAAAj",
+    "bBbbbBbbbBbbbBbjaaaaaaaaaaaaaaaj",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj"
+   ],
+   "palette": {
+    "a": "#2b3a52",
+    "A": "#33445e",
+    "b": "#2a4652",
+    "B": "#31525e",
+    "j": "#1d2738"
+   },
+   "note": "남색·청록 카펫 타일, 결 방향 번갈아"
+  },
+  "arcadeCarpet": {
+   "room": "arcade",
+   "file": "arcade/floor_arcadeCarpet.png",
+   "period": [
+    2,
+    2
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaataaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaatttaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaatttttaaaaaaaaaaaarrrraaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaraaraaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaraaraaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaarrrraaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaayayayaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaayayaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaabaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaabbbaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaabaaaaa",
+    "aaaarrrraaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaraaraaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaraaraaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaarrrraaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ],
+   "palette": {
+    "a": "#161a24",
+    "t": "#22706c",
+    "r": "#7a2a2a",
+    "y": "#7a6a26",
+    "b": "#2a4a86"
+   },
+   "note": "짙은 아케이드 카펫 + 작은 도형(청록·빨강·노랑·파랑)"
+  },
+  "gardenGrass": {
+   "room": "garden",
+   "file": "garden/floor_gardenGrass.png",
+   "period": [
+    2,
+    2
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaahahaaaaaaaa",
+    "aaahahaaaaaaaaaaaaaaaahaaaaaaaaa",
+    "aaaahaaaaaaaaaaaaaaaaadaaaaaaaaa",
+    "aaaadaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaahahaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaahaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaadaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaahahaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaahaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaadaaa",
+    "aaaaaaahahaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaahaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaadaaaaaaaaahahaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaahaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaadaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaahahaaaaa",
+    "aaaahahaaaaaaaaaaaaaaaaaahaaaaaa",
+    "aaaaahaaaaaaaaaaaaaaaaaaadaaaaaa",
+    "aaaaadaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaahahaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaahaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaadaaaaaaaaaaaaaahah",
+    "aaaaaaaaaaaaaaaaaaaahahaaaaaaaha",
+    "aaaaaaaaahahaaaaaaaaahaaaaaaaada",
+    "aaaaaaaaaahaaaaaaaaaadaaaaaaaaaa"
+   ],
+   "palette": {
+    "a": "#5f9a3e",
+    "h": "#86c25a",
+    "d": "#47792e"
+   },
+   "note": "잔디 + 손으로 정한 풀 포기 12개(2×2 타일)"
+  },
+  "gardenPath": {
+   "room": "garden",
+   "file": "garden/floor_gardenPath.png",
+   "period": [
+    2,
+    2
+   ],
+   "texel": "1 문자 = 1 월드 단위, 행 = Y, 열 = X. 색 = palette[rows[(gy%th)*16+v][(gx%tw)*16+u]]",
+   "rows": [
+    "AAAAAAAAAAAAAAAjBBBBBBBBBBBBBBBj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "BBBBBBBjAAAAAAAAAAAAAAAjBBBBBBBB",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "AAAAAAAAAAAAAAAjBBBBBBBBBBBBBBBj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "AaaaaaaaaaaaaaajBbbbbbbbbbbbbbbj",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
+    "BBBBBBBjAAAAAAAAAAAAAAAjBBBBBBBB",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "bbbbbbbjAaaaaaaaaaaaaaajBbbbbbbb",
+    "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj"
+   ],
+   "palette": {
+    "a": "#cfc8b8",
+    "b": "#c2bba9",
+    "A": "#e0dacb",
+    "B": "#d4cdbd",
+    "j": "#8a8576"
+   },
+   "note": "밝은 판석 길(floorMask = 1인 칸)"
+  }
+ },
+ "walls": {
+  "cafeWall": {
+   "room": "cafeteria",
+   "file": "cafeteria/wall_cafeWall.png",
+   "height": 64,
+   "module": "tools/pixel/amenity-rooms.mjs → WALLS.cafeWall.tex (map_v3 wallTex와 같은 (face, a, c, info) 함수)",
+   "note": "아래 세이지 타일 · 오크 몰딩(z26–28) · 위 크림 회벽"
+  },
+  "gymWall": {
+   "room": "gym",
+   "file": "gym/wall_gymWall.png",
+   "height": 64,
+   "module": "tools/pixel/amenity-rooms.mjs → WALLS.gymWall.tex (map_v3 wallTex와 같은 (face, a, c, info) 함수)",
+   "note": "짙은 콘크리트 판 · 주황 띠 z18–19"
+  },
+  "springWall": {
+   "room": "spring",
+   "file": "spring/wall_springWall.png",
+   "height": 64,
+   "module": "tools/pixel/amenity-rooms.mjs → WALLS.springWall.tex (map_v3 wallTex와 같은 (face, a, c, info) 함수)",
+   "note": "아래 야키스기 판(z0–30) · 히노키 보 · 위 빛나는 쇼지"
+  },
+  "napWall": {
+   "room": "nap",
+   "file": "nap/wall_napWall.png",
+   "height": 64,
+   "module": "tools/pixel/amenity-rooms.mjs → WALLS.napWall.tex (map_v3 wallTex와 같은 (face, a, c, info) 함수)",
+   "note": "펠트 흡음판(남색·청록·회청 3색) · 오크 걸레받이"
+  },
+  "arcadeWall": {
+   "room": "arcade",
+   "file": "arcade/wall_arcadeWall.png",
+   "height": 64,
+   "module": "tools/pixel/amenity-rooms.mjs → WALLS.arcadeWall.tex (map_v3 wallTex와 같은 (face, a, c, info) 함수)",
+   "note": "검은 판 · 청록 네온(z44) · 빨강 네온(z10)"
+  },
+  "gardenRail": {
+   "room": "garden",
+   "file": "garden/wall_gardenRail.png",
+   "height": 24,
+   "module": "tools/pixel/amenity-rooms.mjs → WALLS.gardenRail.tex (map_v3 wallTex와 같은 (face, a, c, info) 함수)",
+   "note": "낮은 유리 난간(높이 24)"
+  }
+ },
+ "rooms": {
+  "cafeteria": {
+   "name": "식당",
+   "size": [
+    9,
+    8
+   ],
+   "floor": "cafeChecker",
+   "floorAlt": null,
+   "floorMask": null,
+   "wall": "cafeWall",
+   "outdoor": false,
+   "layout": [
+    {
+     "key": "kitchenRange",
+     "gx": 0,
+     "gy": 0
+    },
+    {
+     "key": "serveCounter",
+     "gx": 2,
+     "gy": 0
+    },
+    {
+     "key": "coffeeMachine",
+     "gx": 5,
+     "gy": 0
+    },
+    {
+     "key": "smoothieBar",
+     "gx": 6,
+     "gy": 0
+    },
+    {
+     "key": "juiceDispenser",
+     "gx": 8,
+     "gy": 0
+    },
+    {
+     "key": "cafeChairCoral",
+     "gx": 1,
+     "gy": 2
+    },
+    {
+     "key": "cafeChairSage",
+     "gx": 2,
+     "gy": 2
+    },
+    {
+     "key": "diningTable",
+     "gx": 1,
+     "gy": 3
+    },
+    {
+     "key": "cafeChairSage",
+     "gx": 5,
+     "gy": 2
+    },
+    {
+     "key": "cafeChairCoral",
+     "gx": 6,
+     "gy": 2
+    },
+    {
+     "key": "diningTable",
+     "gx": 5,
+     "gy": 3
+    },
+    {
+     "key": "cafeChairCoral",
+     "gx": 2,
+     "gy": 5
+    },
+    {
+     "key": "cafeChairSage",
+     "gx": 3,
+     "gy": 5
+    },
+    {
+     "key": "diningTable",
+     "gx": 2,
+     "gy": 6
+    },
+    {
+     "key": "cafeChairSage",
+     "gx": 6,
+     "gy": 5
+    },
+    {
+     "key": "cafeChairCoral",
+     "gx": 7,
+     "gy": 5
+    },
+    {
+     "key": "diningTable",
+     "gx": 6,
+     "gy": 6
+    },
+    {
+     "key": "cafePlant",
+     "gx": 0,
+     "gy": 7
+    },
+    {
+     "key": "cafePlant",
+     "gx": 8,
+     "gy": 3
+    }
+   ],
+   "wallDecals": [
+    {
+     "key": "menuBoard",
+     "face": "left",
+     "a0": 36,
+     "c0": 34
+    }
+   ],
+   "spots": [
+    {
+     "kind": "eat",
+     "type": "seat",
+     "prop": 5,
+     "tx": 1,
+     "ty": 2,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 6,
+     "preview": true
+    },
+    {
+     "kind": "eat",
+     "type": "seat",
+     "prop": 6,
+     "tx": 2,
+     "ty": 2,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 6
+    },
+    {
+     "kind": "eat",
+     "type": "seat",
+     "prop": 9,
+     "tx": 6,
+     "ty": 2,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 6,
+     "preview": true
+    },
+    {
+     "kind": "eat",
+     "type": "seat",
+     "prop": 11,
+     "tx": 2,
+     "ty": 5,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 6
+    },
+    {
+     "kind": "eat",
+     "type": "seat",
+     "prop": 15,
+     "tx": 7,
+     "ty": 5,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 6
+    },
+    {
+     "kind": "eat",
+     "type": "stand",
+     "tx": 3,
+     "ty": 1,
+     "face": "up",
+     "dir": "right",
+     "pose": "stand",
+     "note": "배식대 앞 줄",
+     "preview": true
+    }
+   ]
+  },
+  "gym": {
+   "name": "체력단련실",
+   "size": [
+    8,
+    7
+   ],
+   "floor": "gymRubber",
+   "floorAlt": null,
+   "floorMask": null,
+   "wall": "gymWall",
+   "outdoor": false,
+   "layout": [
+    {
+     "key": "treadmill",
+     "gx": 1,
+     "gy": 0
+    },
+    {
+     "key": "treadmill",
+     "gx": 2,
+     "gy": 0
+    },
+    {
+     "key": "dumbbellRack",
+     "gx": 4,
+     "gy": 0
+    },
+    {
+     "key": "spinBike",
+     "gx": 7,
+     "gy": 1
+    },
+    {
+     "key": "benchPress",
+     "gx": 1,
+     "gy": 4
+    },
+    {
+     "key": "punchingBag",
+     "gx": 6,
+     "gy": 5
+    },
+    {
+     "key": "yogaMat",
+     "gx": 3,
+     "gy": 3
+    },
+    {
+     "key": "yogaMat",
+     "gx": 4,
+     "gy": 3
+    },
+    {
+     "key": "cafePlant",
+     "gx": 7,
+     "gy": 6
+    }
+   ],
+   "wallDecals": [
+    {
+     "key": "mirror",
+     "face": "right",
+     "a0": 30,
+     "c0": 8
+    },
+    {
+     "key": "mirror",
+     "face": "right",
+     "a0": 56,
+     "c0": 8
+    }
+   ],
+   "spots": [
+    {
+     "kind": "gym",
+     "type": "stand",
+     "tx": 1,
+     "ty": 1,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "러닝머신 벨트 위",
+     "preview": true
+    },
+    {
+     "kind": "gym",
+     "type": "stand",
+     "tx": 2,
+     "ty": 1,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "러닝머신 벨트 위"
+    },
+    {
+     "kind": "gym",
+     "type": "stand",
+     "tx": 5,
+     "ty": 1,
+     "face": "down",
+     "dir": "left",
+     "pose": "stand",
+     "note": "덤벨 랙 앞"
+    },
+    {
+     "kind": "gym",
+     "type": "seat",
+     "prop": 3,
+     "tx": 7,
+     "ty": 1,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 12,
+     "note": "스피닝 자전거",
+     "preview": true
+    },
+    {
+     "kind": "gym",
+     "type": "stand",
+     "tx": 3,
+     "ty": 4,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "요가 매트 위",
+     "frame": "idle1",
+     "preview": true
+    },
+    {
+     "kind": "gym",
+     "type": "stand",
+     "tx": 5,
+     "ty": 5,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "샌드백 왼쪽에서 치기",
+     "frame": "act2",
+     "preview": true
+    }
+   ]
+  },
+  "spring": {
+   "name": "온천",
+   "size": [
+    8,
+    7
+   ],
+   "floor": "springSlate",
+   "floorAlt": null,
+   "floorMask": null,
+   "wall": "springWall",
+   "outdoor": false,
+   "layout": [
+    {
+     "key": "springPool",
+     "gx": 3,
+     "gy": 2
+    },
+    {
+     "key": "towelShelf",
+     "gx": 0,
+     "gy": 0
+    },
+    {
+     "key": "bucketStack",
+     "gx": 1,
+     "gy": 0
+    },
+    {
+     "key": "bambooFenceX",
+     "gx": 3,
+     "gy": 0
+    },
+    {
+     "key": "bambooFenceX",
+     "gx": 5,
+     "gy": 0
+    },
+    {
+     "key": "stoneLantern",
+     "gx": 7,
+     "gy": 0
+    },
+    {
+     "key": "bambooFenceY",
+     "gx": 0,
+     "gy": 3
+    },
+    {
+     "key": "springRock",
+     "gx": 2,
+     "gy": 4
+    },
+    {
+     "key": "springRock",
+     "gx": 6,
+     "gy": 4
+    },
+    {
+     "key": "stoneLantern",
+     "gx": 7,
+     "gy": 3
+    },
+    {
+     "key": "hinokiBench",
+     "gx": 2,
+     "gy": 6
+    },
+    {
+     "key": "bucketStack",
+     "gx": 6,
+     "gy": 6
+    }
+   ],
+   "wallDecals": [],
+   "spots": [
+    {
+     "kind": "soak",
+     "type": "seat",
+     "prop": null,
+     "tx": 3,
+     "ty": 3,
+     "face": "down",
+     "dir": "right",
+     "pose": "soak",
+     "lift": 0,
+     "note": "탕 안 왼쪽",
+     "preview": true
+    },
+    {
+     "kind": "soak",
+     "type": "seat",
+     "prop": null,
+     "tx": 5,
+     "ty": 2,
+     "face": "down",
+     "dir": "left",
+     "pose": "soak",
+     "lift": 0,
+     "note": "탕 안 뒤 오른쪽",
+     "preview": true
+    },
+    {
+     "kind": "soak",
+     "type": "seat",
+     "prop": null,
+     "tx": 4,
+     "ty": 4,
+     "face": "down",
+     "dir": "left",
+     "pose": "soak",
+     "lift": 0,
+     "note": "탕 안 앞"
+    },
+    {
+     "kind": "bench",
+     "type": "seat",
+     "prop": 10,
+     "tx": 2,
+     "ty": 6,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 6,
+     "note": "히노키 벤치",
+     "preview": true
+    },
+    {
+     "kind": "soak",
+     "type": "stand",
+     "tx": 1,
+     "ty": 1,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "물통 앞(씻기)"
+    }
+   ]
+  },
+  "nap": {
+   "name": "수면실",
+   "size": [
+    8,
+    7
+   ],
+   "floor": "napCarpet",
+   "floorAlt": null,
+   "floorMask": null,
+   "wall": "napWall",
+   "outdoor": false,
+   "layout": [
+    {
+     "key": "capsuleBunk",
+     "gx": 0,
+     "gy": 0
+    },
+    {
+     "key": "capsuleBunk",
+     "gx": 2,
+     "gy": 0
+    },
+    {
+     "key": "dimLamp",
+     "gx": 4,
+     "gy": 0
+    },
+    {
+     "key": "napPod",
+     "gx": 5,
+     "gy": 0
+    },
+    {
+     "key": "nightstand",
+     "gx": 6,
+     "gy": 0
+    },
+    {
+     "key": "napPod",
+     "gx": 7,
+     "gy": 0
+    },
+    {
+     "key": "futon",
+     "gx": 1,
+     "gy": 3
+    },
+    {
+     "key": "futon",
+     "gx": 2,
+     "gy": 3
+    },
+    {
+     "key": "nightstand",
+     "gx": 0,
+     "gy": 3
+    },
+    {
+     "key": "curtainY",
+     "gx": 4,
+     "gy": 3
+    },
+    {
+     "key": "futon",
+     "gx": 6,
+     "gy": 4
+    },
+    {
+     "key": "dimLamp",
+     "gx": 7,
+     "gy": 4
+    },
+    {
+     "key": "cafePlant",
+     "gx": 0,
+     "gy": 6
+    }
+   ],
+   "wallDecals": [
+    {
+     "key": "moonLamp",
+     "face": "left",
+     "a0": 98,
+     "c0": 40
+    }
+   ],
+   "spots": [
+    {
+     "kind": "nap",
+     "type": "seat",
+     "prop": 3,
+     "tx": 5,
+     "ty": 0,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 6,
+     "note": "낮잠 포드",
+     "preview": true
+    },
+    {
+     "kind": "nap",
+     "type": "seat",
+     "prop": 5,
+     "tx": 7,
+     "ty": 0,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 6,
+     "note": "낮잠 포드"
+    },
+    {
+     "kind": "nap",
+     "type": "seat",
+     "prop": null,
+     "tx": 1,
+     "ty": 4,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 2,
+     "note": "요 위",
+     "preview": true
+    },
+    {
+     "kind": "nap",
+     "type": "seat",
+     "prop": null,
+     "tx": 2,
+     "ty": 4,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 2,
+     "note": "요 위"
+    },
+    {
+     "kind": "nap",
+     "type": "seat",
+     "prop": null,
+     "tx": 6,
+     "ty": 5,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 2,
+     "note": "요 위",
+     "preview": true
+    }
+   ]
+  },
+  "arcade": {
+   "name": "오락실",
+   "size": [
+    8,
+    7
+   ],
+   "floor": "arcadeCarpet",
+   "floorAlt": null,
+   "floorMask": null,
+   "wall": "arcadeWall",
+   "outdoor": false,
+   "layout": [
+    {
+     "key": "arcadeBlue",
+     "gx": 1,
+     "gy": 0
+    },
+    {
+     "key": "arcadeTeal",
+     "gx": 2,
+     "gy": 0
+    },
+    {
+     "key": "arcadeGreen",
+     "gx": 3,
+     "gy": 0
+    },
+    {
+     "key": "arcadeRed",
+     "gx": 4,
+     "gy": 0
+    },
+    {
+     "key": "clawMachine",
+     "gx": 6,
+     "gy": 0
+    },
+    {
+     "key": "airHockey",
+     "gx": 2,
+     "gy": 3
+    },
+    {
+     "key": "loungeSofa",
+     "gx": 5,
+     "gy": 5
+    },
+    {
+     "key": "cafePlant",
+     "gx": 7,
+     "gy": 0
+    },
+    {
+     "key": "cafePlant",
+     "gx": 0,
+     "gy": 6
+    }
+   ],
+   "wallDecals": [
+    {
+     "key": "neonPad",
+     "face": "right",
+     "a0": 30,
+     "c0": 22
+    }
+   ],
+   "spots": [
+    {
+     "kind": "game",
+     "type": "stand",
+     "tx": 1,
+     "ty": 1,
+     "face": "up",
+     "dir": "right",
+     "pose": "stand",
+     "note": "아케이드 앞",
+     "preview": true
+    },
+    {
+     "kind": "game",
+     "type": "stand",
+     "tx": 3,
+     "ty": 1,
+     "face": "up",
+     "dir": "left",
+     "pose": "stand",
+     "note": "아케이드 앞"
+    },
+    {
+     "kind": "game",
+     "type": "stand",
+     "tx": 6,
+     "ty": 1,
+     "face": "up",
+     "dir": "right",
+     "pose": "stand",
+     "note": "인형 뽑기 앞",
+     "preview": true
+    },
+    {
+     "kind": "game",
+     "type": "stand",
+     "tx": 1,
+     "ty": 3,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "에어하키 왼쪽 끝",
+     "frame": "act2",
+     "preview": true
+    },
+    {
+     "kind": "game",
+     "type": "stand",
+     "tx": 4,
+     "ty": 3,
+     "face": "down",
+     "dir": "left",
+     "pose": "stand",
+     "note": "에어하키 오른쪽 끝"
+    },
+    {
+     "kind": "bench",
+     "type": "seat",
+     "prop": 6,
+     "tx": 5,
+     "ty": 5,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 6,
+     "note": "라운지 소파",
+     "preview": true
+    }
+   ]
+  },
+  "garden": {
+   "name": "옥상 정원",
+   "size": [
+    8,
+    7
+   ],
+   "floor": "gardenGrass",
+   "floorAlt": "gardenPath",
+   "floorMask": [
+    "00011000",
+    "00011000",
+    "00011000",
+    "11111000",
+    "00011000",
+    "00011000",
+    "00011000"
+   ],
+   "wall": "gardenRail",
+   "outdoor": true,
+   "layout": [
+    {
+     "key": "flowerBed",
+     "gx": 0,
+     "gy": 0
+    },
+    {
+     "key": "gardenTree",
+     "gx": 2,
+     "gy": 0
+    },
+    {
+     "key": "flowerBed",
+     "gx": 5,
+     "gy": 0
+    },
+    {
+     "key": "gardenTree",
+     "gx": 7,
+     "gy": 0
+    },
+    {
+     "key": "pond",
+     "gx": 5,
+     "gy": 2
+    },
+    {
+     "key": "wateringCan",
+     "gx": 2,
+     "gy": 1
+    },
+    {
+     "key": "gardenBench",
+     "gx": 0,
+     "gy": 5
+    },
+    {
+     "key": "parasolTable",
+     "gx": 6,
+     "gy": 5
+    },
+    {
+     "key": "flowerBed",
+     "gx": 0,
+     "gy": 2
+    },
+    {
+     "key": "gardenTree",
+     "gx": 7,
+     "gy": 4
+    }
+   ],
+   "wallDecals": [],
+   "spots": [
+    {
+     "kind": "garden",
+     "type": "stand",
+     "tx": 1,
+     "ty": 1,
+     "face": "up",
+     "dir": "right",
+     "pose": "stand",
+     "note": "화단 앞(물 주기)",
+     "frame": "act1",
+     "preview": true
+    },
+    {
+     "kind": "garden",
+     "type": "stand",
+     "tx": 6,
+     "ty": 1,
+     "face": "up",
+     "dir": "left",
+     "pose": "stand",
+     "note": "화단 앞"
+    },
+    {
+     "kind": "garden",
+     "type": "stand",
+     "tx": 4,
+     "ty": 3,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "연못 옆 길",
+     "preview": true
+    },
+    {
+     "kind": "bench",
+     "type": "seat",
+     "prop": 6,
+     "tx": 0,
+     "ty": 5,
+     "face": "down",
+     "dir": "right",
+     "pose": "sit",
+     "lift": 4,
+     "note": "정원 벤치",
+     "preview": true
+    },
+    {
+     "kind": "bench",
+     "type": "seat",
+     "prop": 6,
+     "tx": 1,
+     "ty": 5,
+     "face": "down",
+     "dir": "left",
+     "pose": "sit",
+     "lift": 4,
+     "note": "정원 벤치"
+    },
+    {
+     "kind": "garden",
+     "type": "stand",
+     "tx": 6,
+     "ty": 6,
+     "face": "down",
+     "dir": "right",
+     "pose": "stand",
+     "note": "파라솔 앞",
+     "preview": true
+    }
+   ]
+  }
+ }
+}

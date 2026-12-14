@@ -1,0 +1,470 @@
+{
+ "version": 1,
+ "name": "guild-ui-a (오피스 RPG)",
+ "scale": 2,
+ "palette": {
+  "o": "#2b2523",
+  "d": "#14110f",
+  "h": "#fffaee",
+  "p": "#f4ead2",
+  "s": "#d8c59c",
+  "q": "#a98b5a",
+  "B": "#f6d57e",
+  "b": "#c9962f",
+  "k": "#86591b",
+  "S": "#b5a07a",
+  "f": "#e9ddbd",
+  "w": "#ffffff",
+  "z": "#0d0b0a"
+ },
+ "icon_palette": {
+  "o": "#2b2523",
+  "w": "#fffdf4",
+  "P": "#f7eedb",
+  "p": "#e9dcc0",
+  "q": "#cbb68e",
+  "y": "#ffe07a",
+  "Y": "#e8b43a",
+  "u": "#a8711f",
+  "s": "#d7dce0",
+  "S": "#9aa3ab",
+  "t": "#5f6870",
+  "r": "#d8473a",
+  "R": "#9c2b25",
+  "x": "#3a332e"
+ },
+ "frames": {
+  "panel": {
+   "rows": [
+    ".oooooooooo..",
+    "ohhhhhhhhhho.",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohppppppppsod",
+    "ohsssssssssod",
+    ".oooooooooodd",
+    "..dddddddddd."
+   ],
+   "slice": 4
+  },
+  "plate": {
+   "rows": [
+    ".ooooooooooo..",
+    "oBBBBBBBBBBbo.",
+    "oBssssssssskod",
+    "oBsppppppphkod",
+    "oBsppppppphkod",
+    "oBsppppppphkod",
+    "oBsppppppphkod",
+    "oBsppppppphkod",
+    "oBsppppppphkod",
+    "oBsppppppphkod",
+    "oBshhhhhhhhkod",
+    "obkkkkkkkkkkod",
+    ".ooooooooooodd",
+    "..ddddddddddd."
+   ],
+   "slice": 4
+  },
+  "inset": {
+   "rows": [
+    ".oooooo.",
+    "oSSSSSSo",
+    "oSffffho",
+    "oSffffho",
+    "oSffffho",
+    "oSffffho",
+    "ohhhhhho",
+    ".oooooo."
+   ],
+   "slice": 3
+  },
+  "btn": {
+   "rows": [
+    ".oooooooooo.",
+    "ohhhhhhhhhso",
+    "ohppppppppso",
+    "ohppppppppso",
+    "ohppppppppso",
+    "ohppppppppso",
+    "ohppppppppso",
+    "ohppppppppso",
+    "ohppppppppso",
+    "osssssssssso",
+    "oqqqqqqqqqqo",
+    ".oooooooooo."
+   ],
+   "slice": [
+    3,
+    3,
+    4,
+    3
+   ]
+  },
+  "btnp": {
+   "rows": [
+    "............",
+    ".oooooooooo.",
+    "oqqqqqqqqqqo",
+    "oqsppppppppo",
+    "oqsppppppppo",
+    "oqsppppppppo",
+    "oqsppppppppo",
+    "oqsppppppppo",
+    "oqsppppppppo",
+    "oqsppppppppo",
+    "ohhhhhhhhhho",
+    ".oooooooooo."
+   ],
+   "slice": [
+    3,
+    3,
+    4,
+    3
+   ]
+  },
+  "chip": {
+   "rows": [
+    ".ooooo.",
+    "ollllfo",
+    "olfffFo",
+    "olfffFo",
+    "olfffFo",
+    "oFFFFFo",
+    ".ooooo."
+   ],
+   "slice": 2
+  },
+  "seg": {
+   "rows": [
+    "LLL.",
+    "FFF.",
+    "FFF.",
+    "DDD."
+   ],
+   "slice": 0
+  },
+  "dither": {
+   "rows": [
+    "z.",
+    ".z"
+   ],
+   "slice": 0
+  }
+ },
+ "variants": {
+  "panel": {
+   "panel": {},
+   "panel_h": {
+    "p": "#fbf3d6",
+    "h": "#fffdf2"
+   },
+   "panel_rest": {
+    "p": "#e9e2cf",
+    "h": "#f4efe2",
+    "s": "#cfc5ad"
+   },
+   "panel_wait": {
+    "p": "#fff3c4",
+    "h": "#fffbe6",
+    "s": "#e6cf7a"
+   },
+   "panel_red": {
+    "o": "#b3302a",
+    "h": "#fff4ee"
+   },
+   "panel_ink": {
+    "h": "#4a413b",
+    "p": "#2b2523",
+    "s": "#1c1816",
+    "o": "#14110f"
+   }
+  },
+  "plate": {
+   "plate": {},
+   "plate_wait": {
+    "p": "#fff3c4",
+    "h": "#fffbe6",
+    "s": "#e6cf7a"
+   },
+   "plate_red": {
+    "B": "#f08a7e",
+    "b": "#c7392f",
+    "k": "#7f1f1b"
+   }
+  },
+  "inset": {
+   "inset": {},
+   "inset_dark": {
+    "S": "#0d0c10",
+    "f": "#17151d",
+    "h": "#3a3d44"
+   }
+  },
+  "btn": {
+   "btn": {},
+   "btnh": {
+    "h": "#fffbe0",
+    "p": "#ffe7a0",
+    "s": "#e8bf55",
+    "q": "#a87a28"
+   },
+   "btnr": {
+    "h": "#f2978b",
+    "p": "#c7392f",
+    "s": "#9a2a23",
+    "q": "#6e1c18"
+   },
+   "btnrh": {
+    "h": "#ffb2a6",
+    "p": "#dc4a3e",
+    "s": "#a8302a",
+    "q": "#6e1c18"
+   },
+   "btnd": {
+    "h": "#efe9dc",
+    "p": "#ddd4c0",
+    "s": "#c7bda6",
+    "q": "#a59a83",
+    "o": "#8f8475"
+   }
+  },
+  "btnp": {
+   "btnp": {
+    "p": "#ece0c4"
+   },
+   "btnrp": {
+    "p": "#b3302a",
+    "q": "#6e1c18",
+    "s": "#8a251f",
+    "h": "#d65a4e"
+   },
+   "btnon": {
+    "p": "#ffe7a0",
+    "s": "#e8bf55",
+    "q": "#a87a28",
+    "h": "#fff3c4"
+   }
+  },
+  "chip": {
+   "chip_work": {
+    "l": "#4a413b",
+    "f": "#2b2523",
+    "F": "#1c1816"
+   },
+   "chip_wait": {
+    "l": "#fff3b0",
+    "f": "#ffe27a",
+    "F": "#d9b23e"
+   },
+   "chip_err": {
+    "l": "#e8665a",
+    "f": "#b3302a",
+    "F": "#7f1f1b"
+   },
+   "chip_rest": {
+    "l": "#efe9dc",
+    "f": "#d9d1bf",
+    "F": "#b3aa97"
+   },
+   "chip_tag": {
+    "l": "#fffaee",
+    "f": "#f4ead2",
+    "F": "#d8c59c"
+   },
+   "chip_brass": {
+    "l": "#f6d57e",
+    "f": "#c9962f",
+    "F": "#86591b"
+   },
+   "chip_teal": {
+    "l": "#6cc4bd",
+    "f": "#3aa6a0",
+    "F": "#1b5c58"
+   }
+  },
+  "seg": {
+   "seg_on": {
+    "L": "#f6d57e",
+    "F": "#c9962f",
+    "D": "#86591b"
+   },
+   "seg_hi": {
+    "L": "#e8665a",
+    "F": "#b3302a",
+    "D": "#7f1f1b"
+   },
+   "seg_off": {
+    "L": "#d6c9a8",
+    "F": "#e2d6b6",
+    "D": "#d6c9a8"
+   },
+   "seg_ink": {
+    "L": "#4a413b",
+    "F": "#2b2523",
+    "D": "#1c1816"
+   }
+  },
+  "dither": {
+   "dither": {}
+  }
+ },
+ "icons": {
+  "star": [
+   "....o....",
+   "...oyo...",
+   "...oyo...",
+   "oooyYuooo",
+   "oyYYYYYuo",
+   ".oyYYYuo.",
+   "..oYYuo..",
+   ".oYuoYuo.",
+   ".oo...oo."
+  ],
+  "coin": [
+   ".........",
+   "..ooooo..",
+   ".oyyyyYo.",
+   "oywYYYYuo",
+   "oyYYyYYuo",
+   "oyYYyYYuo",
+   "oyYYYYuuo",
+   ".oYuuuuo.",
+   "..ooooo.."
+  ],
+  "ore": [
+   ".........",
+   "...ooo...",
+   "..owsSo..",
+   ".owssSSo.",
+   "osssSSSto",
+   "osSSSSSto",
+   "oSSSSStto",
+   ".oSSttto.",
+   "..ooooo.."
+  ],
+  "sun": [
+   "....y....",
+   ".y.oyo.y.",
+   "..oyYyo..",
+   ".oyYYYuo.",
+   "yoYYYYuoy",
+   ".oYYYYuo.",
+   "..oYuuo..",
+   ".y.ouo.y.",
+   "....y...."
+  ],
+  "moon": [
+   "..oooo...",
+   ".oyyyo...",
+   "oyYYo....",
+   "oyYo.....",
+   "oyYo.....",
+   "oyYYo...o",
+   ".oyYYooyo",
+   "..oyYYYo.",
+   "...oooo.."
+  ],
+  "d20": [
+   "................",
+   ".......oo.......",
+   ".....ooRRoo.....",
+   "...ooRRrrRRoo...",
+   ".ooRRRrrrrRRRoo.",
+   "oRRRRrwrrrrRRRRo",
+   "oRRRrwrrrrrrRRRo",
+   "oRRrwrrrrrrrrRRo",
+   "oRrrrrrrrrrrrrRo",
+   "orrrrrrrrrrrrrro",
+   "oooooooooooooooo",
+   ".oRRRRRRRRRRRRo.",
+   "..ooRRRRRRRRoo..",
+   "....ooRRRRoo....",
+   "......oooo......",
+   "................"
+  ],
+  "shop": [
+   "................",
+   ".oooooooooooooo.",
+   "orrPPrrPPrrPPrro",
+   "orrPPrrPPrrPPrro",
+   "oRRqqRRqqRRqqRRo",
+   ".oRo.oRo.oRo.oRo",
+   "..oxxxxxxxxxxo..",
+   "..oxxxxxxxxxxo..",
+   "..oxyYxsSxrRxo..",
+   "..oxuuxttxRRxo..",
+   ".oooooooooooooo.",
+   ".oPPPPPPPPPPPPo.",
+   ".oppppppppppppo.",
+   ".oqqqqqqqqqqqqo.",
+   ".oooooooooooooo.",
+   "................"
+  ],
+  "upgrade": [
+   "................",
+   ".......oo.......",
+   "......oyyo......",
+   ".....oyYYuo.....",
+   "....oyYYYYuo....",
+   "....oooYuooo....",
+   "......oYuo......",
+   ".oooooooooooooo.",
+   "oswwssssssssssto",
+   ".oSSSSSSSSSSSto.",
+   "...oSSSSSSSto...",
+   "....oSSSSSto....",
+   "....oSSSSSto....",
+   "..ooSSSSSSStoo..",
+   "..oooooooooooo..",
+   "................"
+  ],
+  "dex": [
+   "................",
+   "...ooooooooooo..",
+   "..oRrrrrrrrrrro.",
+   "..oRrwrrrrrrrRo.",
+   "..oRrryyyyyrrRo.",
+   "..oRrryuuuyrrRo.",
+   "..oRrryyyyyrrRo.",
+   "..oRrrrrrrrrrRo.",
+   "..oRrrrrrrrrrRo.",
+   "..oRrrrrrrrrrRo.",
+   "..oRRRRRRRRRRRo.",
+   "..oRoooooooooooo",
+   "..oRoPPPPPPPPPpo",
+   "..oRoqqqqqqqqqqo",
+   "...oooooooooooo.",
+   "................"
+  ],
+  "summary": [
+   "................",
+   ".....oooooo.....",
+   "..oooossSSoooo..",
+   "..oPPoSSttoPPo..",
+   "..oPPPooooPPPo..",
+   "..oPPPPPPPPPpo..",
+   "..oPxxxxxxPPpo..",
+   "..oPPPPPPPPPpo..",
+   "..oPxxxxPPPPpo..",
+   "..oPPPPPPPPPpo..",
+   "..oPxxxxxPPPpo..",
+   "..oPPPPPPPPrpo..",
+   "..oPPPrPPPrPpo..",
+   "..oPPPPrPrPPpo..",
+   "..oqqqqqrqqqqo..",
+   "..oooooooooooo.."
+  ],
+  "rivet": [
+   ".oo.",
+   "owSo",
+   "oSto",
+   ".oo."
+  ]
+ }
+}

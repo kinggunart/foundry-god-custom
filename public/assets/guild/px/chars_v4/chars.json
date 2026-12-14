@@ -1,0 +1,58 @@
+{
+  "frameW": 24,
+  "frameH": 32,
+  "foot": [
+    12,
+    28
+  ],
+  "frames": [
+    "down",
+    "down_walk1",
+    "down_walk2",
+    "down_blink",
+    "down_sit",
+    "up",
+    "up_walk1",
+    "up_walk2",
+    "up_sit",
+    "down_sit_blink"
+  ],
+  "classes": {
+    "claude_architect": {
+      "race": "claude",
+      "label": "설계사"
+    },
+    "claude_knight": {
+      "race": "claude",
+      "label": "기사"
+    },
+    "claude_scholar": {
+      "race": "claude",
+      "label": "학자"
+    },
+    "gemini_mage": {
+      "race": "gemini",
+      "label": "마법사"
+    },
+    "gemini_ranger": {
+      "race": "gemini",
+      "label": "레인저"
+    },
+    "gemini_alchemist": {
+      "race": "gemini",
+      "label": "연금술사"
+    },
+    "codex_guardian": {
+      "race": "codex",
+      "label": "수호자"
+    },
+    "codex_gunner": {
+      "race": "codex",
+      "label": "총잡이"
+    },
+    "codex_mechanic": {
+      "race": "codex",
+      "label": "정비사"
+    }
+  }
+}

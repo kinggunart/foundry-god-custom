@@ -38,3 +38,11 @@
   font-weight: 400;
   font-display: swap;
 }
+
+/* 작은 글씨(10px)용: 방 이름표 */
+@font-face {
+  font-family: 'Galmuri9';
+  src: url('/assets/fonts/Galmuri9.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}

@@ -1,0 +1,62 @@
+/* 일의 반응·일일 요약(workfx.js) — guild.css 규칙: 기록지 종이·잉크, 각진 도트 테두리, Galmuri11 12px/24px(+Galmuri9 10px), 보라색·나무 틀 없음.
+   주황·파랑·검정은 모델(CLAUDE·GEMINI·GPT) 색으로만 쓴다(길드별 막대). 빨강 = 오류·강조, 노랑 = 확인 요청. */
+
+.wfx-pix { display: block; image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
+
+/* 확인 필요 길드원 카드: 노란 테두리가 두 단계로 깜빡 */
+.card.wfx-wait { animation: wfxPulse 1.2s steps(2) infinite; }
+@keyframes wfxPulse {
+  0% { box-shadow: inset 0 0 0 2px var(--sheet), inset 0 0 0 3px var(--ink), 0 0 0 3px var(--hl), 2px 3px 0 rgba(0, 0, 0, .45); }
+  100% { box-shadow: inset 0 0 0 2px var(--sheet), inset 0 0 0 3px var(--ink), 0 0 0 1px var(--gold), 2px 3px 0 rgba(0, 0, 0, .45); }
+}
+
+/* 완료 토스트(guild.js 토스트와 같은 모양) */
+.wfx-toast .portrait { width: 30px; height: 30px; flex: none; }
+
+/* 일일 요약 카드(공용 팝업 안) */
+.wfx-card { display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 16px; color: var(--ink); }
+.wfx-nav { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.wfx-nav b { min-width: 120px; text-align: center; font-weight: 700; white-space: nowrap; }
+.wfx-sq {
+  width: 26px; height: 26px; padding: 0; display: grid; place-items: center; flex: none;
+  background: var(--sheet-hi); border: 2px solid var(--ink); border-radius: 0; box-shadow: 2px 2px 0 var(--ink);
+}
+.wfx-sq:hover { background: #fff6cf; }
+.wfx-sq:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+.wfx-sq:disabled { opacity: .35; cursor: default; }
+
+.wfx-sec { border: 2px solid var(--ink); background: var(--sheet-hi); padding: 6px 8px; }
+.wfx-h { display: flex; align-items: center; gap: 5px; font-weight: 700; margin-bottom: 4px; }
+.wfx-h small { margin-left: auto; font-weight: 400; color: var(--ink-soft); }
+
+.wfx-g { display: grid; grid-template-columns: 16px 74px 1fr 34px; align-items: center; gap: 6px; height: 20px; }
+.wfx-g .nm { white-space: nowrap; overflow: hidden; }
+.wfx-g .n { text-align: right; font-weight: 700; }
+.wfx-cells { display: flex; gap: 2px; }
+.wfx-cells i { width: 8px; height: 10px; border: 1px solid var(--ink); background: #e9e2cf; }
+.wfx-cells.claude i.on { background: var(--claude); }
+.wfx-cells.gemini i.on { background: var(--gemini); }
+.wfx-cells.codex i.on { background: var(--gpt); }
+
+.wfx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wfx-top { display: flex; align-items: center; gap: 8px; }
+.wfx-top .portrait { width: 48px; height: 48px; flex: none; }
+.wfx-top b { display: block; font-size: 12px; }
+.wfx-top .big { font-size: 24px; line-height: 24px; font-weight: 700; color: var(--red); }
+.wfx-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.wfx-st { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wfx-st b { font-weight: 700; margin-left: auto; }
+.wfx-st span { color: var(--ink-soft); }
+.wfx-sub { color: var(--ink-soft); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.wfx-fun { display: flex; align-items: center; gap: 8px; background: #fff6cf; }
+.wfx-fun p { margin: 0; }
+
+.wfx-chart canvas { display: block; width: 280px; height: 88px; margin: 2px auto 0; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
+.wfx-days { display: grid; grid-template-columns: repeat(14, 20px); width: 280px; margin: 0 auto; font: 10px/12px Galmuri9, Galmuri11, sans-serif; color: var(--ink-soft); text-align: center; }
+.wfx-days span.on { color: var(--red); font-weight: 700; }
+.wfx-empty { color: var(--ink-soft); }
+
+@media (max-width: 760px) {
+  .wfx-row { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,46 @@
+/* 활동 로그(feed.js) — 아래 한 줄 티커 + 펼치면 최근 50건. 기록지(.plate) 모양을 따른다. 보라·나무틀·이모지 없음. */
+.gfeed { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 6px; pointer-events: none; font-size: 12px; max-width: 640px; }
+.gfeed > * { pointer-events: auto; }
+.gfeed.hid { display: none; }
+.gf-bar { display: flex; align-items: stretch; min-height: 34px; padding: 0; }
+.gf-tick {
+  flex: 1; min-width: 0; display: flex; align-items: center; padding: 3px 8px 3px 6px; text-align: left; cursor: pointer;
+  border: 0; background: transparent; color: var(--ink); overflow: hidden; transition: opacity .6s steps(4);
+}
+.gf-tick:hover { background: #fff6cf; }
+.gf-tick.idle { opacity: .62; }
+.gf-tick.idle:hover { opacity: 1; }
+.gf-tick.fresh { animation: gfIn .34s steps(4) both; }
+@keyframes gfIn { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.gf-empty { color: var(--ink-soft); }
+.gf-row { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; }
+.gf-ic { flex: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+.gf-row time, .gf-list time { flex: none; color: var(--ink-soft); font-size: 12px; min-width: 36px; }
+.gf-tx { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pencil); }
+.gf-tx .rk.star { vertical-align: middle; margin: 0 4px 0 0; }
+.gf-tag { color: var(--ink-soft); }
+.gf-nm { color: var(--ink); font-weight: 700; }
+.gf-tog {
+  flex: none; width: 34px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 0; border-left: 2px solid var(--ink); background: var(--sheet-hi); border-radius: 0;
+}
+.gf-tog:hover { background: #fff6cf; }
+.gf-tog img { display: block; image-rendering: pixelated; }
+.gf-panel { padding: 0; max-height: min(264px, 38vh); display: flex; flex-direction: column; }
+.gf-panel[hidden] { display: none; }
+.gf-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 3px; background: var(--ink); color: var(--sheet-hi); font-weight: 700; }
+.gf-cnt { font-weight: 400; color: var(--sheet-lo); }
+.gf-list { list-style: none; margin: 0; padding: 2px 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink) var(--sheet-lo); }
+.gf-list li { display: flex; align-items: center; gap: 6px; padding: 3px 8px 2px; border-bottom: 1px dotted var(--pencil-lt); min-height: 24px; }
+.gf-list li.go { cursor: pointer; }
+.gf-list li.go:hover { background: #fff6cf; }
+.gf-list li.new { animation: gfIn .3s steps(3) both; }
+.gf-list li.k-error .gf-tx { color: var(--red); }
+.gf-list li.k-waiting { background: #fff9dc; }
+@media (max-width: 760px) {
+  .gfeed { max-width: none; font-size: 12px; }
+  .gf-bar { min-height: 32px; }
+  .gf-panel { max-height: 40vh; }
+  .gf-list li { min-height: 30px; }
+  .gf-tog { width: 40px; }
+}

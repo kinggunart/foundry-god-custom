@@ -1,0 +1,183 @@
+{
+  "frameW": 36,
+  "frameH": 36,
+  "foot": [
+    18,
+    29
+  ],
+  "frames": [
+    "down",
+    "down_walk1",
+    "down_walk2",
+    "down_blink",
+    "down_sit",
+    "up",
+    "up_walk1",
+    "up_walk2",
+    "up_sit",
+    "down_sit_blink",
+    "idle1",
+    "idle2",
+    "act1",
+    "act2",
+    "act3",
+    "act4",
+    "cheer1",
+    "cheer2",
+    "sleep1",
+    "sleep2",
+    "side",
+    "side_blink",
+    "side_walk1",
+    "side_walk2",
+    "side_walk3",
+    "side_walk4",
+    "side_up",
+    "side_up_walk1",
+    "side_up_walk2",
+    "side_up_walk3",
+    "side_up_walk4"
+  ],
+  "anims": {
+    "idle": [
+      "idle1",
+      "idle2"
+    ],
+    "act": [
+      "act1",
+      "act2",
+      "act3",
+      "act4"
+    ],
+    "cheer": [
+      "cheer1",
+      "cheer2"
+    ],
+    "sleep": [
+      "sleep1",
+      "sleep2"
+    ],
+    "side_walk": [
+      "side_walk1",
+      "side_walk2",
+      "side_walk3",
+      "side_walk4"
+    ],
+    "side_up_walk": [
+      "side_up_walk1",
+      "side_up_walk2",
+      "side_up_walk3",
+      "side_up_walk4"
+    ]
+  },
+  "classes": {
+    "claude_architect": {
+      "race": "claude",
+      "label": "설계사",
+      "tribe": "fox",
+      "tribeName": "여우족"
+    },
+    "claude_knight": {
+      "race": "claude",
+      "label": "기사",
+      "tribe": "fox",
+      "tribeName": "여우족"
+    },
+    "claude_scholar": {
+      "race": "claude",
+      "label": "학자",
+      "tribe": "fox",
+      "tribeName": "여우족"
+    },
+    "gemini_mage": {
+      "race": "gemini",
+      "label": "마법사",
+      "tribe": "elf",
+      "tribeName": "별빛 엘프"
+    },
+    "gemini_ranger": {
+      "race": "gemini",
+      "label": "레인저",
+      "tribe": "elf",
+      "tribeName": "별빛 엘프"
+    },
+    "gemini_alchemist": {
+      "race": "gemini",
+      "label": "연금술사",
+      "tribe": "elf",
+      "tribeName": "별빛 엘프"
+    },
+    "codex_guardian": {
+      "race": "codex",
+      "label": "수호자",
+      "tribe": "bot",
+      "tribeName": "에메랄드 기계족"
+    },
+    "codex_gunner": {
+      "race": "codex",
+      "label": "총잡이",
+      "tribe": "bot",
+      "tribeName": "에메랄드 기계족"
+    },
+    "codex_mechanic": {
+      "race": "codex",
+      "label": "정비사",
+      "tribe": "bot",
+      "tribeName": "에메랄드 기계족"
+    },
+    "claude_scribe": {
+      "race": "claude",
+      "label": "서기",
+      "tribe": "otter",
+      "tribeName": "수달족"
+    },
+    "claude_bard": {
+      "race": "claude",
+      "label": "음유시인",
+      "tribe": "otter",
+      "tribeName": "수달족"
+    },
+    "claude_navigator": {
+      "race": "claude",
+      "label": "항해사",
+      "tribe": "otter",
+      "tribeName": "수달족"
+    },
+    "gemini_photographer": {
+      "race": "gemini",
+      "label": "사진사",
+      "tribe": "rabbit",
+      "tribeName": "달토끼족"
+    },
+    "gemini_courier": {
+      "race": "gemini",
+      "label": "전령",
+      "tribe": "rabbit",
+      "tribeName": "달토끼족"
+    },
+    "gemini_astronomer": {
+      "race": "gemini",
+      "label": "천문학자",
+      "tribe": "rabbit",
+      "tribeName": "달토끼족"
+    },
+    "codex_smith": {
+      "race": "codex",
+      "label": "대장장이",
+      "tribe": "dwarf",
+      "tribeName": "드워프 기술자"
+    },
+    "codex_miner": {
+      "race": "codex",
+      "label": "광부",
+      "tribe": "dwarf",
+      "tribeName": "드워프 기술자"
+    },
+    "codex_engineer": {
+      "race": "codex",
+      "label": "엔지니어",
+      "tribe": "dwarf",
+      "tribeName": "드워프 기술자"
+    }
+  }
+}

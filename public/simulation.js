@@ -1,5 +1,8 @@
+import { recordActivity, growthFor } from './character-growth.js';
+import { icon, hydrateIcons } from './ui-icons.js';
 import { loadAllAssets } from './sprites.js';
 import { createPixelAtlas } from './pixelArt.js';
+import { createExteriorAtlas, rugTile } from './exteriorArt.js';
 import { createChibiCharacterAtlas, loadHQCharacterSprites } from './pixelCharacters.js';
 import { sfx, setAudioMuffled } from './pixelAudio.js';
 import { WORK_LINES, INVASION_LINES, GRAB_LINES, DROP_LINES, pickRandom, pickZoneLine } from './dialogues.js';
@@ -15,6 +18,11 @@ import {
 } from './simulation-state.js';
 
 const $ = (id) => document.getElementById(id);
+hydrateIcons();
+
+function setIcon(el, name, size) {
+  if (el && el.dataset.current !== name) { el.innerHTML = icon(name, size); el.dataset.current = name; }
+}
 const canvas = $('office-canvas');
 const ctx = canvas.getContext('2d');
 
@@ -35,6 +43,9 @@ const ORIGIN_X = 768;
 const ORIGIN_Y = 38;
 const STORAGE_KEY = 'foundry_pixel_company_v7';
 const DEMO_MODE = new URLSearchParams(location.search).get('demo');
+const GROWTH_KEY = DEMO_MODE ? 'foundry_demo_growth_v1' : 'foundry_character_growth_v1';
+let growthRecords = {};
+try { growthRecords = JSON.parse(localStorage.getItem(GROWTH_KEY) || '{}') || {}; } catch {}
 const AUTO_INVASION = new URLSearchParams(location.search).get('invasion') === '1';
 const INVASION_INTERVAL = 38;
 const REDUCED_MOTION = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
@@ -105,10 +116,15 @@ const STATIC_OCCUPIED = new Set([
   '9,5', '12,5', '15,5',
   '9,8', '12,8', '15,8',
   '9,11', '12,11', '15,11',
-  // 회의실 2x2 대형 회의 테이블
-  '12,18', '13,18', '12,19', '13,19',
+  // 2칸 책상 오른쪽 칸 (2026-12-13 워크스테이션 2x1 확장)
+  '10,2', '13,2', '16,2', '10,5', '13,5', '16,5',
+  '10,8', '13,8', '16,8', '10,11', '13,11', '16,11',
+  // 회의실 2x2 대형 회의 테이블 + 휴식 소파
+  '12,18', '13,18', '12,19', '13,19', '16,20', '16,21',
   // 회사 로비 3x1 리셉션 & 2x1 소파
-  '20,5', '20,6', '20,7', '20,12', '20,13'
+  '20,5', '20,6', '20,7', '20,12', '20,13',
+  // 로비 추가 소파·화분·정수기 (2026-12-13)
+  '22,10', '22,11', '22,14', '22,21', '19,21'
 ]);
 
 function canPlaceAt(gx, gy) {
@@ -139,15 +155,28 @@ const OFFICE_DESKS = [
   { gx: 9, gy: 11 }, { gx: 12, gy: 11 }, { gx: 15, gy: 11 }
 ];
 
+// 좌석: 책상 바로 뒤(대각선 위) 칸. 캐릭터는 카메라를 보고 앉고, 책상이 다리를 가린다.
+const SEAT_BACK = 0.8;
+const SIT_SINK = 12;
+const seatOf = (desk) => ({ gx: desk.gx + 0.5 - SEAT_BACK, gy: desk.gy - SEAT_BACK });
+
+// 2칸 책상으로 바뀌면서 책상 바로 앞을 막던 예전 기본 배치를 옮긴다.
+const LEGACY_PLACED_MOVES = { 'coffee@16,9': { gx: 11, gy: 13 }, 'bookshelf@10,6': { gx: 8, gy: 13 } };
+const relocateLegacyPlaced = (item) => {
+  const to = LEGACY_PLACED_MOVES[`${item.key}@${item.gx},${item.gy}`];
+  return to ? { ...item, ...to } : item;
+};
+
 const DEFAULT_PLACED = [
   { gx: 20, gy: 16, key: 'shock_trap' },
   { gx: 20, gy: 14, key: 'plant_trap' },
-  { gx: 16, gy: 9, key: 'coffee' },
-  { gx: 10, gy: 6, key: 'bookshelf' }
+  { gx: 11, gy: 13, key: 'coffee' },
+  { gx: 8, gy: 13, key: 'bookshelf' }
 ];
 
 let assets = null;
 let pixelAtlas = null;
+let exteriorAtlas = null;
 let chibiAtlas = null;
 let cc0Assets = {};
 let state = {};
@@ -233,7 +262,7 @@ function loadProgress() {
     return {
       clears: Math.max(0, Number(raw.clears) || 0),
       gold: Number.isFinite(raw.gold) ? Math.max(0, raw.gold) : 160,
-      placed: Array.isArray(raw.placed) ? raw.placed : defaults.placed
+      placed: Array.isArray(raw.placed) ? raw.placed.map(relocateLegacyPlaced) : defaults.placed
     };
   } catch {
     return defaults;
@@ -293,13 +322,13 @@ function setActorGoal(a, gx, gy) {
 
 function zoneNameAt(gx, gy) {
   const t = tileType(Math.round(gx), Math.round(gy));
-  if (t === 'restroom') return '화장실';
+  if (t === 'restroom') return '온천';
   if (t === 'lounge') return '휴게실';
-  if (t === 'snackbar') return '스낵바';
-  if (t === 'meeting') return '회의실';
-  if (t === 'lobby') return '로비';
-  if (t === 'ceo') return '대표실';
-  return '사무실';
+  if (t === 'snackbar') return '주점';
+  if (t === 'meeting') return '작전실';
+  if (t === 'lobby') return '입구 홀';
+  if (t === 'ceo') return '길드장실';
+  return '의뢰 홀';
 }
 
 function portraitFor(agent) {
@@ -360,7 +389,7 @@ function endInvasionEvent(defended) {
     for (const a of actors.values()) a.cheerUntil = time + 2.4;
     showEventBanner('DEFENSE CLEAR!', '침공 격퇴 완료! +45G · 일상 업무 복귀', 2.4);
   } else {
-    showEventBanner('RECOVERED', '대표실 복구 완료 · 다시 일상 업무로!', 2.2);
+    showEventBanner('RECOVERED', '길드 본부 복구 완료 · 다시 의뢰 수행으로!', 2.2);
   }
   updateHUD();
   renderDialogue();
@@ -407,10 +436,10 @@ function synchronizeActors() {
     if (!a) {
       a = {
         data,
-        gx: desk.gx,
-        gy: desk.gy + 0.85,
-        tgx: desk.gx,
-        tgy: desk.gy + 0.85,
+        gx: seatOf(desk).gx,
+        gy: seatOf(desk).gy,
+        tgx: seatOf(desk).gx,
+        tgy: seatOf(desk).gy,
         path: [],
         dir: 'right',
         variant: hash(data.id) % 3,
@@ -428,8 +457,9 @@ function synchronizeActors() {
       actors.set(data.id, a);
     }
     a.data = data;
-    if (Math.hypot(a.tgx - desk.gx, a.tgy - (desk.gy + 0.85)) > 0.25) {
-      setActorGoal(a, desk.gx, desk.gy + 0.85);
+    a.seat = seatOf(desk);
+    if (Math.hypot(a.tgx - a.seat.gx, a.tgy - a.seat.gy) > 0.25) {
+      setActorGoal(a, a.seat.gx, a.seat.gy);
     }
   });
 
@@ -495,28 +525,31 @@ function updateHUD() {
   if (mode === 'invasion') {
     const resolved = waveKilled + waveBreached;
     const pct = Math.min(100, Math.round((resolved / Math.max(1, waveTotal)) * 100));
-    $('stage-chip').textContent = '🚨 침공 경보';
+    $('stage-chip').textContent = '침공 경보';
     $('stage-name').textContent = eventTitle;
     $('stage-bar-fill').style.width = `${pct}%`;
     $('stage-hp-text').textContent = waveBreached > 0
       ? `처치 ${waveKilled} · 돌파 ${waveBreached}/${waveTotal}`
       : `처치 ${waveKilled} / ${waveTotal}`;
-    $('mission-icon').textContent = '🛡️';
-    $('mission-label').textContent = '대표실(HQ) 내구도';
+    setIcon($('mission-icon'), 'shield', 24);
+    $('mission-pill').classList.add('boss');
+    $('mission-label').textContent = '길드 본부 내구도';
     $('mission-count').textContent = `${Math.max(0, Math.floor(coreHp))} / ${coreMaxHp}`;
   } else {
     const pct = Math.min(100, Math.round(((INVASION_INTERVAL - nextInvasionIn) / INVASION_INTERVAL) * 100));
     const workingCount = residents.filter((a) => statusOf(a).key === 'working').length;
-    $('stage-chip').textContent = '☀️ 일상 업무';
-    $('stage-name').textContent = workingCount > 0 ? `픽셀 컴퍼니 · ${workingCount}명 근무 중` : '픽셀 컴퍼니 · 평화로운 휴식';
+    $('stage-chip').textContent = '일상 업무';
+    $('stage-name').textContent = workingCount > 0 ? `모험가 길드 · ${workingCount}명 의뢰 수행 중` : '모험가 길드 · 평화로운 휴식';
     $('stage-bar-fill').style.width = `${pct}%`;
     $('stage-hp-text').textContent = `다음 이벤트 ${Math.ceil(nextInvasionIn)}초`;
-    $('mission-icon').textContent = '💼';
-    $('mission-label').textContent = '회사 운영 상태';
-    $('mission-count').textContent = workingCount > 0 ? '정상 근무 중' : '스낵바 휴식 중';
+    setIcon($('mission-icon'), 'briefcase', 24);
+    $('mission-pill').classList.remove('boss');
+    $('mission-label').textContent = '길드 운영 상태';
+    $('mission-count').textContent = workingCount > 0 ? '의뢰 수행 중' : '주점에서 휴식 중';
   }
 
-  $('company-rank').textContent = `Lv.${1 + Math.floor(progress.clears / 2)} · 방어 ${progress.clears}회`;
+  $('company-level').textContent = String(1 + Math.floor(progress.clears / 2));
+  $('company-rank').textContent = `방어 성공 ${progress.clears}회`;
   $('gold-amount').textContent = String(Math.floor(progress.gold));
 }
 
@@ -566,36 +599,43 @@ function renderUI() {
   const counts = { working: 0, waiting: 0, error: 0, rest: 0 };
   residents.forEach((a) => counts[statusOf(a).key]++);
   $('summary').innerHTML =
-    `<span>근무<b>${counts.working}</b></span>` +
-    `<span>확인<b>${counts.waiting + counts.error}</b></span>` +
-    `<span>휴식<b>${counts.rest}</b></span>`;
+    `<span class="sum-working" title="근무 중"><i></i><em class="sum-label">근무</em><b>${counts.working}</b></span>` +
+    `<span class="sum-waiting" title="확인 필요"><i></i><em class="sum-label">확인</em><b>${counts.waiting + counts.error}</b></span>` +
+    `<span class="sum-rest" title="휴식 중"><i></i><em class="sum-label">휴식</em><b>${counts.rest}</b></span>`;
 
   const list = filter === 'all' ? all : residents;
   $('team-count').textContent = `${list.length}명`;
   $('list-note').textContent = filter === 'all'
     ? '이전 세션 포함 전체 기록'
-    : '숫자키 1~9로 사원을 바로 선택할 수 있습니다';
+    : '작업 중 · 최근 8시간 활동';
 
   const markup = list.map((a, idx) => {
     const s = statusOf(a);
     const name = a.displayName || a.shortName;
     const { race, cls } = a.profile;
-    const zoneText = actors.has(a.id) ? zoneNameAt(actors.get(a.id).gx, actors.get(a.id).gy) : '스낵바';
+    const growth = growthFor(growthRecords, a.id);
+    const evidence = `관측 동작 ${growth.steps}건 · 완료 ${growth.completed}건 · ${growth.xp} XP. 다음 레벨까지 ${growth.remaining} XP. 이 브라우저에 저장됩니다.`;
     return `
       <button class="squad-card ${selected === a.id ? 'selected' : ''}" data-id="${safeText(a.id)}" data-race="${safeText(race.key)}" aria-pressed="${selected === a.id}">
-        ${idx < 9 ? `<span class="hotkey-num">${idx + 1}</span>` : ''}
-        <div class="squad-card-top">
+        ${idx < 9 ? `<span class="hotkey-num" title="단축키 ${idx + 1}">${idx + 1}</span>` : ''}
+        <div class="card-top">
           <div class="portrait-wrap">
             <img class="portrait" src="${portraitFor(a)}" alt="">
-            <span class="class-badge" title="${safeText(cls.name)}">${cls.icon}</span>
+            <span class="lv-badge" title="${safeText(evidence)}"><small>Lv</small>${growth.level}</span>
           </div>
           <div class="card-meta">
             <span class="card-name">${safeText(name)}</span>
             <span class="card-role">${safeText(cls.name)}${a.isSubagent ? ' · 서브' : ''}</span>
           </div>
+          <span class="character-status ${s.key}">${safeText(s.label)}</span>
         </div>
-        <div class="card-bar"><div class="card-bar-fill ${s.key}"></div></div>
-        <span class="card-action">${safeText(atDesk(a) ? (a.activity?.label || a.title || s.label) : `${zoneText} · 휴식 중`)}</span>
+        <div class="card-quest">
+          <span class="card-project" title="${safeText(a.project || '')}">${icon('folder', 12)}${safeText(a.project || '프로젝트 미지정')}</span>
+          <strong class="card-task" title="${safeText(a.title || '')}">${safeText(a.title || '작업명 없음')}</strong>
+          <span class="card-action">${safeText(a.activity?.label || s.label)}${a.activity?.detail ? ` · ${safeText(a.activity.detail)}` : ''}</span>
+        </div>
+        <div class="character-skills">${growth.skills.length ? growth.skills.slice(0, 3).map(skill => `<span title="해당 동작에서 ${skill.xp} XP 관측">${safeText(skill.name)}<b>${skill.level}</b></span>`).join('') : '<span class="skill-empty">스킬 기록 수집 중</span>'}</div>
+        <div class="exp-bar" title="${safeText(evidence)}"><div class="exp-fill" style="width:${growth.percent}%"></div><span class="exp-text"><span>EXP ${growth.xp}</span><span>다음 Lv까지 ${growth.remaining}</span></span></div>
       </button>
     `;
   }).join('') || '<p class="empty-squad">아직 출근한 AI 사원이 없어요. Claude · Codex · Gemini에서 작업을 시작하면 바로 출근합니다!</p>';
@@ -613,14 +653,15 @@ function renderUI() {
     const { race, cls } = chosen.profile;
     detail.innerHTML = `
       <div class="detail-top">
-        <h3>${safeText(chosen.displayName || chosen.shortName)} · ${s.label}</h3>
+        <h3>${safeText(chosen.displayName || chosen.shortName)} · ${safeText(s.label)}</h3>
         <button class="detail-close" id="detail-close" aria-label="닫기">✕</button>
       </div>
       <div class="detail-tags">
         <span class="detail-tag">${safeText(race.raceName)}</span>
-        <span class="detail-tag">${cls.icon} ${safeText(cls.name)} (${safeText(cls.role)})</span>
+        <span class="detail-tag">${safeText(cls.name)} · ${safeText(cls.role)}</span>
       </div>
       <dl>
+        <dt>숙련도</dt><dd>Lv.${growthFor(growthRecords, chosen.id).level} · ${growthFor(growthRecords, chosen.id).xp} XP (관측 동작 기반)</dd>
         <dt>작업</dt><dd>${safeText(chosen.title || '이름 없는 작업')}</dd>
         <dt>프로젝트</dt><dd>${safeText(chosen.project || '—')}</dd>
         <dt>최근 동작</dt><dd>${safeText(chosen.activity?.label || '—')}</dd>
@@ -638,6 +679,9 @@ function renderUI() {
 function applyState(next) {
   state = next;
   all = rosterFrom(next);
+  if (recordActivity(growthRecords, all)) {
+    try { localStorage.setItem(GROWTH_KEY, JSON.stringify(growthRecords)); } catch {}
+  }
   residents = currentRoster(all);
   synchronizeActors();
   renderUI();
@@ -652,17 +696,28 @@ function buildIsoFloorCache() {
   g.imageSmoothingEnabled = false;
 
   const bg = g.createRadialGradient(PW / 2, PH * 0.45, 140, PW / 2, PH * 0.5, 860);
-  bg.addColorStop(0, '#261e3d');
-  bg.addColorStop(1, '#110d1b');
+  bg.addColorStop(0, '#1f4a46');
+  bg.addColorStop(1, '#0c1f22');
   g.fillStyle = bg;
   g.fillRect(0, 0, PW, PH);
+
+  // 건물 바깥 정원·보도·진입로 (캔버스에 보이는 칸만)
+  for (let gy = -16; gy < MAP_SIZE + 18; gy++) {
+    for (let gx = -16; gx < MAP_SIZE + 18; gx++) {
+      if (gx >= 0 && gy >= 0 && gx < MAP_SIZE && gy < MAP_SIZE) continue;
+      const p = toIso(gx, gy);
+      if (p.x < -40 || p.x > PW + 40 || p.y < -24 || p.y > PH + 24) continue;
+      g.drawImage(exteriorTileAt(gx, gy), p.x - 32, p.y - 16);
+    }
+  }
 
   for (let gy = 0; gy < MAP_SIZE; gy++) {
     for (let gx = 0; gx < MAP_SIZE; gx++) {
       const t = tileType(gx, gy);
       const p = toIso(gx, gy);
-      const isCeoCarpet = t === 'ceo' && gx >= 2 && gx <= 4 && gy >= 2 && gy <= 4;
-      const tileImg = isCeoCarpet ? pixelAtlas.tiles.carpet : (pixelAtlas.tiles[t] || pixelAtlas.tiles.lobby);
+      const isCeoCarpet = false;
+      const alt = (gx + gy) % 2 === 1 ? pixelAtlas.tiles[`${t}_b`] : null;
+      const tileImg = isCeoCarpet ? pixelAtlas.tiles.carpet : (alt || pixelAtlas.tiles[t] || pixelAtlas.tiles.lobby);
       g.drawImage(tileImg, p.x - 32, p.y - 16);
 
       // 벽 바로 아래 바닥 접지 그림자(Ambient Occlusion) — 마왕성 스토리 깊이감!
@@ -691,15 +746,83 @@ function buildIsoFloorCache() {
     }
   }
 
+  // 러그 (바닥 위 평면이라 이동·배치에 영향 없음)
+  for (const rug of RUGS) {
+    for (let gy = rug.gy; gy < rug.gy + rug.h; gy++) {
+      for (let gx = rug.gx; gx < rug.gx + rug.w; gx++) {
+        const sides = { ul: gx === rug.gx, lr: gx === rug.gx + rug.w - 1, ur: gy === rug.gy, ll: gy === rug.gy + rug.h - 1 };
+        const p = toIso(gx, gy);
+        g.drawImage(rugTile(rug.pal, sides), p.x - 32, p.y - 16);
+      }
+    }
+  }
+
   return off;
 }
+
+const RUGS = [
+  // 길드장실 왕좌 앞 붉은 카펫
+  { gx: 2, gy: 2, w: 3, h: 3, pal: { border: '#e0a92e', stripe: '#7a1424', field: '#b81f35', fieldAlt: '#a51a2f' } },
+  // 의뢰 홀 아래쪽 통로 문양 러그
+  { gx: 10, gy: 13, w: 5, h: 2, pal: { border: '#7a3b1c', stripe: '#e0a92e', field: '#c2573a', fieldAlt: '#b04c31' } },
+  // 작전실 원탁 아래 지도 러그
+  { gx: 11, gy: 17, w: 4, h: 4, pal: { border: '#2c4a72', stripe: '#e0a92e', field: '#3f6496', fieldAlt: '#385a88' } },
+  // 입구 홀: 성문에서 안쪽으로 이어지는 붉은 카펫
+  { gx: 19, gy: 18, w: 4, h: 2, pal: { border: '#e0a92e', stripe: '#7a1424', field: '#b81f35', fieldAlt: '#a51a2f' } },
+  // 입구 홀 대기 공간
+  { gx: 21, gy: 9, w: 2, h: 3, pal: { border: '#7a3b1c', stripe: '#e0a92e', field: '#c2573a', fieldAlt: '#b04c31' } }
+];
+
+// ── 건물 바깥: 정면 입구 광장·진입로, 좌측 앞 소공원, 뒤편 숲 ──
+// 출입구(gate)는 gx 23, gy 18~19. 보도는 건물을 1칸 두께로 둘러쌉니다.
+function exteriorTileAt(gx, gy) {
+  const t = exteriorAtlas.tiles;
+  const pick = (list, salt) => list[hash(`${gx},${gy},${salt}`) % list.length];
+  if (gx >= 24 && gx <= 26 && gy >= 17 && gy <= 20) return t.plaza;
+  if (gx >= 24 && (gy === 18 || gy === 19)) return t.path;
+  if (gx >= 10 && gx <= 14 && gy >= 28 && gy <= 31) return t.plaza;
+  if ((gx === 11 || gx === 12) && gy >= 24 && gy <= 27) return t.path;
+  if (gx >= -1 && gx <= MAP_SIZE && gy >= -1 && gy <= MAP_SIZE) return t.sidewalk;
+  if (hash(`${gx}:${gy}:flower`) % 100 < 7) return pick(t.flowers, 'f');
+  return pick(t.grass, 'g');
+}
+
+const EXTERIOR_PROPS = [
+  // 정면 입구: 간판, 진입로 가로등, 화단, 우체통
+  ['company_sign', 27.6, 15.9, 44, 47],
+  ['lamp_post', 25.0, 16.6, 12, 68], ['lamp_post', 25.0, 21.4, 12, 68],
+  ['lamp_post', 29.0, 17.4, 12, 68], ['lamp_post', 29.0, 20.6, 12, 68],
+  ['lamp_post', 33.0, 17.4, 12, 68], ['lamp_post', 33.0, 20.6, 12, 68],
+  ['flower_bed', 27.5, 21.8, 32, 25], ['flower_bed', 31.0, 21.8, 32, 25], ['flower_bed', 31.0, 16.2, 32, 25],
+  ['mailbox', 26.4, 22.4, 12, 36],
+  // 오른쪽 외벽을 따라 낮은 덤불
+  ['bush', 25.6, 1.5, 22, 25], ['bush', 25.6, 5.0, 22, 25], ['bush', 25.6, 8.5, 22, 25],
+  ['bush', 25.6, 12.0, 22, 25], ['bush', 25.6, 23.6, 22, 25],
+  ['tree_round', 28.0, 4.0, 32, 86], ['tree_round_warm', 31.5, 9.0, 32, 86], ['tree_pine', 28.5, 11.0, 24, 90],
+  ['tree_round', 34.5, 13.5, 32, 86], ['tree_pine', 33.0, 5.5, 24, 90],
+  ['tree_round_warm', 28.5, 24.5, 32, 86], ['tree_round', 31.5, 23.8, 32, 86],
+  // 좌측 앞 소공원: 원형 광장, 벤치, 가로등, 나무
+  ['bush', 2.5, 25.6, 22, 25], ['bush', 6.0, 25.6, 22, 25], ['bush', 16.5, 25.6, 22, 25],
+  ['bush', 20.0, 25.6, 22, 25], ['bush', 23.5, 25.6, 22, 25],
+  ['lamp_post', 10.2, 26.4, 12, 68], ['lamp_post', 13.8, 26.4, 12, 68],
+  ['park_bench', 15.4, 29.6, 29, 31], ['park_bench', 12.4, 32.4, 29, 31],
+  ['flower_bed', 9.0, 29.5, 32, 25], ['flower_bed', 12.0, 29.5, 32, 25],
+  ['tree_round', 6.5, 28.0, 32, 86], ['tree_round_warm', 17.5, 27.0, 32, 86], ['tree_pine', 8.0, 32.5, 24, 90],
+  ['tree_round', 18.5, 31.5, 32, 86], ['tree_round_warm', 4.0, 31.0, 32, 86], ['tree_pine', 21.5, 28.0, 24, 90],
+  ['tree_round', 11.5, 35.0, 32, 86], ['tree_round', 15.5, 34.5, 32, 86],
+  // 뒤편 숲: 벽 너머로 윗부분만 보입니다
+  ['tree_round', -2.2, 3.5, 32, 86], ['tree_pine', -2.6, 8.0, 24, 90], ['tree_round_warm', -2.2, 12.5, 32, 86],
+  ['tree_pine', -2.6, 17.0, 24, 90], ['tree_round', -2.4, 21.0, 32, 86],
+  ['tree_round_warm', 3.5, -2.2, 32, 86], ['tree_pine', 8.0, -2.6, 24, 90], ['tree_round', 12.5, -2.2, 32, 86],
+  ['tree_pine', 17.0, -2.6, 24, 90], ['tree_round_warm', 21.0, -2.4, 32, 86]
+];
 
 // ── 24x24 7섹션 회사 캠퍼스 사물 배치 (오와 열 사무실·회의실·휴게실·진짜 화장실!) ──
 function getStaticProps() {
   const items = [
     // 👑 대표실: [2x2] 황금 집무 세트 + [2x1] 서버 뱅크 + 황금 배너 + CC0 보물금고
-    { gx: 2.6, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
-    { gx: 5.0, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.server_bank_2x1, p.x - 48, p.y - 68) },
+    { gx: 2.6, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.crystal_pillar, p.x - 24, p.y - 70) },
+    { gx: 5.0, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.crystal_pillar, p.x - 24, p.y - 70) },
     { gx: 1.3, gy: 3.6, draw: (p) => ctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
     { gx: 5.7, gy: 3.6, draw: (p) => ctx.drawImage(pixelAtlas.props.ceo_banner, p.x - 24, p.y - 30) },
     { gx: 3.5, gy: 3.6, draw: (p) => ctx.drawImage(pixelAtlas.props.ceo_suite_2x2, p.x - 64, p.y - 74) },
@@ -710,8 +833,8 @@ function getStaticProps() {
 
     // ☕ 스낵바: [3x1] 대형 카페 바 카운터 + 자판기 2대 + 카페 원탁 + CC0 에너지 드링크
     { gx: 2.8, gy: 9.4, draw: (p) => ctx.drawImage(pixelAtlas.props.snack_counter_3x1, p.x - 76, p.y - 78) },
-    { gx: 5.8, gy: 8.7, draw: (p) => ctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
-    { gx: 5.8, gy: 12.6, draw: (p) => ctx.drawImage(pixelAtlas.props.vending, p.x - 24, p.y - 34) },
+    { gx: 5.8, gy: 8.7, draw: (p) => ctx.drawImage(pixelAtlas.props.barrel_stack, p.x - 32, p.y - 50) },
+    { gx: 5.8, gy: 12.6, draw: (p) => ctx.drawImage(pixelAtlas.props.barrel_stack, p.x - 32, p.y - 50) },
     { gx: 3.4, gy: 12.1, draw: (p) => ctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
     { gx: 1.8, gy: 12.0, draw: (p) => ctx.drawImage(pixelAtlas.props.coffee_bar, p.x - 24, p.y - 24) },
     { gx: 4.6, gy: 12.4, draw: (p) => cc0Assets.energyGreen && ctx.drawImage(cc0Assets.energyGreen, p.x - 10, p.y - 20, 20, 20) },
@@ -733,16 +856,18 @@ function getStaticProps() {
     { gx: 3.4, gy: 22.2, draw: (p) => ctx.drawImage(pixelAtlas.props.mirror_sink_2x1, p.x - 48, p.y - 70) },
 
     // 💻 개발 사무실 뒤쪽 벽면 화이트보드 2대 + 냉온 정수기 + 대형 복합기 프린터
-    { gx: 10.5, gy: 1.1, draw: (p) => ctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
-    { gx: 14.5, gy: 1.1, draw: (p) => ctx.drawImage(pixelAtlas.props.whiteboard, p.x - 24, p.y - 28) },
-    { gx: 8.4, gy: 1.5, draw: (p) => ctx.drawImage(pixelAtlas.props.water_cooler, p.x - 20, p.y - 44) },
-    { gx: 16.8, gy: 1.8, draw: (p) => ctx.drawImage(pixelAtlas.props.printer_station, p.x - 28, p.y - 42) },
+    { gx: 16.8, gy: 3.3, draw: (p) => ctx.drawImage(pixelAtlas.props.barrel_stack, p.x - 32, p.y - 50) },
+    { gx: 17.0, gy: 13.2, draw: (p) => ctx.drawImage(pixelAtlas.props.crystal_pillar, p.x - 24, p.y - 70) },
 
     // 📊 회의실: 좌측 벽면 [2x1] 프레젠테이션 스크린 + 중앙 [3x2] 컨퍼런스 테이블 + 코너 화분 (유리문 통로 완전 개방!)
-    { gx: 8.4, gy: 19.4, draw: (p) => ctx.drawImage(pixelAtlas.props.presentation_board_2x1, p.x - 48, p.y - 62) },
+    { gx: 8.4, gy: 19.4, draw: (p) => ctx.drawImage(pixelAtlas.props.crystal_pillar, p.x - 24, p.y - 70) },
     { gx: 12.8, gy: 19.4, draw: (p) => ctx.drawImage(pixelAtlas.props.meeting_table_2x2, p.x - 90, p.y - 92) },
     { gx: 9.0, gy: 16.4, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
     { gx: 16.5, gy: 21.4, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 16.6, gy: 20.6, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 15.2, gy: 21.0, draw: (p) => ctx.drawImage(pixelAtlas.props.cafe_table, p.x - 24, p.y - 18) },
+    { gx: 16.7, gy: 16.4, draw: (p) => ctx.drawImage(pixelAtlas.props.barrel_stack, p.x - 32, p.y - 50) },
+    { gx: 8.5, gy: 22.2, draw: (p) => ctx.drawImage(pixelAtlas.props.bookshelf, p.x - 24, p.y - 24) },
 
     // 🚪 각 방 출입문 아치 프레임 (벽 축 u / v 방향별 정확 정렬!)
     { gx: 7.0, gy: 3.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_gold_u, p.x - 48, p.y - 48) },
@@ -751,26 +876,35 @@ function getStaticProps() {
     { gx: 3.5, gy: 14.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_v, p.x - 48, p.y - 48) },
     { gx: 7.0, gy: 16.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_u, p.x - 48, p.y - 48) },
     { gx: 3.5, gy: 19.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_rest_v, p.x - 48, p.y - 48) },
-    { gx: 12.5, gy: 15.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_v, p.x - 48, p.y - 48) },
-    { gx: 18.0, gy: 5.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_u, p.x - 48, p.y - 48) },
-    { gx: 18.0, gy: 12.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_u, p.x - 48, p.y - 48) },
-    { gx: 18.0, gy: 18.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_glass_u, p.x - 48, p.y - 48) },
+    { gx: 12.5, gy: 15.0, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_v, p.x - 48, p.y - 48) },
+    { gx: 18.0, gy: 5.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_u, p.x - 48, p.y - 48) },
+    { gx: 18.0, gy: 12.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_u, p.x - 48, p.y - 48) },
+    { gx: 18.0, gy: 18.5, draw: (p) => ctx.drawImage(pixelAtlas.props.door_wood_u, p.x - 48, p.y - 48) },
 
     // 🚪 회사 로비: [3x1] 대형 리셉션 카운터 + [2x1] 방문객 대기 소파 + 대형 화분
     { gx: 20.6, gy: 6.0, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_reception_3x1, p.x - 76, p.y - 78) },
     { gx: 20.6, gy: 12.8, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
     { gx: 21.0, gy: 2.0, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
-    { gx: 21.0, gy: 9.6, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) }
+    { gx: 21.0, gy: 9.6, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 22.2, gy: 10.4, draw: (p) => ctx.drawImage(pixelAtlas.props.lobby_sofa_2x1, p.x - 48, p.y - 54) },
+    { gx: 22.2, gy: 14.4, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 22.2, gy: 21.8, draw: (p) => ctx.drawImage(pixelAtlas.props.plant_trap, p.x - 24, p.y - 30) },
+    { gx: 19.4, gy: 21.8, draw: (p) => ctx.drawImage(pixelAtlas.props.barrel_stack, p.x - 32, p.y - 50) },
+    ...EXTERIOR_PROPS.map(([key, gx, gy, ax, ay]) => ({
+      gx, gy, draw: (p) => ctx.drawImage(exteriorAtlas.props[key], p.x - ax, p.y - ay)
+    }))
   ];
 
   // 💻 개발 사무실: 오와 열 딱 맞춘 3열 × 4행 = 12개 개인 워크스테이션 (책상+컴퓨터+의자+파티션!)
   const workingCount = residents.filter(atDesk).length;
   OFFICE_DESKS.forEach((d, idx) => {
     const active = idx < workingCount;
+    const seat = seatOf(d);
+    items.push({ gx: seat.gx, gy: seat.gy, draw: (p) => ctx.drawImage(pixelAtlas.props.office_chair, p.x - 24, p.y - 44) });
     items.push({
       gx: d.gx,
       gy: d.gy,
-      draw: (p) => ctx.drawImage(active ? pixelAtlas.props.workstation_on : pixelAtlas.props.workstation_off, p.x - 36, p.y - 46)
+      draw: (p) => ctx.drawImage(active ? pixelAtlas.props.workstation_on : pixelAtlas.props.workstation_off, p.x - 48, p.y - 62)
     });
   });
 
@@ -846,7 +980,10 @@ function drawActorPixel(a) {
         : 0;
 
   const x = Math.round(sp.x + (a.recoil > 0 ? Math.sin(a.recoil * Math.PI) * 5 : 0));
-  const y = sp.y - hop;
+  // 자리에 앉아 있으면 의자 높이만큼 내려 책상 뒤에 앉은 것처럼 보이게 한다.
+  const seated = !lifted && !moving && !cheering && a.seat && atDesk(a.data)
+    && Math.hypot(a.gx - a.seat.gx, a.gy - a.seat.gy) < 0.12;
+  const y = sp.y - hop + (seated ? SIT_SINK : 0);
 
   // 발밑 선택/종족/착지 링 + 접지 그림자
   ctx.fillStyle = lifted ? '#ffe066dd' : (a.data.id === selected ? '#ffd15c' : `${race.color}aa`);
@@ -910,7 +1047,7 @@ function drawHighResOverlays(shakeX, shakeY) {
     // 아담하고 깔끔한 이름표 & 자연스러운 말풍선!
     ctx.font = '700 9px Galmuri11, Pretendard, sans-serif';
     const tw = Math.ceil(ctx.measureText(label).width) + 14;
-    ctx.fillStyle = '#161026dd';
+    ctx.fillStyle = '#12262add';
     ctx.fillRect(Math.round(sp.x - tw / 2), sp.y + 5, tw, 15);
     ctx.strokeStyle = race.color;
     ctx.lineWidth = 1.4;
@@ -930,7 +1067,7 @@ function drawHighResOverlays(shakeX, shakeY) {
       ctx.beginPath();
       ctx.roundRect(bx, by, mw, 18, 6);
       ctx.fill();
-      ctx.strokeStyle = '#6c5a96';
+      ctx.strokeStyle = '#3d6b63';
       ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.fillStyle = '#fffdfaf4';
@@ -940,35 +1077,43 @@ function drawHighResOverlays(shakeX, shakeY) {
       ctx.lineTo(sp.x, by + 21);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#241830';
+      ctx.fillStyle = '#1f2e30';
       ctx.textAlign = 'center';
       ctx.fillText(a.mood, sp.x, by + 12);
       ctx.textAlign = 'left';
     }
   }
 
+  // 방 이름표: UI와 같은 잉크 외곽선 리본 + 외곽선 흰 글씨
   const drawTag = (gx, gy, label, bgCol) => {
     const sp = toIso(gx, gy);
-    ctx.font = '700 9.5px Galmuri11, Pretendard, sans-serif';
-    const w = Math.ceil(ctx.measureText(label).width) + 14;
+    ctx.font = '700 10px Galmuri11, Pretendard, sans-serif';
+    const w = Math.ceil(ctx.measureText(label).width) + 18;
+    const x = Math.round(sp.x - w / 2);
+    const y = sp.y - 42;
+    ctx.fillStyle = '#1b2b2e';
+    ctx.beginPath(); ctx.roundRect(x - 1.5, y - 1.5, w + 3, 22, 7); ctx.fill();
     ctx.fillStyle = bgCol;
-    ctx.fillRect(Math.round(sp.x - w / 2), sp.y - 40, w, 17);
-    ctx.strokeStyle = '#ffffff66';
-    ctx.lineWidth = 1.1;
-    ctx.strokeRect(Math.round(sp.x - w / 2), sp.y - 40, w, 17);
-    ctx.fillStyle = '#fff8ed';
+    ctx.beginPath(); ctx.roundRect(x, y, w, 17, 6); ctx.fill();
+    ctx.fillStyle = '#ffffff40';
+    ctx.fillRect(x + 4, y + 2, w - 8, 2);
     ctx.textAlign = 'center';
-    ctx.fillText(label, sp.x, sp.y - 28.5);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#1b2b2e';
+    ctx.strokeText(label, sp.x, y + 12.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(label, sp.x, y + 12.5);
     ctx.textAlign = 'left';
   };
-  drawTag(3.0, 0.9, '👑 대표실(HQ)', '#854d0ef0');
-  drawTag(3.0, 7.8, '☕ 스낵바', '#881337f0');
-  drawTag(3.0, 14.8, '🛋️ 휴게실', '#5b21b6f0');
-  drawTag(3.0, 19.8, '🚻 화장실', '#0f766ef0');
-  drawTag(12.5, 0.9, '💻 개발 사무실', '#1e3a8af0');
-  drawTag(12.5, 15.8, '📊 회의실', '#1e293bf0');
-  drawTag(20.6, 1.4, '🚪 회사 로비', '#312e81f0');
-  if (mode === 'invasion') drawTag(22.6, 19.2, '🚨 침공 출입구', '#be123cf5');
+  drawTag(3.0, 0.9, '길드장실', '#c4532a');
+  drawTag(3.0, 7.8, '주점', '#d9822b');
+  drawTag(3.0, 14.8, '휴게실', '#3aa0d8');
+  drawTag(3.0, 19.8, '온천', '#1f9e8f');
+  drawTag(12.5, 0.9, '의뢰 홀', '#4a8cff');
+  drawTag(12.5, 15.8, '작전실', '#3f6496');
+  drawTag(20.6, 1.4, '입구 홀', '#7a6a5a');
+  if (mode === 'invasion') drawTag(22.6, 19.2, '성문', '#e0344a');
 
   for (const fl of floaters) {
     ctx.globalAlpha = Math.min(1, (fl.life / fl.maxLife) * 1.6);
@@ -1373,7 +1518,7 @@ function render(ts) {
 
   // 메인 DPR 2x 캔버스에 카메라 줌/팬 1패스 직렌더 (이중 리샘플링 & 비정수 픽셀 찢어짐 완전 제거!)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#110d1b';
+  ctx.fillStyle = '#0c1f22';
   ctx.fillRect(0, 0, W, H);
 
   const s = DPR * camZoom;
@@ -1545,7 +1690,7 @@ function choose(id) {
 
 function pixelPoint(e) {
   const rect = canvas.getBoundingClientRect();
-  const scale = Math.min(rect.width / PW, rect.height / PH);
+  const scale = Math.max(rect.width / PW, rect.height / PH); // object-fit: cover
   const offsetX = (rect.width - PW * scale) / 2;
   const offsetY = (rect.height - PH * scale) / 2;
   const screenX = (e.clientX - rect.left - offsetX) / scale;
@@ -1609,7 +1754,7 @@ window.addEventListener('mousemove', (e) => {
   }
 
   const rect = canvas.getBoundingClientRect();
-  const scale = Math.min(rect.width / PW, rect.height / PH);
+  const scale = Math.max(rect.width / PW, rect.height / PH); // object-fit: cover
   targetCamX = dragCamStartX - dx / (scale * camZoom);
   targetCamY = dragCamStartY - dy / (scale * camZoom);
   clampCamera();
@@ -1790,7 +1935,7 @@ $('fullscreen').addEventListener('click', async () => {
 
 function setConnection(on) {
   const el = $('connection');
-  el.textContent = on ? '● 실시간 연결' : '연결 끊김 · 재연결 중';
+  el.textContent = on ? '실시간 연결' : '재연결 중';
   el.className = `connection ${on ? 'online' : 'offline'}`;
 }
 
@@ -1806,6 +1951,7 @@ async function loadCC0Image(src) {
 async function start() {
   try {
     pixelAtlas = createPixelAtlas();
+    exteriorAtlas = createExteriorAtlas();
     chibiAtlas = createChibiCharacterAtlas();
     await loadHQCharacterSprites(chibiAtlas);
     const [chest, energyGreen, energyRed, energyBlue] = await Promise.all([

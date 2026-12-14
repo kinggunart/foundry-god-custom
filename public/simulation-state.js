@@ -289,3 +289,48 @@ export function route(grid, start, goal) {
   }
   return [];
 }
+
+
+// 실무 활동 데이터 기반 캐릭터 레벨(Lv.1~50) · 4대 능력치 · 참여 프로젝트 이력 산출!
+export function computeAgentStats(agent, allSessions = []) {
+  const raceKey = agent?.profile?.race?.key || 'codex';
+  const clsKey = agent?.profile?.cls?.key || 'gunner';
+  const s = statusOf(agent);
+
+  const sameToolSessions = allSessions.filter((x) => (x.tool || x.provider) === (agent.tool || agent.provider));
+  const projectSet = new Set();
+  if (agent.project) projectSet.add(agent.project);
+  for (const x of sameToolSessions) {
+    if (x.project) projectSet.add(x.project);
+  }
+  const projects = [...projectSet].slice(0, 8);
+
+  const ageMin = agent.updatedAt ? Math.max(0, (Date.now() - Number(agent.updatedAt)) / 60000) : 30;
+  const recencyBonus = ageMin < 5 ? 6 : ageMin < 30 ? 4 : ageMin < 180 ? 2 : 0;
+  const activeBonus = s.key === 'working' ? 5 : s.key === 'waiting' ? 2 : 0;
+  const sessionExp = Math.min(24, sameToolSessions.length * 3 + projects.length * 4);
+  const hashSeed = String(agent.id || agent.title || '').split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) % 97, 7);
+  const level = Math.max(1, Math.min(50, 5 + sessionExp + recencyBonus + activeBonus + (hashSeed % 5)));
+
+  const base = {
+    architect: { atk: 74, int: 92, poise: 68, spd: 76 },
+    knight: { atk: 88, int: 66, poise: 90, spd: 72 },
+    scholar: { atk: 68, int: 95, poise: 74, spd: 78 },
+    mage: { atk: 86, int: 90, poise: 62, spd: 80 },
+    ranger: { atk: 80, int: 78, poise: 64, spd: 94 },
+    alchemist: { atk: 76, int: 88, poise: 70, spd: 84 },
+    gunner: { atk: 90, int: 74, poise: 66, spd: 88 },
+    guardian: { atk: 72, int: 76, poise: 96, spd: 68 },
+    mechanic: { atk: 78, int: 82, poise: 84, spd: 86 }
+  }[clsKey] || { atk: 75, int: 75, poise: 75, spd: 75 };
+
+  const lvGain = Math.round((level - 1) * 0.65);
+  const workBoost = s.key === 'working' ? 6 : 0;
+  const atk = Math.min(99, base.atk + lvGain + workBoost);
+  const int = Math.min(99, base.int + lvGain + (raceKey === 'claude' ? 4 : 0));
+  const poise = Math.min(99, base.poise + lvGain + (raceKey === 'codex' ? 4 : 0));
+  const spd = Math.min(99, base.spd + lvGain + (raceKey === 'gemini' ? 4 : 0));
+  const power = Math.round((atk + int + poise + spd) * (1 + level * 0.04));
+
+  return { level, atk, int, poise, spd, power, projects, sessionCount: Math.max(1, sameToolSessions.length) };
+}

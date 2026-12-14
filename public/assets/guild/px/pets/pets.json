@@ -1,0 +1,374 @@
+{
+ "frameW": 24,
+ "frameH": 22,
+ "foot": [
+  12,
+  21
+ ],
+ "frames": [
+  "side",
+  "side_idle2",
+  "side_blink",
+  "side_walk1",
+  "side_walk2",
+  "side_walk3",
+  "side_walk4",
+  "sit",
+  "sit_blink",
+  "sleep1",
+  "sleep2",
+  "happy",
+  "down",
+  "down_blink",
+  "down_walk1",
+  "down_walk2",
+  "up",
+  "up_walk1",
+  "up_walk2",
+  "sp1",
+  "sp2",
+  "sp3",
+  "sp4"
+ ],
+ "anims": {
+  "idle": [
+   "side",
+   "side_idle2"
+  ],
+  "walk": [
+   "side_walk1",
+   "side_walk2",
+   "side_walk3",
+   "side_walk4"
+  ],
+  "down_walk": [
+   "down_walk1",
+   "down",
+   "down_walk2",
+   "down"
+  ],
+  "up_walk": [
+   "up_walk1",
+   "up",
+   "up_walk2",
+   "up"
+  ],
+  "sit": [
+   "sit"
+  ],
+  "sleep": [
+   "sleep1",
+   "sleep2"
+  ],
+  "happy": [
+   "happy"
+  ]
+ },
+ "pets": {
+  "shiba": {
+   "label": "시바",
+   "missing": []
+  },
+  "corgi": {
+   "label": "코기",
+   "missing": []
+  },
+  "tabby": {
+   "label": "치즈 고양이",
+   "missing": []
+  },
+  "tux": {
+   "label": "턱시도 고양이",
+   "missing": []
+  },
+  "hamster": {
+   "label": "햄스터",
+   "missing": []
+  },
+  "robovac": {
+   "label": "로봇청소기",
+   "missing": []
+  },
+  "golden": {
+   "label": "골든 리트리버",
+   "missing": []
+  },
+  "pug": {
+   "label": "퍼그",
+   "missing": []
+  },
+  "rabbit": {
+   "label": "흰 토끼",
+   "missing": []
+  },
+  "parrot": {
+   "label": "앵무새",
+   "anims": {
+    "fly": [
+     "sp1",
+     "sp2"
+    ],
+    "talk": [
+     "sp3",
+     "side"
+    ]
+   },
+   "missing": []
+  },
+  "turtle": {
+   "label": "거북이",
+   "anims": {
+    "hide": [
+     "sp1"
+    ],
+    "peek": [
+     "sp2",
+     "sp1"
+    ]
+   },
+   "missing": []
+  },
+  "hedgehog": {
+   "label": "고슴도치",
+   "anims": {
+    "ball": [
+     "sp1",
+     "sp2"
+    ]
+   },
+   "missing": []
+  },
+  "capy": {
+   "label": "카피바라",
+   "anims": {
+    "swim": [
+     "sp1",
+     "sp2"
+    ]
+   },
+   "missing": []
+  },
+  "duck": {
+   "label": "오리",
+   "anims": {
+    "swim": [
+     "sp1",
+     "sp2"
+    ]
+   },
+   "missing": []
+  },
+  "ferret": {
+   "label": "페럿",
+   "anims": {
+    "dance": [
+     "sp1",
+     "sp2"
+    ]
+   },
+   "missing": []
+  },
+  "penguin": {
+   "label": "펭귄",
+   "anims": {
+    "slide": [
+     "sp1",
+     "sp2"
+    ],
+    "flap": [
+     "sp3",
+     "side"
+    ]
+   },
+   "missing": []
+  }
+ },
+ "items": {
+  "frameW": 12,
+  "frameH": 12,
+  "foot": [
+   6,
+   11
+  ],
+  "frames": [
+   "bone",
+   "ball",
+   "fish",
+   "seed",
+   "coin",
+   "gift",
+   "star"
+  ]
+ },
+ "glyphs": {
+  "heart": {
+   "rows": [
+    ".oo.oo.",
+    "ohHohho",
+    "ohhhhho",
+    ".ohhho.",
+    "..oho..",
+    "...o..."
+   ]
+  },
+  "heart_s": {
+   "rows": [
+    "h.h",
+    "hhh",
+    ".h."
+   ]
+  },
+  "excl": {
+   "rows": [
+    "oo",
+    "LL",
+    "LL",
+    "LL",
+    "oo",
+    "LL",
+    "oo"
+   ]
+  },
+  "spark": {
+   "rows": [
+    "..L..",
+    "..L..",
+    "LLLLL",
+    "..L..",
+    "..L.."
+   ]
+  },
+  "spark_s": {
+   "rows": [
+    ".L.",
+    "LLL",
+    ".L."
+   ]
+  },
+  "z": {
+   "rows": [
+    "LLL",
+    "..L",
+    ".L.",
+    "LLL"
+   ]
+  },
+  "note": {
+   "rows": [
+    "..ooo",
+    "..o.o",
+    "..o..",
+    "ooo..",
+    "ooo.."
+   ]
+  },
+  "dots": {
+   "rows": [
+    "o.o.o"
+   ]
+  },
+  "q": {
+   "rows": [
+    ".ooo.",
+    "o...o",
+    "...o.",
+    "..o..",
+    ".....",
+    "..o.."
+   ]
+  }
+ },
+ "roster": [
+  {
+   "id": "kong",
+   "name": "콩이",
+   "kind": "shiba"
+  },
+  {
+   "id": "dubu",
+   "name": "두부",
+   "kind": "shiba"
+  },
+  {
+   "id": "sikppang",
+   "name": "식빵",
+   "kind": "corgi"
+  },
+  {
+   "id": "nabi",
+   "name": "나비",
+   "kind": "tabby"
+  },
+  {
+   "id": "kkami",
+   "name": "까미",
+   "kind": "tux"
+  },
+  {
+   "id": "cookie",
+   "name": "쿠키",
+   "kind": "hamster"
+  },
+  {
+   "id": "robo",
+   "name": "로보",
+   "kind": "robovac"
+  },
+  {
+   "id": "butter",
+   "name": "버터",
+   "kind": "golden"
+  },
+  {
+   "id": "hoppang",
+   "name": "호빵",
+   "kind": "pug"
+  },
+  {
+   "id": "somi",
+   "name": "솜이",
+   "kind": "rabbit"
+  },
+  {
+   "id": "mango",
+   "name": "망고",
+   "kind": "parrot"
+  },
+  {
+   "id": "neurimbo",
+   "name": "느림보",
+   "kind": "turtle"
+  },
+  {
+   "id": "bamsong",
+   "name": "밤송이",
+   "kind": "hedgehog"
+  },
+  {
+   "id": "capy",
+   "name": "카피",
+   "kind": "capy"
+  },
+  {
+   "id": "kkwaek",
+   "name": "꽥이",
+   "kind": "duck"
+  },
+  {
+   "id": "jjoreu",
+   "name": "쪼르",
+   "kind": "ferret"
+  },
+  {
+   "id": "peng",
+   "name": "펭",
+   "kind": "penguin"
+  }
+ ],
+ "glyphPalette": {
+  "o": "#120d14",
+  "L": "#ffffff",
+  "h": "#ff6f8e",
+  "H": "#ffd1da"
+ }
+}

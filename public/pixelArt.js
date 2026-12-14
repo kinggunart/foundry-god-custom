@@ -44,8 +44,8 @@ function renderSpriteGrid(rows, pal, outlineHex = '#261b33', scale = 3) {
 
 // 2:1 정수 아이소메트릭 3D 픽셀 박스 빌더 (깔끔한 베벨 + 걸레받이 + 벽돌 패턴)
 // dotSize=2 지원으로 캐릭터·몬스터와 시각적 픽셀 밀도 균형!
-function drawIsoBox(g, ox, oy, uLen, vLen, h, pal, opts = {}) {
-  const { brick = false, baseboard = false } = opts;
+export function drawIsoBox(g, ox, oy, uLen, vLen, h, pal, opts = {}) {
+  const { brick = false, baseboard = false, faceFn = null, seamless = false } = opts;
   const px = (x, y, col) => {
     g.fillStyle = col;
     g.fillRect(Math.round(x), Math.round(y), 1, 1);
@@ -55,9 +55,11 @@ function drawIsoBox(g, ox, oy, uLen, vLen, h, pal, opts = {}) {
     const bx = ox - v * 2;
     const by = oy - v;
     for (let z = 0; z < h; z++) {
-      const isOutline = z === 0 || z === h - 1 || v === vLen - 1;
+      const isOutline = z === 0 || z === h - 1 || (!seamless && v === vLen - 1);
       let col = pal.left;
+      const fc = !isOutline && faceFn ? faceFn('left', v, z, h, pal) : null;
       if (isOutline) col = pal.outline;
+      else if (fc) col = fc;
       else if (baseboard && z <= 2) col = pal.leftDark;
       else if (z === h - 2) col = pal.leftLight;
       else if (brick && (z % 5 === 0 || ((v + Math.floor(z / 5) * 3) % 6 === 0))) col = pal.leftDark;
@@ -70,9 +72,11 @@ function drawIsoBox(g, ox, oy, uLen, vLen, h, pal, opts = {}) {
     const bx = ox + u * 2;
     const by = oy - u;
     for (let z = 0; z < h; z++) {
-      const isOutline = z === 0 || z === h - 1 || u === uLen - 1;
+      const isOutline = z === 0 || z === h - 1 || (!seamless && u === uLen - 1);
       let col = pal.right;
+      const fc = !isOutline && faceFn ? faceFn('right', u, z, h, pal) : null;
       if (isOutline) col = pal.outline;
+      else if (fc) col = fc;
       else if (baseboard && z <= 2) col = pal.rightDark;
       else if (z === h - 2) col = pal.rightLight;
       else if (brick && (z % 5 === 0 || ((u + Math.floor(z / 5) * 3) % 6 === 0))) col = pal.rightDark;
@@ -81,25 +85,37 @@ function drawIsoBox(g, ox, oy, uLen, vLen, h, pal, opts = {}) {
     }
   }
 
-  for (let z = 1; z < h - 1; z++) {
-    px(ox, oy - z, pal.edge || pal.rightLight);
+  if (!seamless) {
+    for (let z = 1; z < h - 1; z++) {
+      px(ox, oy - z, pal.edge || pal.rightLight);
+    }
   }
 
-  for (let u = 0; u < uLen; u++) {
-    for (let v = 0; v < vLen; v++) {
+  // 윗면: 정수 칸(u,v)만 찍으면 같은 줄에서 2px씩 구멍이 생겨 체크무늬로 깨져 보였다.
+  // (2026-12-13) 반 칸(u+0.5, v+0.5) 위치도 함께 채워 윗면을 빈틈없이 메운다.
+  const { topFn = null } = opts;
+  for (let u2 = 0; u2 <= (uLen - 1) * 2; u2++) {
+    for (let v2 = 0; v2 <= (vLen - 1) * 2; v2++) {
+      if ((u2 + v2) % 2) continue;
+      const u = u2 / 2;
+      const v = v2 / 2;
       const tx = ox + (u - v) * 2;
       const ty = oy - (u + v) - h;
       const isEdge = u === 0 || v === 0 || u === uLen - 1 || v === vLen - 1;
-      const isBevel = (u === uLen - 2 || v === vLen - 2) && !isEdge;
-      const col = isEdge ? pal.outline : isBevel ? pal.topLight : ((u + v) % 4 === 0 ? pal.topAlt : pal.top);
+      const isBevel = !isEdge && (u >= uLen - 2 || v >= vLen - 2);
+      let col;
+      if (isEdge) col = seamless ? pal.topAlt : pal.outline;
+      else if (isBevel) col = pal.topLight;
+      else if (topFn) col = topFn(u, v, pal);
+      else col = ((Math.floor(u) * 7 + Math.floor(v) * 3) % 11 === 0) ? pal.topAlt : pal.top;
       px(tx, ty, col);
-      px(tx + 1, ty, isEdge ? pal.outline : col);
+      px(tx + 1, ty, col);
     }
   }
 }
 
 // 64x32 고밀도 2:1 아이소메트릭 바닥 타일
-function buildHighResTile(pixelFn) {
+export function buildHighResTile(pixelFn) {
   const { c, g } = makeCanvas(64, 32);
   for (let y = 0; y < 32; y++) {
     const half = y < 16 ? (y + 1) * 2 : (32 - y) * 2;
@@ -117,91 +133,119 @@ function buildHighResTile(pixelFn) {
   return c;
 }
 
+// 벽 윗면 돌 캡: 3칸 크기 돌을 줄마다 엇갈려 쌓고, 줄눈(topAlt)과 돌 윗변 하이라이트(topLight)를 넣는다.
+function cobbleTop(u, v, pal) {
+  const row = Math.floor(v / 3);
+  const cu = (u + (row % 2) * 1.5) % 3;
+  const cv = v % 3;
+  if (cu < 0.5 || cv < 0.5) return pal.topAlt;
+  if (cu < 1 || cv < 1) return pal.topLight;
+  return pal.top;
+}
+
 function buildArchWall(h, pal, brick = true) {
   const { c, g } = makeCanvas(64, 32 + h);
-  drawIsoBox(g, 32, 31 + h, 15, 15, h, pal, { brick, baseboard: h >= 12 });
+  drawIsoBox(g, 32, 31 + h, 15, 15, h, pal, { brick, baseboard: h >= 12, topFn: cobbleTop });
   return c;
 }
 
 export function createPixelAtlas() {
-  // ── 1. 64x32 소프트 파스텔 고밀도 아이소메트릭 바닥 타일 8종 (캐릭터·가구가 확 살아나는 밸런스!) ──
+  // ── 1. 바닥 타일 (2026-12-13 픽셀 재정립) ──
+  // 규칙: 타일 하나 = 큰 바닥재 한 장. 칸마다 검은 격자선을 긋지 않고,
+  // 위쪽 두 변은 밝게, 아래쪽 두 변은 어둡게 깎아 두툼한 판처럼 보이게 한다.
+  // 타입마다 A/B 두 장을 만들고 (gx+gy) 홀짝으로 번갈아 깔아 큰 체크 무늬를 만든다.
+  const isoTile = (fn) => buildHighResTile((x, y) => {
+    const cx = x + 0.5;
+    const cy = y + 0.5;
+    const u = Math.max(0, Math.min(15.99, ((cx - 32) / 32 + cy / 16) * 8));
+    const v = Math.max(0, Math.min(15.99, (cy / 16 - (cx - 32) / 32) * 8));
+    return fn(u, v, x, y);
+  });
+  // 베벨 판석: hl(윗변) · sh(아랫변) · base · center(가운데 마름모)
+  const bevel = (p) => isoTile((u, v) => {
+    if (u < 1.2 || v < 1.2) return p.hl;
+    if (u > 14.8 || v > 14.8) return p.sh;
+    const d = Math.max(Math.abs(u - 8), Math.abs(v - 8));
+    if (p.center && d < 4.6) return p.center;
+    if (p.ring && d >= 4.6 && d < 5.8) return p.ring;
+    return p.base;
+  });
+  // 원목 마루: gx 방향으로 긴 널, 널마다 이음매 위치를 엇갈림
+  const planks = (p, shift) => isoTile((u, v) => {
+    const row = Math.floor(v / 4);
+    const inRow = v - row * 4;
+    if (inRow < 0.55) return p.seam;
+    const joint = (row * 5 + shift) % 16;
+    if (Math.abs(u - joint) < 0.5) return p.seam;
+    if (inRow < 1.3) return p.hl;
+    const tone = (row + shift) % 3;
+    return tone === 0 ? p.a : tone === 1 ? p.b : p.c;
+  });
+  // 카펫: 성긴 디더 점 + B 장에는 작은 마름모 문양
+  const carpet = (p, motif) => isoTile((u, v, x, y) => {
+    if (u < 0.7 || v < 0.7) return p.hl;
+    if (motif) {
+      const d = Math.max(Math.abs(u - 8), Math.abs(v - 8));
+      if (d < 1.6) return p.motif;
+      if (d >= 2.6 && d < 3.4) return p.motifRing;
+    }
+    if ((x + y * 3) % 9 === 0) return p.dot;
+    return p.base;
+  });
+  // 모자이크 타일: 4x4 작은 타일 + 줄눈
+  const mosaic = (p, alt) => isoTile((u, v) => {
+    if (u % 4 < 0.55 || v % 4 < 0.55) return p.grout;
+    const cell = (Math.floor(u / 4) + Math.floor(v / 4) + (alt ? 1 : 0)) % 2;
+    const local = Math.min(u % 4, v % 4);
+    if (local < 1.3) return cell ? p.hlA : p.hlB;
+    return cell ? p.a : p.b;
+  });
+
   const tiles = {
-    // 👑 대표실: 고급 소프트 골드 대리석 + 은은한 인레이
-    ceo: buildHighResTile((x, y, edge) => {
-      if (edge) return '#c9933b';
-      const d = Math.abs(x - 32) / 2 + Math.abs(y - 16);
-      if (d < 3.5) return '#fff6cc';
-      const sub = (Math.floor((x + y * 2) / 16) + Math.floor((x - y * 2 + 128) / 16)) % 2 === 0;
-      return sub ? '#f5d278' : '#ecc15e';
+    // 대표실: 금빛 판석 (가운데 밝은 마름모)
+    ceo: planks({ seam: '#5e3219', hl: '#b9764a', a: '#9a5a35', b: '#8f522f', c: '#a2623b' }, 3),
+    ceo_b: planks({ seam: '#5e3219', hl: '#b9764a', a: '#8f522f', b: '#a2623b', c: '#9a5a35' }, 11),
+    // 개발 사무실: 따뜻한 원목 마루
+    office: planks({ seam: '#9a5f2e', hl: '#f0c08a', a: '#dca067', b: '#d4955b', c: '#e2a970' }, 0),
+    office_b: planks({ seam: '#9a5f2e', hl: '#f0c08a', a: '#d4955b', b: '#e2a970', c: '#dca067' }, 8),
+    // 스낵바: 크림 / 체리 체크 판석
+    snackbar: bevel({ hl: '#fff8ec', sh: '#d9b9a0', base: '#fbe9d2', center: '#fff3e2' }),
+    snackbar_b: bevel({ hl: '#f4878f', sh: '#a83346', base: '#e35a69', center: '#ec6f7c' }),
+    // 휴게실: 민트 카펫
+    lounge: carpet({ hl: '#b6ead0', base: '#8fd6b2', dot: '#a6e2c3' }, false),
+    lounge_b: carpet({ hl: '#b6ead0', base: '#86cfaa', dot: '#a6e2c3', motif: '#e9fff4', motifRing: '#6dbb94' }, true),
+    // 화장실: 아쿠아 모자이크
+    restroom: mosaic({ grout: '#7fbfc4', a: '#e9fbfb', b: '#c4ecee', hlA: '#ffffff', hlB: '#dcf6f7' }, false),
+    restroom_b: mosaic({ grout: '#7fbfc4', a: '#e9fbfb', b: '#c4ecee', hlA: '#ffffff', hlB: '#dcf6f7' }, true),
+    // 회의실: 네이비 카펫
+    meeting: carpet({ hl: '#7d9ccc', base: '#557aae', dot: '#6688bb' }, false),
+    meeting_b: carpet({ hl: '#7d9ccc', base: '#4f73a6', dot: '#6688bb', motif: '#f3c64e', motifRing: '#3d5e8e' }, true),
+    // 로비: 샌드스톤 대리석 판석
+    lobby: bevel({ hl: '#d9dcd8', sh: '#7f8784', base: '#b3b9b5', center: '#bfc4c0' }),
+    lobby_b: bevel({ hl: '#cfd3cf', sh: '#747c79', base: '#a7aeaa', center: '#b3b9b5' }),
+    // 출입구 레드 카펫 매트 (금색 테두리)
+    gate: isoTile((u, v) => {
+      if (u < 1.2 || v < 1.2 || u > 14.8 || v > 14.8) return '#ffd873';
+      if (u < 2.4 || v < 2.4 || u > 13.6 || v > 13.6) return '#b8730c';
+      return (Math.floor(u) + Math.floor(v)) % 4 < 2 ? '#e11d48' : '#c8173f';
     }),
-    // 💻 개발 사무실: 따뜻한 내추럴 라이트 오크 마루 (부드러운 결)
-    office: buildHighResTile((x, y, edge) => {
-      if (edge) return '#cfa982';
-      const u = x + y * 2;
-      const v = x - y * 2 + 128;
-      if (u % 14 === 0) return '#d4b08a';
-      if (v % 28 === 0 && (Math.floor(u / 14) % 2 === 0)) return '#d4b08a';
-      if (u % 14 === 1) return '#f7e5cc';
-      return (Math.floor(u / 14) % 2 === 0) ? '#f0d9b9' : '#ead0ac';
-    }),
-    // ☕ 스낵바: 부드러운 크림 & 파스텔 피치-로즈 카페 타일
-    snackbar: buildHighResTile((x, y, edge) => {
-      if (edge) return '#c98b99';
-      const u = Math.floor((x + y * 2) / 16);
-      const v = Math.floor((x - y * 2 + 128) / 16);
-      return (u + v) % 2 === 0 ? '#fdf3f0' : '#f0bcc6';
-    }),
-    // 🚻 화장실: 호텔식 아쿠아-화이트 모자이크 세라믹 타일 (은은한 광택)
-    restroom: buildHighResTile((x, y, edge) => {
-      if (edge) return '#8ec2c4';
-      const u = Math.floor((x + y * 2) / 12);
-      const v = Math.floor((x - y * 2 + 128) / 12);
-      if ((x + y * 2) % 12 === 0 || (x - y * 2 + 128) % 12 === 0) return '#b5dede';
-      return (u + v) % 2 === 0 ? '#f5fdfd' : '#dcf2f2';
-    }),
-    // 🚪 회사 로비: 모던 소프트 슬레이트 대리석
-    lobby: buildHighResTile((x, y, edge) => {
-      if (edge) return '#4b4563';
-      const u = Math.floor((x + y * 2) / 16);
-      const v = Math.floor((x - y * 2 + 128) / 16);
-      if ((x + y) % 17 === 0 && x > 14 && x < 50 && y > 7 && y < 25) return '#827b9e';
-      return (u + v) % 2 === 0 ? '#6e678a' : '#635c7d';
-    }),
-    // 출입구 레드 카펫 매트 (황금 테두리)
-    gate: buildHighResTile((x, y, edge) => {
-      if (edge) return '#ffd873';
-      const d = Math.abs(x - 32) / 2 + Math.abs(y - 16);
-      if (d > 11 && d < 13) return '#f59e0b';
-      return (x + y) % 6 < 3 ? '#e11d48' : '#be123c';
-    }),
-    carpet: buildHighResTile((x, y, edge) => {
-      if (edge) return '#fcd34d';
-      const d = Math.abs(x - 32) / 2 + Math.abs(y - 16);
-      if (d < 4) return '#fde047';
-      return '#b91c1c';
-    }),
-    // 📊 회의실 전용 모던 미드나잇 블루 카펫 타일
-    meeting: buildHighResTile((x, y, edge) => {
-      if (edge) return '#374866';
-      const u = Math.floor((x + y * 2) / 16);
-      const v = Math.floor((x - y * 2 + 128) / 16);
-      return (u + v) % 2 === 0 ? '#4d6082' : '#445675';
-    }),
-    // 🛋️ 휴게실 전용 포근한 파스텔 라벤더 카펫
-    lounge: buildHighResTile((x, y, edge) => {
-      if (edge) return '#9c86b8';
-      const u = Math.floor((x + y * 2) / 16);
-      const v = Math.floor((x - y * 2 + 128) / 16);
-      return (u + v) % 2 === 0 ? '#e6daf5' : '#dacbe8';
+    // 대표실 가운데 붉은 카펫 (금색 마름모)
+    carpet: isoTile((u, v) => {
+      if (u < 1 || v < 1) return '#f87171';
+      const d = Math.max(Math.abs(u - 8), Math.abs(v - 8));
+      if (d < 2.4) return '#fde047';
+      if (d < 3.4) return '#b45309';
+      return (Math.floor(u / 2) + Math.floor(v / 2)) % 2 ? '#c81e3a' : '#b91c35';
     })
   };
 
   // ── 2. 방별 테마 건축 벽체 ──
   const wallPalettes = {
+    // 기본 외벽: 청회색 석조 블록 + 밝은 돌 캡 (2026-12-13 픽셀 재정립)
     default: {
-      outline: '#1c1328', top: '#8c7db5', topAlt: '#8273ab', topLight: '#bdb0e0',
-      left: '#4f4173', leftDark: '#392d57', leftLight: '#6c5c96',
-      right: '#675791', rightDark: '#4f4173', rightLight: '#8574b3', edge: '#a696cf'
+      outline: '#1b2b2e', top: '#b4c2bd', topAlt: '#7d8f8b', topLight: '#dde6e1',
+      left: '#55686a', leftDark: '#3e4f52', leftLight: '#6b7f80',
+      right: '#6f8485', rightDark: '#55696b', rightLight: '#8fa3a3', edge: '#c6d2ce'
     },
     ceo: {
       outline: '#361d06', top: '#f7c948', topAlt: '#e8b635', topLight: '#fff3ad',
@@ -219,29 +263,39 @@ export function createPixelAtlas() {
       right: '#45a8a1', rightDark: '#2b8a84', rightLight: '#6cc7c0', edge: '#b0f5ee'
     }
   };
+  // 모험가 길드 목골조 벽 (2026-12-13 길드 컨셉): 크림 회벽 + 나무 기둥·들보·걸레받이, 윗면은 나무 들보
+  const timberPal = {
+    outline: '#2b180e', top: '#b77a45', topAlt: '#9a6235', topLight: '#d49a62',
+    left: '#e8d6b2', leftDark: '#d3bf98', leftLight: '#f2e4c8',
+    right: '#f6ead2', rightDark: '#e3d1ae', rightLight: '#fff7e6', edge: '#d49a62'
+  };
+  const timberFace = (face, i, z, h) => {
+    const wood = face === 'left' ? '#7f4d28' : '#9a6235';
+    const woodLight = face === 'left' ? '#9a6235' : '#b77a45';
+    if (h <= 8) return z === h - 2 ? woodLight : wood;
+    if (z <= 3) return z === 3 ? woodLight : wood;
+    if (z >= h - 5 && z <= h - 3) return z === h - 3 ? woodLight : wood;
+    if (i % 8 === 0) return wood;
+    if (i % 8 === 1) return woodLight;
+    if ((i * 7 + z * 3) % 29 === 0) return face === 'left' ? '#dcc8a2' : '#ece0c4';
+    return null;
+  };
+  const timberTop = (u, v, pal) => (Math.floor(v) % 4 === 0 ? pal.topAlt : (Math.floor(v) % 4 === 1 ? pal.topLight : pal.top));
+  const buildTimberWall = (h) => {
+    const { c, g } = makeCanvas(64, 32 + h);
+    drawIsoBox(g, 32, 31 + h, 16, 16, h, timberPal, { faceFn: timberFace, topFn: timberTop, seamless: true });
+    return c;
+  };
+  const tallTimber = buildTimberWall(24);
+  const innerTimber = buildTimberWall(14);
   const walls = {
-    outer: buildArchWall(20, wallPalettes.default, true),
-    inner: buildArchWall(13, wallPalettes.default, false),
-    front: buildArchWall(6, wallPalettes.default, false),
-    ceoInner: buildArchWall(13, wallPalettes.ceo, false),
-    snackInner: buildArchWall(13, wallPalettes.snackbar, false),
-    restInner: buildArchWall(13, wallPalettes.restroom, false),
-    // 회의실 전용 세련된 반투명 유리 파티션 벽 (슬림 알루미늄 프레임 + 대각 유리 광택!)
-    glassWall: (() => {
-      const { c, g } = makeCanvas(64, 32 + 15);
-      drawIsoBox(g, 32, 31 + 15, 15, 15, 15, {
-        outline: '#1e3a5f', top: '#e0f2fe', topAlt: '#bae6fd', topLight: '#ffffff',
-        left: '#7dd3fc', leftDark: '#1e3a5f', leftLight: '#e0f2fe',
-        right: '#bae6fd', rightDark: '#38bdf8', rightLight: '#ffffff', edge: '#ffffff'
-      }, { brick: false, baseboard: true });
-      // 유리 패널 대각선 하이라이트 반사광
-      g.fillStyle = '#ffffffcc';
-      g.fillRect(14, 24, 2, 7);
-      g.fillRect(18, 26, 2, 7);
-      g.fillRect(42, 26, 2, 7);
-      g.fillRect(46, 24, 2, 7);
-      return c;
-    })()
+    outer: tallTimber,
+    inner: innerTimber,
+    front: buildTimberWall(6),
+    ceoInner: innerTimber,
+    snackInner: innerTimber,
+    restInner: innerTimber,
+    glassWall: innerTimber
   };
 
   // ── 3. 멀티타일 대형 사물 (2칸·3칸·4칸) + 1칸 트랩/소품! ──
@@ -349,27 +403,31 @@ export function createPixelAtlas() {
   {
     const { c, g } = makeCanvas(180, 120);
     const chairPal = {
-      outline: '#1e293b', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
-      left: '#1d4ed8', leftDark: '#1e3a8a', leftLight: '#3b82f6',
-      right: '#3b82f6', rightDark: '#1d4ed8', rightLight: '#60a5fa'
+      outline: '#2b180e', top: '#c43a3a', topAlt: '#b33232', topLight: '#e06a5a',
+      left: '#6e3c1c', leftDark: '#5a2e14', leftLight: '#8a4a24',
+      right: '#8a4a24', rightDark: '#6e3c1c', rightLight: '#9a5a2e'
     };
     // 뒤쪽 의자 3개
     for (const [cx, cy] of [[60, 62], [86, 49], [112, 36]]) {
       drawIsoBox(g, cx, cy, 4, 4, 13, chairPal);
     }
     // 테이블 다리 2개
-    drawIsoBox(g, 74, 96, 4, 4, 13, slatePal);
-    drawIsoBox(g, 114, 76, 4, 4, 13, slatePal);
+    drawIsoBox(g, 74, 96, 4, 4, 13, woodPal);
+    drawIsoBox(g, 114, 76, 4, 4, 13, woodPal);
     // 3x2 초대형 원목 컨퍼런스 상판
     drawIsoBox(g, 88, 92, 34, 18, 5, woodPal);
     // 중앙 회의용 설계도 & 노트북 3대
     drawIsoBox(g, 86, 68, 12, 7, 1, {
-      outline: '#0284c7', top: '#e0f2fe', topAlt: '#bae6fd', topLight: '#ffffff',
-      left: '#0284c7', leftDark: '#0369a1', leftLight: '#38bdf8',
-      right: '#38bdf8', rightDark: '#0284c7', rightLight: '#7dd3fc'
+      outline: '#7a5a2e', top: '#f1dfb0', topAlt: '#d9c08a', topLight: '#fff3d0',
+      left: '#b89868', leftDark: '#9a7c4e', leftLight: '#d9c08a',
+      right: '#d9c08a', rightDark: '#b89868', rightLight: '#f1dfb0'
     });
     for (const [lx, ly] of [[66, 78], [98, 60], [122, 50]]) {
-      drawIsoBox(g, lx, ly, 4, 3, 5, slatePal);
+      drawIsoBox(g, lx, ly, 3, 3, 4, {
+        outline: '#3b2a10', top: '#e0b44a', topAlt: '#c9982e', topLight: '#fbe08a',
+        left: '#9a6a1c', leftDark: '#7a5214', leftLight: '#b88426',
+        right: '#b88426', rightDark: '#9a6a1c', rightLight: '#e0b44a'
+      });
     }
     // 앞쪽 의자 3개
     for (const [cx, cy] of [[86, 108], [112, 95], [138, 82]]) {
@@ -407,9 +465,10 @@ export function createPixelAtlas() {
   {
     const { c, g } = makeCanvas(156, 98);
     drawIsoBox(g, 52, 86, 34, 8, 16, {
-      outline: '#141124', top: '#e2e8f0', topAlt: '#cbd5e1', topLight: '#ffffff',
-      left: '#312e81', leftDark: '#1e1b4b', leftLight: '#4338ca',
-      right: '#4338ca', rightDark: '#312e81', rightLight: '#6366f1', edge: '#818cf8'
+      // 월넛 우드 바디 (2026-12-13 보라 남색 교체)
+      outline: '#3a2414', top: '#f4ead8', topAlt: '#e8dcc5', topLight: '#ffffff',
+      left: '#8a5a34', leftDark: '#6b4226', leftLight: '#a8744a',
+      right: '#a8744a', rightDark: '#8a5a34', rightLight: '#c48c5c', edge: '#d9a874'
     });
     // 황금 네온 로고 바
     drawIsoBox(g, 74, 72, 16, 1, 4, {
@@ -420,53 +479,131 @@ export function createPixelAtlas() {
     props.lobby_reception_3x1 = c;
   }
 
-  // [1칸] 오와 열 맞춘 개인 워크스테이션 (사선 책상 + 듀얼 모니터 + 키보드 + 오피스 회전의자 + 파티션!)
+  // [2칸 2x1] 개발 사무실 워크스테이션 (2026-12-13 픽셀 재정립)
+  // 책상은 gx, gx+1 두 칸을 쓴다. 오른쪽에 3단 서랍, 왼쪽에 다리판,
+  // 상판 위에 모니터(뒷면이 카메라 쪽)·키보드·머그·서류. 사람은 책상 뒤에 카메라를 보고 앉는다.
+  // 캔버스 112x92, 기준점(44,58) = 책상 왼쪽 칸(gx,gy) 중심.
+  const deskTopPal = {
+    outline: '#2b180e', top: '#ecbd85', topAlt: '#e3ad72', topLight: '#fbe3bf',
+    left: '#a8703f', leftDark: '#87542c', leftLight: '#c48a54',
+    right: '#c38550', rightDark: '#a06636', rightLight: '#dca36c', edge: '#f6cf9c'
+  };
+  const monitorPal = {
+    outline: '#141c22', top: '#4b5866', topAlt: '#3e4a57', topLight: '#7d8b99',
+    left: '#2f3a46', leftDark: '#222b35', leftLight: '#46525f',
+    right: '#3c4855', rightDark: '#2f3a46', rightLight: '#5a6876', edge: '#8796a5'
+  };
   const makeWorkstation = (screenOn) => {
-    const { c, g } = makeCanvas(72, 64);
-    // 뒤쪽 낮은 블루 파티션 칸막이
-    drawIsoBox(g, 24, 42, 13, 2, 14, {
-      outline: '#1e293b', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
-      left: '#1e3a8a', leftDark: '#172554', leftLight: '#2563eb',
-      right: '#3b82f6', rightDark: '#2563eb', rightLight: '#93c5fd'
-    });
-    // 책상 다리
-    drawIsoBox(g, 22, 50, 2, 2, 11, slatePal);
-    drawIsoBox(g, 44, 39, 2, 2, 11, slatePal);
-    // 사선 개인 책상 상판
-    drawIsoBox(g, 30, 44, 13, 7, 4, woodPal);
-    // 와이드 듀얼 모니터
-    drawIsoBox(g, 27, 32, 9, 2, 11, {
-      outline: '#141124', top: '#475569', topAlt: '#334155', topLight: '#94a3b8',
-      left: '#1e293b', leftDark: '#0f172a', leftLight: '#334155',
-      right: screenOn ? '#38bdf8' : '#334155', rightDark: screenOn ? '#0284c7' : '#1e293b', rightLight: screenOn ? '#bae6fd' : '#475569'
-    });
-    if (screenOn) {
-      g.fillStyle = '#f0f9ff'; g.fillRect(31, 24, 6, 1);
-      g.fillStyle = '#4ade80'; g.fillRect(33, 26, 7, 1);
-      g.fillStyle = '#fde047'; g.fillRect(32, 28, 5, 1);
+    const { c, g } = makeCanvas(112, 92);
+    const dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const FX = 77;
+    const FY = 86;
+    // 왼쪽 다리판 (v 26~28)
+    drawIsoBox(g, FX - 52, FY - 26, 12, 2, 14, woodPal);
+    // 오른쪽 3단 서랍장 (v 0~8)
+    drawIsoBox(g, FX, FY, 12, 8, 14, woodPal);
+    // 서랍 줄눈 + 손잡이: 왼쪽 면(+gy 쪽)과 오른쪽 면(+gx 쪽) 모두
+    for (const z of [5, 10]) {
+      for (let v = 1; v < 8; v++) { dot(FX - v * 2, FY - v - z, woodPal.leftDark); dot(FX - v * 2 - 1, FY - v - z, woodPal.leftDark); }
+      for (let u = 1; u < 12; u++) { dot(FX + u * 2, FY - u - z, woodPal.rightDark); dot(FX + u * 2 + 1, FY - u - z, woodPal.rightDark); }
     }
-    // 키보드 & 마우스
-    drawIsoBox(g, 35, 38, 4, 2, 2, {
-      outline: '#1e293b', top: '#f1f5f9', topAlt: '#cbd5e1', topLight: '#ffffff',
-      left: '#64748b', leftDark: '#475569', leftLight: '#94a3b8',
-      right: '#94a3b8', rightDark: '#64748b', rightLight: '#cbd5e1'
-    });
-    // 앞쪽 오피스 회전의자 (등받이 + 시트 + 바퀴다리)
-    drawIsoBox(g, 45, 57, 2, 2, 6, slatePal);
-    drawIsoBox(g, 45, 51, 5, 5, 3, {
-      outline: '#141124', top: '#475569', topAlt: '#334155', topLight: '#94a3b8',
-      left: '#1e293b', leftDark: '#0f172a', leftLight: '#334155',
-      right: '#334155', rightDark: '#1e293b', rightLight: '#475569'
-    });
-    drawIsoBox(g, 49, 49, 2, 5, 10, {
-      outline: '#141124', top: '#60a5fa', topAlt: '#3b82f6', topLight: '#bae6fd',
-      left: '#1e3a8a', leftDark: '#172554', leftLight: '#2563eb',
-      right: '#2563eb', rightDark: '#1d4ed8', rightLight: '#60a5fa'
-    });
+    for (const z of [3, 8, 12]) {
+      dot(FX - 8, FY - 4 - z, '#f6d28f'); dot(FX - 9, FY - 4 - z, '#f6d28f');
+      dot(FX + 12, FY - 6 - z, '#f6d28f'); dot(FX + 13, FY - 6 - z, '#f6d28f');
+    }
+    // 상판 (u 12, v 28, 두께 3) — 높이 14 위
+    const TY = FY - 14;
+    drawIsoBox(g, FX, TY, 12, 28, 3, deskTopPal);
+    const top = (u, v) => ({ x: FX + u * 2 - v * 2, y: TY - 3 - u - v });
+    // 서류 더미
+    {
+      const p = top(2, 7);
+      drawIsoBox(g, p.x, p.y, 5, 4, 3, {
+        outline: '#6b7b88', top: '#ffffff', topAlt: '#f1f5f9', topLight: '#ffffff',
+        left: '#dfe6ee', leftDark: '#b8c4cf', leftLight: '#f1f5f9',
+        right: '#eef2f6', rightDark: '#cfd8e1', rightLight: '#ffffff'
+      });
+    }
+    // 머그컵
+    {
+      const p = top(3, 2);
+      drawIsoBox(g, p.x, p.y, 2, 2, 4, {
+        outline: '#1b2b2e', top: '#8a5a36', topAlt: '#8a5a36', topLight: '#ffffff',
+        left: '#e9eef2', leftDark: '#4a8cff', leftLight: '#ffffff',
+        right: '#ffffff', rightDark: '#4a8cff', rightLight: '#ffffff'
+      });
+    }
+    // 펼친 마법서 (사람 바로 앞) — 길드 컨셉 (2026-12-13)
+    {
+      const p = top(7, 11);
+      drawIsoBox(g, p.x, p.y, 4, 8, 2, {
+        outline: '#3b1f10', top: '#fbf1d6', topAlt: '#e6d3ab', topLight: '#fffaf0',
+        left: '#7a2f1c', leftDark: '#5a2214', leftLight: '#9a3f26',
+        right: '#8f3a22', rightDark: '#7a2f1c', rightLight: '#b0502f'
+      }, { topFn: (u, v) => (Math.abs(v - 3.5) < 0.6 ? '#b89868' : (Math.floor(u * 2) % 2 === 0 && Math.abs(v - 3.5) > 1.2 ? '#c9b58c' : '#fbf1d6')) });
+    }
+    // 수정 구슬 + 황동 받침 (켜지면 푸른 빛)
+    {
+      const s = top(4, 21);
+      drawIsoBox(g, s.x, s.y, 3, 3, 4, {
+        outline: '#3b2a10', top: '#e0b44a', topAlt: '#c9982e', topLight: '#fbe08a',
+        left: '#9a6a1c', leftDark: '#7a5214', leftLight: '#b88426',
+        right: '#b88426', rightDark: '#9a6a1c', rightLight: '#e0b44a'
+      });
+      const cx = s.x;
+      const cy = s.y - 4 - 3 - 7;
+      const R = 7;
+      if (screenOn) {
+        g.fillStyle = '#9be7ff44';
+        for (let dy = -R - 3; dy <= R + 3; dy++) for (let dx = -R - 3; dx <= R + 3; dx++) {
+          const d = dx * dx + dy * dy;
+          if (d > R * R && d <= (R + 3) * (R + 3)) g.fillRect(cx + dx, cy + dy, 1, 1);
+        }
+      }
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        const d = dx * dx + dy * dy;
+        if (d > R * R + 1) continue;
+        let col;
+        if (d > (R - 1) * (R - 1) + 1) col = '#16324a';
+        else if (screenOn) col = (dx + dy < -4) ? '#c8f4ff' : (dx + dy > 5 ? '#2f8fd0' : '#5ec8ff');
+        else col = (dx + dy < -4) ? '#a9b6c2' : (dx + dy > 5 ? '#4a5866' : '#6b7b88');
+        dot(cx + dx, cy + dy, col);
+      }
+      dot(cx - 3, cy - 3, '#ffffff'); dot(cx - 2, cy - 3, '#ffffff'); dot(cx - 3, cy - 2, '#ffffff');
+      if (screenOn) { dot(cx + 1, cy, '#ffffff'); dot(cx + 2, cy + 1, '#e9fbff'); dot(cx - 1, cy + 2, '#e9fbff'); }
+    }
     return c;
   };
   props.workstation_on = makeWorkstation(true);
   props.workstation_off = makeWorkstation(false);
+
+  // [좌석] 길드 나무 의자 (붉은 방석): 카메라를 향해 앉으므로 등받이는 화면과 평행한 판으로 그린다.
+  {
+    const { c, g } = makeCanvas(48, 56);
+    // 등받이 (화면 정면)
+    g.fillStyle = '#141c22';
+    g.fillRect(13, 9, 22, 26);
+    g.fillRect(12, 11, 24, 22);
+    g.fillStyle = '#9a5a2e';
+    g.fillRect(14, 11, 20, 22);
+    g.fillRect(13, 12, 22, 20);
+    g.fillStyle = '#c98a4e';
+    g.fillRect(15, 12, 18, 3);
+    g.fillRect(14, 13, 2, 16);
+    g.fillStyle = '#6e3c1c';
+    g.fillRect(16, 29, 18, 3);
+    g.fillRect(32, 15, 2, 15);
+    // 기둥 + 바퀴 다리
+    drawIsoBox(g, 24, 48, 1, 1, 9, monitorPal);
+    drawIsoBox(g, 24, 49, 5, 5, 2, monitorPal);
+    // 좌판
+    drawIsoBox(g, 24, 43, 7, 7, 4, {
+      outline: '#141c22', top: '#c43a3a', topAlt: '#b33232', topLight: '#e06a5a',
+      left: '#6e3c1c', leftDark: '#5a2e14', leftLight: '#9a5a2e',
+      right: '#8a4a24', rightDark: '#6e3c1c', rightLight: '#c43a3a'
+    });
+    props.office_chair = c;
+  }
 
   // [화장실 고밀도 사선 1] 100% 2:1 사선 입체 도자기 양변기 + 칸막이 벽 + 휴지걸이!
   {
@@ -590,15 +727,16 @@ export function createPixelAtlas() {
   // [로비 전용] [2칸 2x1] 방문객 대기 소파
   {
     const { c, g } = makeCanvas(96, 70);
+    // 코랄 패브릭 (2026-12-13 보라 소파 교체)
     drawIsoBox(g, 38, 60, 18, 7, 10, {
-      outline: '#1e1b4b', top: '#818cf8', topAlt: '#6366f1', topLight: '#c7d2fe',
-      left: '#3730a3', leftDark: '#312e81', leftLight: '#4f46e5',
-      right: '#4f46e5', rightDark: '#3730a3', rightLight: '#818cf8'
+      outline: '#4a1d12', top: '#ff9a6b', topAlt: '#f2845a', topLight: '#ffd0b5',
+      left: '#b8482a', leftDark: '#8f341c', leftLight: '#d6603c',
+      right: '#d6603c', rightDark: '#b8482a', rightLight: '#ff9a6b'
     });
     drawIsoBox(g, 32, 48, 18, 3, 11, {
-      outline: '#1e1b4b', top: '#a5b4fc', topAlt: '#818cf8', topLight: '#e0e7ff',
-      left: '#312e81', leftDark: '#1e1b4b', leftLight: '#4338ca',
-      right: '#6366f1', rightDark: '#4f46e5', rightLight: '#a5b4fc'
+      outline: '#4a1d12', top: '#ffb38a', topAlt: '#ff9a6b', topLight: '#ffe2cf',
+      left: '#8f341c', leftDark: '#6e2614', leftLight: '#b8482a',
+      right: '#e46f48', rightDark: '#d6603c', rightLight: '#ffb38a'
     });
     props.lobby_sofa_2x1 = c;
   }
@@ -975,6 +1113,71 @@ export function createPixelAtlas() {
       '....WWWW......WWWW....'
     ], { Y: '#facc15', y: '#ca8a04', W: '#fef3c7', R: '#e11d48', H: '#fda4af', h: '#be123c', D: '#881337', r: '#fb7185', o: '#261b33', d: '#700a26' }, '#261b33', 3)
   };
+
+  // ── 길드 컨셉 소품 (2026-12-13) ──
+  // 수정 기둥: 돌 받침 위 푸른 결정 (서버 뱅크 대체). 캔버스 48x84, 기준점(24,70)
+  {
+    const { c, g } = makeCanvas(48, 84);
+    const dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    drawIsoBox(g, 24, 76, 7, 7, 12, {
+      outline: '#1b2b2e', top: '#c3cbc8', topAlt: '#a9b3af', topLight: '#e3e9e6',
+      left: '#7d8a87', leftDark: '#63706d', leftLight: '#95a29f',
+      right: '#97a4a1', rightDark: '#7d8a87', rightLight: '#b3bfbc'
+    }, { topFn: cobbleTop });
+    const baseY = 76 - 12 - 7;
+    // 결정 실루엣: 위로 뾰족한 육각 기둥 (행마다 반폭)
+    const H = 34;
+    const halfAt = (t) => (t < 8 ? Math.round(1 + t * 0.75) : 7);
+    g.fillStyle = '#9be7ff33';
+    for (let t = -3; t < H + 3; t++) g.fillRect(24 - 11, baseY - t, 23, 1);
+    for (let t = 0; t < H; t++) {
+      const y = baseY - t;
+      const hw = halfAt(H - 1 - t);
+      for (let dx = -hw; dx <= hw; dx++) {
+        let col = dx < 0 ? '#5ec8ff' : '#2f8fd0';
+        if (dx === 0) col = '#c8f4ff';
+        if (dx === -1 || dx === -2) col = '#8fdcff';
+        if (Math.abs(dx) === hw) col = '#16324a';
+        dot(24 + dx, y, col);
+      }
+    }
+    dot(24, baseY - H, '#16324a');
+    dot(21, baseY - 18, '#ffffff'); dot(21, baseY - 19, '#ffffff'); dot(22, baseY - 24, '#ffffff');
+    props.crystal_pillar = c;
+  }
+
+  // 술통 더미 (자판기 대체): 아래 2개 + 위 1개. 캔버스 64x64, 기준점(32,50)
+  {
+    const { c, g } = makeCanvas(64, 64);
+    const barrel = (cx, by) => {
+      const W = 9; // 반폭
+      const H = 22;
+      for (let y = 0; y < H; y++) {
+        const bulge = Math.round(Math.sin((y / (H - 1)) * Math.PI) * 2);
+        const hw = W + bulge;
+        for (let dx = -hw; dx <= hw; dx++) {
+          let col = dx < -hw / 3 ? '#9a5a2e' : dx > hw / 3 ? '#6e3c1c' : '#b06a36';
+          if (Math.abs(dx) === hw) col = '#2b180e';
+          if (y === 4 || y === 5 || y === H - 6 || y === H - 5) col = Math.abs(dx) === hw ? '#2b180e' : (dx < 0 ? '#5a5f63' : '#44484b');
+          if (dx % 5 === 0 && Math.abs(dx) !== hw && col !== '#5a5f63' && col !== '#44484b') col = '#7f4a24';
+          g.fillStyle = col; g.fillRect(cx + dx, by - H + y, 1, 1);
+        }
+      }
+      // 윗면 타원
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -W; dx <= W; dx++) {
+        const e = (dx * dx) / (W * W) + (dy * dy) / 9;
+        if (e > 1.05) continue;
+        g.fillStyle = e > 0.75 ? '#2b180e' : (e > 0.45 ? '#c98a4e' : '#d9a066');
+        g.fillRect(cx + dx, by - H + dy, 1, 1);
+      }
+      g.fillStyle = '#2b180e';
+      g.fillRect(cx - W + 1, by, W * 2 - 1, 1);
+    };
+    barrel(20, 56);
+    barrel(42, 56);
+    barrel(31, 36);
+    props.barrel_stack = c;
+  }
 
   return { tiles, walls, props, invaders };
 }

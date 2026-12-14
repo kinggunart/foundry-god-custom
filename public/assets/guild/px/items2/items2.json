@@ -1,0 +1,202 @@
+{
+  "frameW": 16,
+  "frameH": 16,
+  "sheet": "items2.png",
+  "items": [
+    {
+      "id": "headset",
+      "name": "길드 헤드셋",
+      "guild": "all",
+      "desc": "회의 중에도 의뢰 알림을 놓치지 않는다.",
+      "effect": "대화 중 호감도 +1",
+      "slot": "head",
+      "stat": {
+        "social": 1
+      },
+      "index": 0,
+      "icon": "headset.png"
+    },
+    {
+      "id": "badge",
+      "name": "사원증",
+      "guild": "all",
+      "desc": "길드 본부 출입증. 사진이 조금 어색하다.",
+      "effect": "출근 시 경험치 +5%",
+      "slot": "neck",
+      "stat": {
+        "xp": 0.05
+      },
+      "index": 1,
+      "icon": "badge.png"
+    },
+    {
+      "id": "mug",
+      "name": "길드 머그컵",
+      "guild": "all",
+      "desc": "주황 띠를 두른 커피 머그. 늘 따뜻하다.",
+      "effect": "휴식 회복 +10%",
+      "slot": "hand",
+      "stat": {
+        "rest": 0.1
+      },
+      "index": 2,
+      "icon": "mug.png"
+    },
+    {
+      "id": "laptop_bag",
+      "name": "노트북 가방",
+      "guild": "all",
+      "desc": "노트북과 간식, 그리고 충전기 세 개.",
+      "effect": "작업 속도 +5%",
+      "slot": "back",
+      "stat": {
+        "work": 0.05
+      },
+      "index": 3,
+      "icon": "laptop_bag.png"
+    },
+    {
+      "id": "cape",
+      "name": "모험가 망토",
+      "guild": "all",
+      "desc": "어깨에 두르면 누구나 주인공이 된다.",
+      "effect": "전투 피해 +5%",
+      "slot": "back",
+      "stat": {
+        "dmg": 0.05
+      },
+      "index": 4,
+      "icon": "cape.png"
+    },
+    {
+      "id": "crown_badge",
+      "name": "왕관 배지",
+      "guild": "all",
+      "desc": "이달의 길드원에게만 주어지는 배지.",
+      "effect": "레벨업 보상 +10%",
+      "slot": "badge",
+      "stat": {
+        "xp": 0.1
+      },
+      "index": 5,
+      "icon": "crown_badge.png"
+    },
+    {
+      "id": "gold_quill",
+      "name": "황금 깃펜",
+      "guild": "claude",
+      "desc": "수달족 서기가 계약서에 서명할 때 쓴다.",
+      "effect": "문서 의뢰 보상 +10%",
+      "slot": "hand",
+      "stat": {
+        "coin": 0.1
+      },
+      "index": 6,
+      "icon": "gold_quill.png"
+    },
+    {
+      "id": "otter_pebble",
+      "name": "수달 조약돌",
+      "guild": "claude",
+      "desc": "주머니에 늘 넣고 다니는 매끈한 돌.",
+      "effect": "행운 +1",
+      "slot": "charm",
+      "stat": {
+        "luck": 1
+      },
+      "index": 7,
+      "icon": "otter_pebble.png"
+    },
+    {
+      "id": "star_brooch",
+      "name": "주황 별 브로치",
+      "guild": "claude",
+      "desc": "클로드 길드 문장을 본뜬 브로치.",
+      "effect": "길드 방 작업 경험치 +5%",
+      "slot": "badge",
+      "stat": {
+        "xp": 0.05
+      },
+      "index": 8,
+      "icon": "star_brooch.png"
+    },
+    {
+      "id": "film_camera",
+      "name": "필름 카메라",
+      "guild": "gemini",
+      "desc": "달토끼족 사진사의 애장품. 셔터 소리가 경쾌하다.",
+      "effect": "탐색 의뢰 보상 +10%",
+      "slot": "neck",
+      "stat": {
+        "coin": 0.1
+      },
+      "index": 9,
+      "icon": "film_camera.png"
+    },
+    {
+      "id": "moon_pin",
+      "name": "초승달 머리핀",
+      "guild": "gemini",
+      "desc": "귀에 꽂으면 밤에도 길을 잃지 않는다.",
+      "effect": "밤 시간 경험치 +10%",
+      "slot": "head",
+      "stat": {
+        "xp": 0.1
+      },
+      "index": 10,
+      "icon": "moon_pin.png"
+    },
+    {
+      "id": "paper_plane",
+      "name": "종이비행기 편지",
+      "guild": "gemini",
+      "desc": "전령이 접어 날리는 급한 소식.",
+      "effect": "이동 속도 +5%",
+      "slot": "hand",
+      "stat": {
+        "speed": 0.05
+      },
+      "index": 11,
+      "icon": "paper_plane.png"
+    },
+    {
+      "id": "emerald",
+      "name": "에메랄드 원석",
+      "guild": "codex",
+      "desc": "드워프 광부가 캐 온 길드의 보물.",
+      "effect": "채굴량 +10%",
+      "slot": "charm",
+      "stat": {
+        "mine": 0.1
+      },
+      "index": 12,
+      "icon": "emerald.png"
+    },
+    {
+      "id": "miner_lamp",
+      "name": "광부 램프 헬멧",
+      "guild": "codex",
+      "desc": "어두운 갱도에서도 한 줄 코드까지 비춘다.",
+      "effect": "채굴 속도 +5%",
+      "slot": "head",
+      "stat": {
+        "mine": 0.05
+      },
+      "index": 13,
+      "icon": "miner_lamp.png"
+    },
+    {
+      "id": "brass_gear",
+      "name": "황동 톱니",
+      "guild": "codex",
+      "desc": "대장장이가 직접 깎은 톱니. 빌드가 매끄러워진다.",
+      "effect": "강화 성공률 +5%",
+      "slot": "charm",
+      "stat": {
+        "forge": 0.05
+      },
+      "index": 14,
+      "icon": "brass_gear.png"
+    }
+  ]
+}

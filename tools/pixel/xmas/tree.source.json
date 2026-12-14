@@ -1,0 +1,183 @@
+{
+ "name": "xmas_tree",
+ "notes": "Hand-drawn 1x grid. One char = one pixel. \".\" = transparent. 1-4 = star (emissive). 5/6/7 = string-light groups (swap on/off per frame). Light from upper-left, 1px #2b1d12 outline like map_v3 props.",
+ "size": [
+  81,
+  84
+ ],
+ "foot": [
+  40,
+  71
+ ],
+ "footprint": [
+  2,
+  2
+ ],
+ "palette": {
+  "o": "#2b1d12",
+  "L": "#78a84a",
+  "G": "#4c8040",
+  "g": "#355f36",
+  "k": "#233f2a",
+  "1": "#fff4c8",
+  "2": "#f3dc8c",
+  "3": "#d9b65a",
+  "4": "#a8843a",
+  "W": "#fff4c8",
+  "Y": "#f3dc8c",
+  "y": "#d9b65a",
+  "z": "#a8843a",
+  "h": "#f4927a",
+  "R": "#d65a48",
+  "r": "#a83c30",
+  "q": "#7a2a22",
+  "P": "#f8b8a0",
+  "C": "#efe6d2",
+  "c": "#cfc2a0",
+  "E": "#fffaf0",
+  "K": "#a8946c",
+  "b": "#b07a42",
+  "w": "#8a5a30",
+  "n": "#5e3c20",
+  "m": "#4a2e18",
+  "M": "#7cc4e0",
+  "N": "#b4e4f2",
+  "I": "#4f9cc2",
+  "J": "#2f6a8a"
+ },
+ "lights": {
+  "5": {
+   "name": "warm white",
+   "on": "#fff6d6",
+   "off": "#9c9068"
+  },
+  "6": {
+   "name": "amber",
+   "on": "#ffb43c",
+   "off": "#9a6424"
+  },
+  "7": {
+   "name": "cyan",
+   "on": "#8ae4f0",
+   "off": "#3a7f8c"
+  }
+ },
+ "emissive": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7"
+ ],
+ "frames": [
+  {
+   "name": "twinkle1",
+   "on": [
+    "5",
+    "6"
+   ]
+  },
+  {
+   "name": "twinkle2",
+   "on": [
+    "6",
+    "7"
+   ]
+  },
+  {
+   "name": "twinkle3",
+   "on": [
+    "5",
+    "7"
+   ]
+  }
+ ],
+ "grid": [
+  "........................................o........................................",
+  ".......................................o1o.......................................",
+  ".......................................o1o.......................................",
+  "...................................oooo112oooo...................................",
+  "...................................o111112233o...................................",
+  "....................................o1112233o....................................",
+  ".....................................o12223o.....................................",
+  ".....................................o22o33o.....................................",
+  "....................................o23o.o34o....................................",
+  "....................................ooo.o.ooo....................................",
+  ".......................................oLo.......................................",
+  "......................................oL5go......................................",
+  ".....................................oLLGgko.....................................",
+  "....................................oLGLGGgko....................................",
+  "...................................oLWYLGGGg7o...................................",
+  "..................................oLGyzGGGggkko..................................",
+  ".................................oLL6LGGGGGgggko.................................",
+  "................................oLYYLGGLGGGGYWgko................................",
+  "...............................oLLzyWYGLGGWYyygkko...............................",
+  "..............................oLGLGGyzYWYYyzGgggkko..............................",
+  ".............................oLLGG7GGGyyzyhRGGgggkko.............................",
+  ".............................ooLGGGGLGGGGGrqGg6kkkoo.............................",
+  "...............................oooGGLGGGGGGGggkooo...............................",
+  "...............................oGgoooooooooooookko...............................",
+  "..............................oLGGgkkkkkkkkkkkWYkko..............................",
+  ".............................oLLG5Lgkgggg7gggWYYykko.............................",
+  "............................oLGLGGGLGWYgGGGGGYYyzkkko............................",
+  "...........................oLYWLGGGGLyzGGGGGGGyzggkkko...........................",
+  "..........................oLGyyYYLGGGGGLGGGG6GgggggkYYo..........................",
+  ".........................oL7GLGzyWYYGGLGGGGGGGGgggYWzyko.........................",
+  "........................oLGLGhRGGyzyWYYWGGGGGGGYWYyygkk5o........................",
+  ".......................oLLGGhRRrGGLGyzyyYYWYYWYyyzgghRkkko.......................",
+  ".......................oo6GGRRrqGGGGGGGGzyyzyyzggkkkrqkkoo.......................",
+  ".........................oooGrqGGGGGGG5GGgggggkk7kkkkooo.........................",
+  "............................ooooGGGGGggggggggkkkkoooo............................",
+  "...........................oGggkoooooooooooooooookkkko...........................",
+  "..........................oLGG6gkkkkkkkkkkkkkkkkkggkkko..........................",
+  ".........................oLLGGLggkkgggggghRgggggkg5gkkko.........................",
+  "........................oYYLGGGLGGgGGGGGhRRrGhRgggggkkkko........................",
+  ".......................oLzyWYGGLGGGG7GGGRRrqGrqgggggkkkkko.......................",
+  "......................oLGLLyzYWGGGGLGGGGGrqGGgg6gggggkkkkWo......................",
+  ".....................oLLGLGGGyyYYWGLGGGGGGGGGGggggggggkYYyko.....................",
+  "....................oLGLLGGGWYGzyyYYWGGGGGGGGGggggggYYWzykkko....................",
+  "...................oLLG5GGGWYYyGGGzyyYYWYGGGGGggWYYWzyygkkkkko...................",
+  "..................oLGLLGGGLYYyzGGGLGGzyyzYWYYWYYyzyygghRgkkkkko..................",
+  ".................oLLGGLGGGGGyzGGGGGGGGGGGyyzyyzyggggghRRrk7kWYko.................",
+  ".................ooL6GGGLGGGGGGGGGWYGGGGggggggggggggkRRrqkkkyzoo.................",
+  "...................oooGGGLGGGGGGGGyzGGGggggg5gggggkkkkrqkkkooo...................",
+  ".....................oooooGGG6LGGGGGGGGGggggggggggkkkkkooooo.....................",
+  "....................oGggkkoooooGGGGGgg7ggggggkkkkkoooookkkkko....................",
+  "...................oLGggkkkkkkkoooooooooooooooooookkkkkkkggkko...................",
+  "..................oLLWYLggk5kkhRkkkkkkkkkkkkkkggggWYkkkkkkkkkko..................",
+  ".................oLGLyzYWGGgggrqgggggggggggggkggggyz7gggkkkkkYYo.................",
+  "................oLLGLGGyyYYWGLGGGGGGGGGGGGGGGGgggggggggggkkYWzyko................",
+  "...............oLGLLGGGLGzyyYYWGGGGGLGGGGGGGGGggggggggggYWYyykkkko...............",
+  "..............oLLGLGGGGLGWYGzyyYYWYGGLGGGGGGGGgggggggYWYyyzkkkkkkko..............",
+  ".............oLGLLGGGLGGWYYyLGGzyyzYWYYWGGGGGGgggYYWYyyzggggkk5kkkko.............",
+  "............oLL6LGGGGLGGYYyzLGGGGGGyyzyyYYWYYWYYWzyyzggggghRgkkkkkkko............",
+  "...........oLGLLGGhRGGGGGyzLGGGGG5GGLGGGzyyzyyzyygggggggghRRrgkkWYkkko...........",
+  "..........oLLGGLGGrqGGGLGGGGGGGGGLGGGhRGGGGGGGgggggg6ggggRRrqkkkyzkkkko..........",
+  "..........ooLGGGGGLGGG7GGGGGGLGGGGGGhRRrGGGGgggWYgggggggggrqkkkkkk7kkoo..........",
+  "............oooGGGGLGGGGGGGG6GLGGGGGRRrqGGG7ggWYYyggggggggkkkkkkkkooo............",
+  "...............ooooGGGGGLGGGGGGGGGGGGrqGGGGGggYYyzggggggkk6kkkoooo...............",
+  "...................oooooGGGGGGLGGGGGGG5Ggggggggyzggkkkkkkooooo...................",
+  "......................ooooooooGGGGGggggggggggkkkkkkoooooooo......................",
+  "...................oooKKqqqqqqoooooooooooooooooooooqqqqqqKKooo...................",
+  ".................ooCCCRRqqqqqqqqqqqqqommmmmoqqqqqqqqqqqqqooccooo.................",
+  "................oCCRRRRRyRRRRRqqqqqqqobwwnnoqqqqqqqrrrrroRroorqoo................",
+  "...............oCCRRRRRRRRRyRRRRRRRRRobwwnnorrrrrrryrrrrooRRrqooco...............",
+  "..............oCCRRRRRyRRRRRRRRRRRRRRobwwnnorrrrrrrrrrooCCrCCrCCooo..............",
+  ".............oCCRooRRooRRRRRRRyRRRRRRobwwnnorrrrryrrrroCCrCCCCrCCoco.............",
+  ".............oCCoYyooyzoRyRRRRRRRRRRqqqqqqqqqrrrrrrrrrocERCCCCREKoco.............",
+  ".............oCCooYYyzooRRRRRRRRRRRRRyRRRrrrrrrrrrrrryoccREEEErKKoco.............",
+  "..............oohhyhhyhhooRRRRRRRRRRRRRRRrrrrrrrrrrrrroccRccKKrKKoo..............",
+  "..............ohhyhhhhyhhoRRRRRRRRyRRRRRRrrrrrrrrrrrryoccRccKKrKKo...............",
+  "..............oRPYhhhhYProRRRooooRRRRRRRRrrrrrrrrrrrrroccRccKKrKKo...............",
+  "..............oRRYPPPPyrroRooMCcMooRyRRRRrrrrrrrroooococcRccKKrKKo...............",
+  "..............oRRYRRrryrroCoMCMMcMoRRRRRRrrrrrrooYRrYooccRccKKrKKo...............",
+  "..............oRRYRRrryrroCoICNNcJoCCCCCCccccccoYRYYrYoccRccKKrKKo...............",
+  "..............oRRYRRrryrroooICIJcJoCCCCCCccccccoyRWWrzoccRccKKrKKo...............",
+  "..............ooRYRRrryroo.oICIJcJooooooooooooooyRyzrzoocRccKKrKoo...............",
+  "................ooRRrroo...ooCIJcoo............oyRyzrzo.ooccKKoo.................",
+  "..................oooo.......oooo..............ooRyzroo...oooo...................",
+  ".................................................oooo............................"
+ ]
+}

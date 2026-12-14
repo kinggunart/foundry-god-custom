@@ -1,0 +1,274 @@
+/* 테마 A · 오피스 RPG — 원본 CSS 위에 덮어쓰는 겉모습 층(index.html 맨 끝에서 읽는다).
+   크림 종이 + 1도트 잉크 외곽 + 1도트 단색 그림자 + 놋쇠 장식. 모든 틀은 손으로 찍은 PNG 9-slice를 2배 정수 배율로 쓴다.
+   흐림·둥근 모서리·부드러운 그라데이션·반투명 그림자·보라색·나무틀·이모지 없음. 캐릭터 얼굴(초상화 배경)은 건드리지 않는다.
+   그림 원본: /assets/guild/px/ui_a/source.json (격자 + 팔레트). 되돌리기: index.html 마지막 <link> 한 줄만 지우면 된다. */
+
+:root {
+  --ua-panel: url(/assets/guild/px/ui_a/panel.png) 4 fill / 8px / 0 stretch;
+  --ua-panel-h: url(/assets/guild/px/ui_a/panel_h.png) 4 fill / 8px / 0 stretch;
+  --ua-panel-rest: url(/assets/guild/px/ui_a/panel_rest.png) 4 fill / 8px / 0 stretch;
+  --ua-panel-wait: url(/assets/guild/px/ui_a/panel_wait.png) 4 fill / 8px / 0 stretch;
+  --ua-panel-red: url(/assets/guild/px/ui_a/panel_red.png) 4 fill / 8px / 0 stretch;
+  --ua-plate: url(/assets/guild/px/ui_a/plate.png) 4 fill / 8px / 0 stretch;
+  --ua-plate-wait: url(/assets/guild/px/ui_a/plate_wait.png) 4 fill / 8px / 0 stretch;
+  --ua-plate-red: url(/assets/guild/px/ui_a/plate_red.png) 4 fill / 8px / 0 stretch;
+  --ua-inset: url(/assets/guild/px/ui_a/inset.png) 3 fill / 6px / 0 stretch;
+  --ua-btn: url(/assets/guild/px/ui_a/btn.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-h: url(/assets/guild/px/ui_a/btnh.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-p: url(/assets/guild/px/ui_a/btnp.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-on: url(/assets/guild/px/ui_a/btnon.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-d: url(/assets/guild/px/ui_a/btnd.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-r: url(/assets/guild/px/ui_a/btnr.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-rh: url(/assets/guild/px/ui_a/btnrh.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-btn-rp: url(/assets/guild/px/ui_a/btnrp.png) 3 3 4 3 fill / 6px 6px 8px 6px / 0 stretch;
+  --ua-chip-work: url(/assets/guild/px/ui_a/chip_work.png) 2 fill / 4px / 0 stretch;
+  --ua-chip-wait: url(/assets/guild/px/ui_a/chip_wait.png) 2 fill / 4px / 0 stretch;
+  --ua-chip-err: url(/assets/guild/px/ui_a/chip_err.png) 2 fill / 4px / 0 stretch;
+  --ua-chip-rest: url(/assets/guild/px/ui_a/chip_rest.png) 2 fill / 4px / 0 stretch;
+  --ua-chip-tag: url(/assets/guild/px/ui_a/chip_tag.png) 2 fill / 4px / 0 stretch;
+  --ua-chip-brass: url(/assets/guild/px/ui_a/chip_brass.png) 2 fill / 4px / 0 stretch;
+  --ua-chip-teal: url(/assets/guild/px/ui_a/chip_teal.png) 2 fill / 4px / 0 stretch;
+  --ua-dither: url(/assets/guild/px/ui_a/dither.png) 0 0 / 4px 4px repeat;
+  --ua-shadow: #14110f;
+}
+
+/* ── 공용 틀 ─────────────────────────────────────────────── */
+:root .plate {
+  background: transparent; box-shadow: none; border-radius: 0;
+  border-style: solid; border-width: 8px; border-image: var(--ua-panel); image-rendering: pixelated;
+}
+/* 놋쇠 판: 제목 · 알림 · 명부 */
+:root .guild-plate, :root .toast, :root .shp-dxt {
+  border-style: solid; border-width: 8px; border-image: var(--ua-plate); background: transparent; box-shadow: none; border-radius: 0;
+}
+:root .toast.waiting { border-image: var(--ua-plate-wait); background: transparent; }
+:root .toast.error { border-image: var(--ua-plate-red); }
+
+/* 버튼 공통: 종이 단추 + 아래 턱 → 누르면 턱이 사라지며 1도트 내려앉음 */
+:root .zoom button, :root .btn-ink, :root .ledger-fold, :root .hud-ib, :root .hud-x, :root .hud-btn, :root .shp-fold,
+:root .shp-buy, :root .shp-dk, :root .dx-subs button, :root .wfx-sq, :root .ia-btns .btn-ink, :root .pev .btn-ink,
+:root .filters button, :root .shp-tabs button, :root .hud-seg button, :root .shp-tog, :root .gf-tog {
+  border-style: solid; border-width: 6px 6px 8px; border-image: var(--ua-btn); border-radius: 0;
+  background: transparent; box-shadow: none; color: var(--ink); transform: none; image-rendering: pixelated;
+}
+:root .zoom button:hover, :root .btn-ink:hover:not(:disabled), :root .ledger-fold:hover, :root .hud-ib:hover, :root .hud-x:hover,
+:root .hud-btn:hover, :root .shp-fold:hover, :root .shp-buy:hover:not(:disabled), :root .shp-dk:hover, :root .dx-subs button:not(.on):hover,
+:root .wfx-sq:hover:not(:disabled), :root .filters button:not(.on):hover, :root .shp-tabs button:not(.on):hover,
+:root .hud-seg button:not(.on):hover, :root .shp-tog:not(.on):not(:disabled):hover, :root .gf-tog:hover {
+  border-image: var(--ua-btn-h); background: transparent; box-shadow: none;
+}
+:root .zoom button:active, :root .btn-ink:active:not(:disabled), :root .ledger-fold:active, :root .hud-ib:active, :root .hud-x:active,
+:root .hud-btn:active, :root .shp-fold:active, :root .shp-buy:active:not(:disabled), :root .shp-dk:active, :root .wfx-sq:active:not(:disabled),
+:root .filters button.on, :root .shp-tabs button.on, :root .hud-seg button.on, :root .dx-subs button.on, :root .shp-dk.on, :root .hud-ib.on {
+  border-image: var(--ua-btn-p); background: transparent; box-shadow: none; transform: none; color: var(--ink); font-weight: 700;
+}
+:root .shp-tog.on { border-image: var(--ua-btn-on); background: transparent; color: var(--ink); }
+:root .shp-buy:disabled, :root .btn-ink:disabled, :root .wfx-sq:disabled, :root .shp-tog:disabled {
+  border-image: var(--ua-btn-d); background: transparent; box-shadow: none; color: var(--ink-soft);
+}
+/* 빨간 큰 단추(강화!) */
+:root .shp-go { border-style: solid; border-width: 6px 6px 8px; border-image: var(--ua-btn-r); border-radius: 0; background: transparent; box-shadow: none; color: #fff; }
+:root .shp-go:hover:not(:disabled) { border-image: var(--ua-btn-rh); background: transparent; }
+:root .shp-go:active:not(:disabled) { border-image: var(--ua-btn-rp); transform: none; box-shadow: none; }
+:root .shp-go:disabled { border-image: var(--ua-btn-d); background: transparent; color: var(--ink-soft); box-shadow: none; }
+
+/* 머리띠(잉크 띠): 카운터 이름 · 퀘스트 제목 · 설정 소제목 · 상점 제목 · 로그 머리 */
+:root .counter .label, :root .projects .ph, :root .hud-sec > .ph, :root .shp-title, :root .gf-head {
+  border-style: solid; border-width: 4px; border-image: var(--ua-chip-work); background: transparent; color: #fbf6ea;
+}
+
+/* ── 상단: 제목판 ─────────────────────────────────────────── */
+:root .guild-plate { padding: 4px 12px 4px 6px; gap: 10px; }
+:root .crest { width: 32px; height: 32px; clip-path: none; background: url(/assets/guild/px/ui_a/i_d20.png) 0 0 / 32px 32px no-repeat; image-rendering: pixelated; }
+:root .crest::before { content: none; }
+:root .crest::after { content: '20'; inset: 7px 0 auto; display: block; text-align: center; line-height: 12px; color: #fffaee; }
+:root .guild-plate h1 { color: var(--ink); }
+
+/* 현황 칸 */
+:root .counter { padding: 0 0 4px; min-width: 112px; }
+:root .counter .label { margin: 0 0 4px; padding: 1px 6px 0; line-height: 14px; }
+:root .counter b { color: var(--ink); }
+:root .counter.alert.on { border-image: var(--ua-panel-wait); background: transparent; animation: nudge 1.2s steps(2) infinite; }
+:root .counter.alert.on .label { border-image: var(--ua-chip-wait); background: transparent; color: var(--ink); }
+
+/* ── 하단: 확대 · 연결 · 금고 ───────────────────────────────── */
+:root .zoom { padding: 2px 4px; gap: 4px; }
+:root .zoom button { min-width: 34px; height: 34px; padding: 0 6px; }
+:root .conn { padding: 2px 8px; }
+:root .conn i { border: 0; width: 10px; height: 10px; box-shadow: 2px 2px 0 var(--ua-shadow); outline: 2px solid var(--ink); outline-offset: 0; }
+:root .play-hud { padding: 2px 8px; }
+
+/* ── 파티 명부: 놋쇠 집게가 달린 크림 판 ───────────────────────── */
+:root .panel-body {
+  background: transparent; background-image: none; border-radius: 0; box-shadow: none;
+  border-style: solid; border-width: 8px; border-image: var(--ua-plate); padding: 14px 4px 4px;
+}
+:root .panel-body::before {
+  top: -14px; width: 104px; height: 24px; border-radius: 0; box-shadow: none; background: transparent;
+  border-style: solid; border-width: 4px; border-image: var(--ua-chip-brass); box-sizing: border-box;
+}
+:root .panel-body::after {
+  top: -6px; width: 40px; height: 8px; border-radius: 0; background: var(--ink);
+  box-shadow: -32px 0 0 -2px #fff3c4, 32px 0 0 -2px #fff3c4;
+}
+:root .panel-head { background: transparent; border: 0; box-shadow: none; padding: 4px 2px 0; }
+:root .panel-head h2 { color: var(--ink); }
+:root .filters { border: 0; gap: 2px; }
+:root .filters button { padding: 0 4px; height: 30px; line-height: 14px; color: var(--ink-soft); }
+:root .filters button:first-child { border-left-width: 6px; }
+:root .projects { margin-top: 6px; gap: 2px; border-style: solid; border-width: 6px; border-image: var(--ua-inset); padding: 0 2px; }
+:root .projects .ph { align-self: flex-start; padding: 0 4px; line-height: 14px; margin-bottom: 2px; }
+:root .proj-row { border-bottom: 0; }
+:root .proj-row::before { content: ''; width: 8px; height: 8px; background: var(--red); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+:root .proj-row .pdots i { border-width: 2px; }
+:root .members { margin-top: 8px; gap: 6px; padding: 0 2px 2px 0; scrollbar-color: var(--ink) transparent; }
+
+/* 캐릭터 카드 */
+:root .card {
+  background: transparent; box-shadow: none; border-style: solid; border-width: 8px; border-image: var(--ua-panel);
+  padding: 0 2px 0 0; gap: 0 8px;
+}
+:root .card:hover { border-image: var(--ua-panel-h); background: transparent; }
+:root .card.focus { border-image: var(--ua-plate); background: transparent; box-shadow: none; }
+:root .card.st-rest { border-image: var(--ua-panel-rest); background: transparent; }
+:root .card.wfx-wait { animation: none; border-image: var(--ua-panel-wait); }
+:root .portrait { box-shadow: 2px 2px 0 var(--ua-shadow); }
+:root .portrait .lv { left: 0; bottom: 0; padding: 0 4px; }
+:root .portrait .rk { border-radius: 0; }
+:root .pic .xp { height: 8px; border: 2px solid var(--ink); background: #e2d6b6; }
+:root .pic .xp i { background: #c9962f; box-shadow: inset 0 2px 0 #f6d57e; }
+:root .name, :root .m-claude .name, :root .m-gemini .name, :root .m-gpt .name { color: var(--ink); background: none; }
+:root .quest { border-top: 2px solid #d8c59c; padding-top: 4px; }
+:root .meta .pj { border-style: solid; border-width: 4px; border-image: var(--ua-chip-tag); background: transparent; padding: 0 2px; line-height: 12px; }
+
+/* 희귀도 별: 놋쇠 별 도트(9×9 원본을 2배) — 3성은 빨간 띠 */
+:root .rk.star { background: transparent; border-radius: 0; outline: 0; height: 18px; gap: 0; padding: 0; margin: 0 2px 0 4px; }
+:root .rk.star i { width: 18px; height: 18px; background: url(/assets/guild/px/ui_a/i_star.png) 0 0 / 18px 18px no-repeat; image-rendering: pixelated; }
+:root .rk.star-3 { border-style: solid; border-width: 4px; border-image: var(--ua-chip-err); height: 26px; outline: 0; }
+:root .gf-tx .rk.star { height: 9px; margin: 0 4px 0 0; vertical-align: -1px; }
+:root .gf-tx .rk.star i { width: 9px; height: 9px; background-size: 9px 9px; }
+:root .gf-tx .rk.star-3 { border: 0; height: 9px; }
+
+/* 상태 칩: 기울기 없이 도트 칩 */
+:root .chip { transform: none; border-style: solid; border-width: 4px; border-image: var(--ua-chip-work); background: transparent; color: #fbf6ea; padding: 0 2px; line-height: 14px; }
+:root .chip.waiting { border-image: var(--ua-chip-wait); color: var(--ink); background: transparent; }
+:root .chip.error { border-image: var(--ua-chip-err); color: #fff; background: transparent; }
+:root .chip.rest { border-style: solid; border-image: var(--ua-chip-rest); color: var(--ink-soft); background: transparent; }
+:root .chip.done { border-image: var(--ua-chip-tag); color: var(--red); }
+
+/* 기억(컨텍스트) 칸: 놋쇠 도트 칸, 8칸 이상이면 빨강 */
+:root .track { gap: 0; }
+:root .track .k { margin-right: 4px; }
+:root .track i { width: 8px; height: 8px; border: 0; background: url(/assets/guild/px/ui_a/seg_off.png) 0 0 / 8px 8px; image-rendering: pixelated; }
+:root .track i.on { background: url(/assets/guild/px/ui_a/seg_on.png) 0 0 / 8px 8px; border: 0; }
+:root .track.hot i.on { background: url(/assets/guild/px/ui_a/seg_hi.png) 0 0 / 8px 8px; }
+:root .track small { margin-left: 6px; }
+
+/* 칭호 꼬리표(titles.js): 1도트 테두리 → 도트 칩 */
+/* 이름(2~3글자)은 절대 줄이지 않는다. 자리가 모자라면 칭호 쪽이 줄어든다 */
+:root .card .top .name { flex: none; overflow: visible; text-overflow: clip; }
+/* 카드 폭(데스크톱 316px)으로는 이름·별·칩·칭호가 한 줄에 안 들어가 칭호는 이름 아래 줄로 내린다 */
+:root .card .top:has(.tt) { flex-wrap: wrap; row-gap: 2px; }
+:root .card .top:has(.tt)::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+:root .card .top .tt { order: 2; flex: 0 1 auto; min-width: 0; margin-left: 30px; max-width: calc(100% - 30px); }
+:root .tt { border-style: solid; border-width: 4px; border-radius: 0; box-shadow: none; padding: 0 2px; font-size: 12px; line-height: 12px; background: transparent; }
+:root .tt.t1 { border-image: var(--ua-chip-tag); color: var(--ink); }
+:root .tt.t2 { border-image: var(--ua-chip-teal); color: #fdf8ea; }
+:root .tt.t3 { border-image: var(--ua-chip-brass); color: var(--ink); }
+:root .tt.t0 { border-image: var(--ua-chip-rest); color: var(--ink-soft); border-style: solid; }
+
+/* 명부 접기 · 좁게(얼굴 띠) */
+:root .ledger-fold { width: 32px; height: 32px; }
+:root .ledger-strip { background: transparent; border-radius: 0; box-shadow: none; border-style: solid; border-width: 8px; border-image: var(--ua-plate); padding: 2px 0; }
+:root .ls-head { border-style: solid; border-width: 4px; border-image: var(--ua-chip-work); background: transparent; color: #fbf6ea; }
+:root .ls-head b { color: #ffe27a; }
+:root .ls-mem { box-shadow: 2px 2px 0 var(--ua-shadow); }
+:root .ls-mem:hover { outline: 2px solid #c9962f; }
+:root .ls-mem.focus { outline: 2px solid #c9962f; box-shadow: 2px 2px 0 var(--ua-shadow), 0 0 0 4px var(--ink); }
+:root .ls-mem .ls-lv { left: 0; bottom: 0; }
+:root .ls-mem .ls-st { box-shadow: inset 0 0 0 2px #fbf6ea; }
+@media (min-width: 761px) {
+  :root .ledger-handle {
+    border-style: solid; border-width: 6px 6px 8px; border-image: var(--ua-btn); background: transparent; box-shadow: none; left: -30px; width: 30px;
+  }
+  :root .ledger-handle:hover { border-image: var(--ua-btn-h); background: transparent; }
+  :root .ledger-handle:active { border-image: var(--ua-btn-p); transform: none; }
+  :root .panel.ledger-hidden .ledger-handle { left: -32px; }
+}
+
+/* ── 알림 · 이벤트 ─────────────────────────────────────────── */
+:root .toast { padding: 2px 8px 2px 4px; }
+:root .pev { box-shadow: none; }
+:root .pev.k-raid { border-image: var(--ua-panel-red); box-shadow: none; }
+:root .shp-dxt .tg { border-style: solid; border-width: 4px; border-image: var(--ua-chip-err); background: transparent; padding: 0 4px; }
+
+/* ── 아이콘 줄(상점·강화·도감·요약) ─────────────────────────── */
+:root .shp-dock { gap: 4px; }
+:root .shp-dk { width: 48px; height: 50px; padding: 0; }
+:root .shp-dk .bd { border: 0; outline: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ua-shadow); right: -8px; top: -8px; }
+:root .shp-dock.mob .shp-dk { width: 44px; height: 46px; }
+
+/* ── 팝업(상점·강화·도감 / 공용 팝업 / 길드원 쪽지 / 설정) ────────── */
+/* 바탕 가림막: 체크 무늬 디더는 화면 전체가 깨진 픽셀처럼 보여서 단색 잉크 막으로 둔다 */
+:root .shp-modal, :root .hud-scrim, :root .ledger-scrim { background: rgba(20, 17, 15, .6); }
+:root .shp.pop { box-shadow: none; border-image: var(--ua-panel); }
+:root .shp.pop .shp-head { background: #f4ead2; top: -8px; margin: -7px -9px 0; }
+:root .shp-tabs { border: 0; gap: 2px; }
+:root .shp-tabs button { padding: 0 6px; line-height: 14px; }
+:root .shp-tabs button:first-child { border-left-width: 6px; }
+:root .shp-fold { height: 30px; padding: 0 6px; }
+:root .shp-say { border-radius: 0; background: var(--ink); color: #fbf6ea; }
+:root .shp-forge { box-shadow: none; border-style: solid; border-width: 6px; border-image: url(/assets/guild/px/ui_a/inset_dark.png) 3 fill / 6px / 0 stretch; width: 204px; height: 138px; }
+:root .shp-enh { grid-template-columns: 204px minmax(0, 1fr); }
+:root .shp-mem { box-shadow: 2px 2px 0 var(--ua-shadow); }
+:root .shp-mem.on { box-shadow: 0 0 0 2px #ffe27a, 0 0 0 4px var(--ink); }
+:root .shp-card, :root .dx-card { background: transparent; box-shadow: none; border-style: solid; border-width: 8px; border-image: var(--ua-panel); padding: 0 2px 2px 0; }
+:root .shp-card.flash { animation: none; border-image: var(--ua-panel-wait); }
+:root .dx-card.unk { border-image: var(--ua-panel-rest); background: transparent; }
+:root .shp-card .ic { box-shadow: 2px 2px 0 var(--ua-shadow); }
+:root .shp-buy { height: 32px; }
+:root .shp-tog { height: 32px; padding: 0 4px; }
+:root .dx-subs button { height: 30px; padding: 0 4px; }
+:root .dx-bar { border-style: solid; border-width: 6px; border-image: var(--ua-inset); height: 16px; background: transparent; }
+:root .ia-pop { box-shadow: none; }
+:root .ia-pop.st-rest { border-image: var(--ua-panel-rest); background: transparent; }
+:root .ia-pop[data-side="r"] .ia-tail { left: -16px; }
+:root .ia-pop[data-side="l"] .ia-tail { right: -16px; }
+:root .ia-pop[data-side="u"] .ia-tail { bottom: -16px; }
+:root .ia-pop[data-side="d"] .ia-tail { top: -16px !important; }
+:root .ia-lv { border-style: solid; border-width: 4px; border-image: var(--ua-chip-work); background: transparent; padding: 0 2px; line-height: 12px; }
+:root .ia-pj { border-style: solid; border-width: 4px; border-image: var(--ua-chip-tag); background: transparent; padding: 0 2px; line-height: 12px; }
+:root .hud-pop-head { background: #f4ead2; border-bottom: 2px solid var(--ink); margin: -8px -12px 8px; }
+:root .hud-seg { border: 0; gap: 2px; }
+:root .hud-seg button { padding: 0 6px; line-height: 14px; }
+:root .hud-seg button:first-child { border-left-width: 6px; }
+:root .hud-confirm { border-style: solid; border-width: 8px; border-image: var(--ua-panel-wait); background: transparent; padding: 0 2px; }
+:root .hud-confirm.danger { border-image: var(--ua-panel-red); background: transparent; }
+:root .wfx-sec { border-style: solid; border-width: 6px; border-image: var(--ua-inset); background: transparent; padding: 0 2px; }
+:root .wfx-fun { border-image: var(--ua-panel-wait); }
+
+/* ── 활동 로그 티커(feed.js) ───────────────────────────────── */
+:root .gf-bar { padding: 0; }
+:root .gf-tog { width: 40px; border-left-width: 6px; }
+:root .gf-tick:hover { background: #fbf3d6; }
+:root .gf-panel { padding: 0; }
+:root .gf-list li { border-bottom: 2px solid #e2d6b6; }
+
+/* ── 모바일: 아래에서 올라오는 명부 시트 ─────────────────────── */
+@media (max-width: 760px) {
+  :root .guild-plate { padding: 2px 8px 2px 4px; }
+  :root .crest { width: 32px; height: 32px; }
+  :root .counter { min-width: 0; }
+  :root .counter b { font-size: 24px; }
+  :root .panel-tab {
+    border-style: solid; border-width: 6px 6px 8px; border-image: var(--ua-btn); background: transparent; box-shadow: none;
+    padding: 0 10px 0 4px; min-height: 40px; margin-bottom: 0;
+  }
+  :root .panel-tab:hover { border-image: var(--ua-btn-h); }
+  :root .tab-faces .portrait { box-shadow: none; }
+  :root .panel-body { padding: 14px 2px calc(2px + env(safe-area-inset-bottom)); }
+  :root .panel-body::before, :root .panel-body::after { display: none; }
+  :root .ledger-fold { width: 36px; height: 36px; }
+  /* 아이콘 줄(46px)이 금고 칸 가운데에 붙어 아래로 5px 내려오므로 확대 칸을 4px 낮춰 겹치지 않게 */
+  :root .zoom { padding: 0 2px; }
+}

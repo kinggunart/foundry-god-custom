@@ -1,0 +1,266 @@
+{
+ "frameW": 36,
+ "frameH": 36,
+ "foot": [
+  18,
+  29
+ ],
+ "monsters": {
+  "slime": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "attack",
+    "hop"
+   ],
+   "hp": 3,
+   "speed": 0.9,
+   "name": "동굴 슬라임"
+  },
+  "bat": {
+   "frames": [
+    "up",
+    "down"
+   ],
+   "hp": 2,
+   "speed": 1.6,
+   "fly": true,
+   "name": "광산 박쥐"
+  },
+  "golem": {
+   "frames": [
+    "idle",
+    "walk1",
+    "walk2",
+    "attack"
+   ],
+   "hp": 6,
+   "speed": 0.6,
+   "name": "광석 골렘"
+  },
+  "mushroom": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "puff",
+    "hurt",
+    "die"
+   ],
+   "hp": 4,
+   "speed": 0.7,
+   "name": "독버섯",
+   "behavior": "poison",
+   "cloudRadius": 1,
+   "cloudDps": 1,
+   "cloudSec": 3,
+   "desc": "살짝만 건드려도 뿌연 포자를 뿜는다. 회의실 공기청정기의 숙적."
+  },
+  "goblin": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "carry",
+    "hurt",
+    "die"
+   ],
+   "hp": 3,
+   "speed": 1.5,
+   "name": "고블린 도둑",
+   "behavior": "thief",
+   "stealAmt": 5,
+   "fleeSpeed": 1.9,
+   "desc": "금고 냄새를 귀신같이 맡는다. 잡히면 \"그냥 구경만 했는데요.\""
+  },
+  "skeleton": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "hurt",
+    "bones",
+    "rise",
+    "die"
+   ],
+   "hp": 4,
+   "speed": 0.9,
+   "name": "해골 병사",
+   "behavior": "revive",
+   "reviveSec": 2.5,
+   "reviveHp": 2,
+   "revives": 1,
+   "desc": "쓰러져도 한 번은 뼈를 주섬주섬 맞춘다. 연차는 없는 듯."
+  },
+  "ghost": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "fade1",
+    "fade2",
+    "hurt",
+    "die"
+   ],
+   "hp": 3,
+   "speed": 1.1,
+   "name": "장난 유령",
+   "behavior": "phase",
+   "phaseSec": 1.6,
+   "visibleSec": 2.2,
+   "desc": "있다가 없다가 한다. 야근하는 사람한테만 보인다는 소문."
+  },
+  "boar": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "dash",
+    "hurt",
+    "die"
+   ],
+   "hp": 5,
+   "speed": 0.8,
+   "name": "돌진 멧돼지",
+   "behavior": "charge",
+   "dashSpeed": 3.0,
+   "chargeRange": 5,
+   "chargeCooldown": 4,
+   "desc": "브레이크가 없다. 마감 직전의 PM과 같은 속도로 달려온다."
+  },
+  "imp": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "throw",
+    "hurt",
+    "die",
+    "fireball",
+    "fireball2"
+   ],
+   "hp": 3,
+   "speed": 1.0,
+   "name": "불꼬마 임프",
+   "behavior": "ranged",
+   "range": 4,
+   "fireCooldown": 2.5,
+   "fireDmg": 1,
+   "projectileSpeed": 3.5,
+   "projectile": "fireball",
+   "projectileCenter": [
+    18,
+    18
+   ],
+   "desc": "멀찍이서 불덩이를 던진다. 본인은 \"업무 협조 요청\"이라고 부른다."
+  },
+  "bomber": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "fuse1",
+    "fuse2",
+    "boom",
+    "hurt",
+    "die"
+   ],
+   "hp": 2,
+   "speed": 1.0,
+   "name": "폭탄 슬라임",
+   "behavior": "explode",
+   "blastRadius": 1.5,
+   "blastDmg": 3,
+   "fuseSec": 1.2,
+   "desc": "문 앞까지 와서 펑. 퇴사 통보도 이렇게 요란하진 않다."
+  },
+  "jelly": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "hurt",
+    "die"
+   ],
+   "hp": 4,
+   "speed": 0.8,
+   "name": "분열 젤리",
+   "behavior": "split",
+   "splitInto": "jelly_small",
+   "splitCount": 2,
+   "desc": "때리면 둘이 된다. 회의를 쪼개면 회의가 늘어나는 원리와 같다."
+  },
+  "jelly_small": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "hurt",
+    "die"
+   ],
+   "hp": 1,
+   "speed": 1.2,
+   "name": "꼬마 젤리",
+   "behavior": "split",
+   "spawn": false,
+   "desc": "분열 젤리의 반쪽. 반쪽이라 그런지 두 배로 빠르다."
+  },
+  "treant": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "heal",
+    "hurt",
+    "die"
+   ],
+   "hp": 9,
+   "speed": 0.5,
+   "name": "꼬마 나무정령",
+   "behavior": "healer",
+   "healAmt": 1,
+   "healRadius": 2,
+   "healCooldown": 3,
+   "desc": "느릿느릿 단단하다. 옆 몬스터에게 잎사귀 연고를 발라 준다."
+  },
+  "wolf": {
+   "frames": [
+    "idle1",
+    "idle2",
+    "walk1",
+    "walk2",
+    "attack",
+    "howl",
+    "hurt",
+    "die"
+   ],
+   "hp": 3,
+   "speed": 1.7,
+   "name": "그림자 늑대",
+   "behavior": "pack",
+   "packSize": 3,
+   "packSpread": 1,
+   "desc": "꼭 셋이 같이 다닌다. 점심 메뉴도 셋이 정한다."
+  }
+ }
+}

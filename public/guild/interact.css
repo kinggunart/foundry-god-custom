@@ -1,0 +1,69 @@
+/* 길드원 정보 쪽지(interact.js) — guild.css의 기록지(.plate) 모양을 그대로 쓴다.
+   글자는 Galmuri11 12px만. 보라색 없음. 도트 그림은 정수 배율 + pixelated. */
+.ia-pop {
+  position: absolute; left: 0; top: 0; z-index: 4;
+  width: 212px; max-width: calc(100vw - 16px);
+  padding: 8px 9px 9px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 12px; line-height: 16px; color: var(--ink);
+  pointer-events: auto;
+}
+.ia-pop[hidden] { display: none; }
+.ia-pop.ia-in { animation: iaIn .15s steps(3) both; }
+@keyframes iaIn { from { opacity: 0; } to { opacity: 1; } }
+.ia-pop.st-rest { background: #e9e2cf; }
+.ia-px { display: block; image-rendering: pixelated; flex: none; }
+
+.ia-head { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ia-ico { flex: none; display: block; width: 16px; height: 16px; }
+.ia-ico .picon { width: 16px; height: 16px; }
+.ia-name { font-size: 12px; font-weight: 700; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ia-lv { flex: none; background: var(--ink); color: #fff; font-weight: 700; padding: 0 4px; line-height: 16px; }
+.ia-head .chip { margin-left: auto; padding: 1px 4px 0; line-height: 14px; }
+
+.ia-quest {
+  font-weight: 700; line-height: 16px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  border-top: 1px solid var(--sheet-lo); padding-top: 3px; word-break: keep-all; overflow-wrap: anywhere;
+}
+.ia-pop.st-rest .ia-quest { color: var(--ink-soft); font-weight: 400; }
+.ia-meta { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--ink-soft); }
+.ia-pj { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--ink-soft); padding: 0 4px; color: var(--ink); background: var(--sheet-hi); }
+.ia-job { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ia-act { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ia-act::before { content: '» '; color: var(--ink); }
+
+.ia-love { display: flex; align-items: center; gap: 6px; border-top: 1px dotted var(--pencil-lt); padding-top: 4px; }
+.ia-love .k { color: var(--ink-soft); }
+.ia-pal { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ia-pal .k { color: var(--ink-soft); flex: none; }
+.ia-pal-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ia-pal-heart { display: inline-flex; flex: none; }
+.ia-pal.none .ia-pal-name { font-weight: normal; color: var(--ink-soft); }
+.ia-pal.none .ia-pal-heart { display: none; }
+.ia-hearts { display: flex; gap: 2px; }
+.ia-cnt { margin-left: auto; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+
+.ia-btns { display: flex; gap: 6px; margin-top: 2px; }
+.ia-btns .btn-ink {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px;
+  height: 28px; padding: 0 6px; white-space: nowrap; touch-action: manipulation;
+}
+.ia-btns .btn-ink:hover { background: #fff6cf; }
+.ia-btns .btn-ink:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+.ia-btns .ia-snack { flex: 1.25; }
+.ia-btns .btn-ink:disabled { cursor: default; color: var(--ink-soft); background: var(--sheet-lo); box-shadow: none; transform: none; }
+.ia-btns .btn-ink:disabled .ia-px { opacity: .45; }
+
+/* 꼬리: 2px 계단 도트 삼각형. data-side = 쪽지가 캐릭터의 어느 쪽에 있는지 */
+.ia-tail { position: absolute; display: block; background: var(--ink); pointer-events: none; }
+.ia-pop[data-side="r"] .ia-tail, .ia-pop[data-side="l"] .ia-tail { width: 8px; height: 12px; }
+.ia-pop[data-side="u"] .ia-tail, .ia-pop[data-side="d"] .ia-tail { width: 12px; height: 8px; }
+.ia-pop[data-side="r"] .ia-tail { left: -10px; clip-path: polygon(6px 0, 8px 0, 8px 12px, 6px 12px, 6px 10px, 4px 10px, 4px 8px, 2px 8px, 2px 7px, 0 7px, 0 5px, 2px 5px, 2px 4px, 4px 4px, 4px 2px, 6px 2px); }
+.ia-pop[data-side="l"] .ia-tail { left: auto !important; right: -10px; clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 5px, 8px 5px, 8px 7px, 6px 7px, 6px 8px, 4px 8px, 4px 10px, 2px 10px, 2px 12px, 0 12px); }
+.ia-pop[data-side="u"] .ia-tail { top: auto !important; bottom: -10px; clip-path: polygon(0 0, 12px 0, 12px 2px, 10px 2px, 10px 4px, 8px 4px, 8px 6px, 7px 6px, 7px 8px, 5px 8px, 5px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.ia-pop[data-side="d"] .ia-tail { top: -10px !important; clip-path: polygon(5px 0, 7px 0, 7px 2px, 8px 2px, 8px 4px, 10px 4px, 10px 6px, 12px 6px, 12px 8px, 0 8px, 0 6px, 2px 6px, 2px 4px, 4px 4px, 4px 2px, 5px 2px); }
+
+@media (max-width: 760px) {
+  .ia-pop { width: 200px; }
+}

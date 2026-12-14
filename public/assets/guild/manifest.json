@@ -1,0 +1,74 @@
+{
+  "maps": [
+    {
+      "file": "map.png",
+      "w": 1344,
+      "h": 756
+    }
+  ],
+  "chars": [
+    {
+      "key": "claude_architect",
+      "w": 42,
+      "h": 49,
+      "footX": 21,
+      "footY": 47
+    },
+    {
+      "key": "claude_knight",
+      "w": 42,
+      "h": 41,
+      "footX": 20,
+      "footY": 39
+    },
+    {
+      "key": "claude_scholar",
+      "w": 42,
+      "h": 54,
+      "footX": 23,
+      "footY": 52
+    },
+    {
+      "key": "gemini_mage",
+      "w": 42,
+      "h": 46,
+      "footX": 21,
+      "footY": 44
+    },
+    {
+      "key": "gemini_ranger",
+      "w": 42,
+      "h": 48,
+      "footX": 18,
+      "footY": 46
+    },
+    {
+      "key": "gemini_alchemist",
+      "w": 40,
+      "h": 57,
+      "footX": 17,
+      "footY": 55
+    },
+    {
+      "key": "codex_guardian",
+      "w": 42,
+      "h": 41,
+      "footX": 20,
+      "footY": 39
+    },
+    {
+      "key": "codex_gunner",
+      "w": 42,
+      "h": 48,
+      "footX": 16,
+      "footY": 46
+    },
+    {
+      "key": "codex_mechanic",
+      "w": 42,
+      "h": 45,
+      "footX": 21,
+      "footY": 43
+    }
+  ]
+}

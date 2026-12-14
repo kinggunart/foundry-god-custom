@@ -1,0 +1,1561 @@
+{
+ "version": 1,
+ "convention": {
+  "anchor": "[ax, ay] = pixel in the PNG where world (0,0,0) lands = TOP vertex of the footprint-origin tile diamond (tile gx,gy).",
+  "place": "drawX = OX + 32*(gx-gy) - ax ; drawY = OY + 16*(gx+gy) - ay  (1x, no scaling).",
+  "fp": "[w, d] tiles along +X (gx) and +Y (gy); occupies gx..gx+w-1, gy..gy+d-1.",
+  "glows": "gx, gy in tiles relative to the footprint origin (add the placed gx/gy); z = world height units (16 = one tile); r = radius px; c = \"r,g,b\".",
+  "layer": "ground = flat, bake into the floor layer under everything; static = depth-sorted object.",
+  "ground_tiles": "ground_* / path_* are 64x32 diamonds, anchor [32,0]. path_NN: NN = bitmask of neighbours that are also path: 1=-X(gx-1) 2=+X(gx+1) 4=-Y(gy-1) 8=+Y(gy+1).",
+  "cliff": "cliff_x_*: floor only at +Y; cliff_y_*: floor only at +X; cliff_outer_*: floor at +X and +Y (also run end-caps); cliff_inner_*: floor only diagonal (+X,+Y). Height 64 world units."
+ },
+ "sprites": {
+  "portal_x": {
+   "file": "portal_x.png",
+   "w": 159,
+   "h": 144,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    4,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 3.594,
+     "gy": 0.969,
+     "z": 47,
+     "r": 10,
+     "c": "255,240,190"
+    },
+    {
+     "gx": 3.594,
+     "gy": 0.969,
+     "z": 46,
+     "r": 36,
+     "c": "255,160,70"
+    },
+    {
+     "gx": 2.5,
+     "gy": 0.588,
+     "z": 45,
+     "r": 22,
+     "c": "255,190,110"
+    },
+    {
+     "gx": 0.562,
+     "gy": 1.031,
+     "z": 28,
+     "r": 26,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.25,
+     "gy": 0.938,
+     "z": 43,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "entrance": [
+    2,
+    0
+   ],
+   "note": "front faces +Y; tunnel at footprint tile (2,0); rails run along Y into it"
+  },
+  "portal_y": {
+   "file": "portal_y.png",
+   "w": 159,
+   "h": 144,
+   "anchor": [
+    127,
+    64
+   ],
+   "fp": [
+    1,
+    4
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.969,
+     "gy": 3.594,
+     "z": 47,
+     "r": 10,
+     "c": "255,240,190"
+    },
+    {
+     "gx": 0.969,
+     "gy": 3.594,
+     "z": 46,
+     "r": 36,
+     "c": "255,160,70"
+    },
+    {
+     "gx": 0.588,
+     "gy": 2.5,
+     "z": 45,
+     "r": 22,
+     "c": "255,190,110"
+    },
+    {
+     "gx": 1.031,
+     "gy": 0.562,
+     "z": 28,
+     "r": 26,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.938,
+     "gy": 0.25,
+     "z": 43,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "entrance": [
+    0,
+    2
+   ],
+   "note": "front faces +X; tunnel at footprint tile (0,2); rails run along X into it"
+  },
+  "cliff_x_a": {
+   "file": "cliff_x_a.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "x",
+   "height": 64
+  },
+  "cliff_x_b": {
+   "file": "cliff_x_b.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "x",
+   "height": 64
+  },
+  "cliff_x_ore": {
+   "file": "cliff_x_ore.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "x",
+   "height": 64
+  },
+  "cliff_x_crystal": {
+   "file": "cliff_x_crystal.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.531,
+     "gy": 1.0,
+     "z": 8,
+     "r": 28,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.25,
+     "gy": 0.688,
+     "z": 49,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "kind": "x",
+   "height": 64
+  },
+  "cliff_y_a": {
+   "file": "cliff_y_a.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "y",
+   "height": 64
+  },
+  "cliff_y_b": {
+   "file": "cliff_y_b.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "y",
+   "height": 64
+  },
+  "cliff_y_ore": {
+   "file": "cliff_y_ore.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "y",
+   "height": 64
+  },
+  "cliff_y_crystal": {
+   "file": "cliff_y_crystal.png",
+   "w": 63,
+   "h": 96,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 1.0,
+     "gy": 0.469,
+     "z": 8,
+     "r": 28,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.688,
+     "gy": 0.75,
+     "z": 49,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "kind": "y",
+   "height": 64
+  },
+  "cliff_outer_a": {
+   "file": "cliff_outer_a.png",
+   "w": 64,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "outer",
+   "height": 64
+  },
+  "cliff_outer_b": {
+   "file": "cliff_outer_b.png",
+   "w": 64,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "outer",
+   "height": 64
+  },
+  "cliff_outer_ore": {
+   "file": "cliff_outer_ore.png",
+   "w": 64,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "outer",
+   "height": 64
+  },
+  "cliff_outer_crystal": {
+   "file": "cliff_outer_crystal.png",
+   "w": 64,
+   "h": 96,
+   "anchor": [
+    32,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 1.0,
+     "gy": 0.375,
+     "z": 8,
+     "r": 28,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.25,
+     "gy": 0.688,
+     "z": 49,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "kind": "outer",
+   "height": 64
+  },
+  "cliff_inner_a": {
+   "file": "cliff_inner_a.png",
+   "w": 62,
+   "h": 72,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "inner",
+   "height": 64
+  },
+  "cliff_inner_b": {
+   "file": "cliff_inner_b.png",
+   "w": 62,
+   "h": 72,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [],
+   "kind": "inner",
+   "height": 64
+  },
+  "cliff_inner_crystal": {
+   "file": "cliff_inner_crystal.png",
+   "w": 62,
+   "h": 72,
+   "anchor": [
+    31,
+    64
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.844,
+     "gy": 0.688,
+     "z": 49,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "kind": "inner",
+   "height": 64
+  },
+  "ore_teal": {
+   "file": "ore_teal.png",
+   "w": 29,
+   "h": 38,
+   "anchor": [
+    15,
+    14
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.55,
+     "gy": 0.6,
+     "z": 14,
+     "r": 22,
+     "c": "127,246,255"
+    }
+   ]
+  },
+  "ore_gold": {
+   "file": "ore_gold.png",
+   "w": 31,
+   "h": 28,
+   "anchor": [
+    15,
+    4
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.55,
+     "gy": 0.55,
+     "z": 8,
+     "r": 14,
+     "c": "255,211,106"
+    }
+   ]
+  },
+  "ore_red": {
+   "file": "ore_red.png",
+   "w": 33,
+   "h": 26,
+   "anchor": [
+    19,
+    2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.55,
+     "gy": 0.6,
+     "z": 11,
+     "r": 16,
+     "c": "255,106,90"
+    }
+   ]
+  },
+  "rail_x": {
+   "file": "rail_x.png",
+   "w": 50,
+   "h": 26,
+   "anchor": [
+    25,
+    -2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "-x",
+    "+x"
+   ]
+  },
+  "rail_y": {
+   "file": "rail_y.png",
+   "w": 50,
+   "h": 26,
+   "anchor": [
+    25,
+    -2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "-y",
+    "+y"
+   ]
+  },
+  "rail_curve_mx_my": {
+   "file": "rail_curve_mx_my.png",
+   "w": 50,
+   "h": 17,
+   "anchor": [
+    25,
+    -2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "-x",
+    "-y"
+   ]
+  },
+  "rail_curve_px_my": {
+   "file": "rail_curve_px_my.png",
+   "w": 33,
+   "h": 26,
+   "anchor": [
+    6,
+    -2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "+x",
+    "-y"
+   ]
+  },
+  "rail_curve_mx_py": {
+   "file": "rail_curve_mx_py.png",
+   "w": 33,
+   "h": 26,
+   "anchor": [
+    27,
+    -2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "-x",
+    "+y"
+   ]
+  },
+  "rail_curve_px_py": {
+   "file": "rail_curve_px_py.png",
+   "w": 50,
+   "h": 17,
+   "anchor": [
+    25,
+    -12
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "+x",
+    "+y"
+   ]
+  },
+  "rail_switch_x": {
+   "file": "rail_switch_x.png",
+   "w": 54,
+   "h": 29,
+   "anchor": [
+    25,
+    1
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "-x",
+    "+x",
+    "+y"
+   ],
+   "note": "lever on -Y edge"
+  },
+  "rail_switch_y": {
+   "file": "rail_switch_y.png",
+   "w": 54,
+   "h": 29,
+   "anchor": [
+    29,
+    1
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "connects": [
+    "-y",
+    "+y",
+    "+x"
+   ],
+   "note": "lever on -X edge"
+  },
+  "minecart_x": {
+   "file": "minecart_x.png",
+   "w": 46,
+   "h": 33,
+   "anchor": [
+    23,
+    8
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.969,
+     "gy": 0.5,
+     "z": 9.5,
+     "r": 12,
+     "c": "255,240,190"
+    },
+    {
+     "gx": 0.5,
+     "gy": 0.5,
+     "z": 16,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "note": "sits on rail_x; headlamp faces +X"
+  },
+  "minecart_y": {
+   "file": "minecart_y.png",
+   "w": 46,
+   "h": 33,
+   "anchor": [
+    23,
+    8
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.5,
+     "gy": 0.969,
+     "z": 9.5,
+     "r": 12,
+     "c": "255,240,190"
+    },
+    {
+     "gx": 0.5,
+     "gy": 0.5,
+     "z": 16,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ],
+   "note": "sits on rail_y; headlamp faces +Y"
+  },
+  "crane_x": {
+   "file": "crane_x.png",
+   "w": 86,
+   "h": 90,
+   "anchor": [
+    32,
+    56
+   ],
+   "fp": [
+    2,
+    2
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.234,
+     "gy": 1.094,
+     "z": 46.8,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 0.547,
+     "gy": 1.094,
+     "z": 45.4,
+     "r": 7,
+     "c": "255,192,138"
+    },
+    {
+     "gx": 0.859,
+     "gy": 1.094,
+     "z": 45.9,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.094,
+     "gy": 1.016,
+     "z": 46.8,
+     "r": 7,
+     "c": "255,192,138"
+    },
+    {
+     "gx": 1.094,
+     "gy": 0.703,
+     "z": 45.4,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.094,
+     "gy": 0.391,
+     "z": 45.9,
+     "r": 7,
+     "c": "255,192,138"
+    },
+    {
+     "gx": 0.496,
+     "gy": 0.375,
+     "z": 59.1,
+     "r": 7,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.855,
+     "gy": 0.375,
+     "z": 56.6,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.215,
+     "gy": 0.375,
+     "z": 56.1,
+     "r": 7,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 1.574,
+     "gy": 0.375,
+     "z": 57.6,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.094,
+     "gy": 1.094,
+     "z": 50,
+     "r": 26,
+     "c": "255,214,140"
+    }
+   ]
+  },
+  "crane_y": {
+   "file": "crane_y.png",
+   "w": 86,
+   "h": 90,
+   "anchor": [
+    54,
+    56
+   ],
+   "fp": [
+    2,
+    2
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 1.094,
+     "gy": 0.234,
+     "z": 46.8,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.094,
+     "gy": 0.547,
+     "z": 45.4,
+     "r": 7,
+     "c": "255,192,138"
+    },
+    {
+     "gx": 1.094,
+     "gy": 0.859,
+     "z": 45.9,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.016,
+     "gy": 1.094,
+     "z": 46.8,
+     "r": 7,
+     "c": "255,192,138"
+    },
+    {
+     "gx": 0.703,
+     "gy": 1.094,
+     "z": 45.4,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 0.391,
+     "gy": 1.094,
+     "z": 45.9,
+     "r": 7,
+     "c": "255,192,138"
+    },
+    {
+     "gx": 0.375,
+     "gy": 0.496,
+     "z": 59.1,
+     "r": 7,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.375,
+     "gy": 0.855,
+     "z": 56.6,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 0.375,
+     "gy": 1.215,
+     "z": 56.1,
+     "r": 7,
+     "c": "127,246,255"
+    },
+    {
+     "gx": 0.375,
+     "gy": 1.574,
+     "z": 57.6,
+     "r": 7,
+     "c": "255,244,176"
+    },
+    {
+     "gx": 1.094,
+     "gy": 1.094,
+     "z": 50,
+     "r": 26,
+     "c": "255,214,140"
+    }
+   ]
+  },
+  "shed_x": {
+   "file": "shed_x.png",
+   "w": 94,
+   "h": 79,
+   "anchor": [
+    49,
+    26
+   ],
+   "fp": [
+    2,
+    2
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.719,
+     "gy": 1.719,
+     "z": 18,
+     "r": 22,
+     "c": "255,214,140"
+    },
+    {
+     "gx": 1.719,
+     "gy": 1.031,
+     "z": 13,
+     "r": 18,
+     "c": "255,190,110"
+    }
+   ],
+   "note": "door on +Y face"
+  },
+  "shed_y": {
+   "file": "shed_y.png",
+   "w": 94,
+   "h": 79,
+   "anchor": [
+    45,
+    26
+   ],
+   "fp": [
+    2,
+    2
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 1.719,
+     "gy": 0.719,
+     "z": 18,
+     "r": 22,
+     "c": "255,214,140"
+    },
+    {
+     "gx": 1.031,
+     "gy": 1.719,
+     "z": 13,
+     "r": 18,
+     "c": "255,190,110"
+    }
+   ],
+   "note": "door on +X face"
+  },
+  "lantern_post_x": {
+   "file": "lantern_post_x.png",
+   "w": 24,
+   "h": 38,
+   "anchor": [
+    10,
+    23
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.75,
+     "gy": 0.453,
+     "z": 25,
+     "r": 9,
+     "c": "255,240,190"
+    },
+    {
+     "gx": 0.75,
+     "gy": 0.453,
+     "z": 24,
+     "r": 34,
+     "c": "255,160,70"
+    }
+   ]
+  },
+  "lantern_post_y": {
+   "file": "lantern_post_y.png",
+   "w": 23,
+   "h": 38,
+   "anchor": [
+    13,
+    23
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.453,
+     "gy": 0.75,
+     "z": 25,
+     "r": 9,
+     "c": "255,240,190"
+    },
+    {
+     "gx": 0.453,
+     "gy": 0.75,
+     "z": 24,
+     "r": 34,
+     "c": "255,160,70"
+    }
+   ]
+  },
+  "ore_crate": {
+   "file": "ore_crate.png",
+   "w": 40,
+   "h": 29,
+   "anchor": [
+    20,
+    3
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.5,
+     "gy": 0.5,
+     "z": 12,
+     "r": 12,
+     "c": "127,246,255"
+    }
+   ]
+  },
+  "barrel": {
+   "file": "barrel.png",
+   "w": 22,
+   "h": 26,
+   "anchor": [
+    11,
+    5
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": []
+  },
+  "pick_rock": {
+   "file": "pick_rock.png",
+   "w": 23,
+   "h": 19,
+   "anchor": [
+    12,
+    -4
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": []
+  },
+  "ore_sack": {
+   "file": "ore_sack.png",
+   "w": 14,
+   "h": 17,
+   "anchor": [
+    6,
+    -1
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "static",
+   "glows": []
+  },
+  "fence_x": {
+   "file": "fence_x.png",
+   "w": 34,
+   "h": 29,
+   "anchor": [
+    17,
+    5
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": []
+  },
+  "fence_y": {
+   "file": "fence_y.png",
+   "w": 34,
+   "h": 29,
+   "anchor": [
+    17,
+    5
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": []
+  },
+  "hardhat_rack": {
+   "file": "hardhat_rack.png",
+   "w": 30,
+   "h": 34,
+   "anchor": [
+    15,
+    12
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": [
+    {
+     "gx": 0.263,
+     "gy": 0.5,
+     "z": 21,
+     "r": 8,
+     "c": "255,240,190"
+    }
+   ]
+  },
+  "coffee_crate": {
+   "file": "coffee_crate.png",
+   "w": 32,
+   "h": 26,
+   "anchor": [
+    16,
+    2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": []
+  },
+  "safety_sign": {
+   "file": "safety_sign.png",
+   "w": 16,
+   "h": 30,
+   "anchor": [
+    7,
+    11
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": true,
+   "layer": "static",
+   "glows": []
+  },
+  "cone": {
+   "file": "cone.png",
+   "w": 20,
+   "h": 19,
+   "anchor": [
+    10,
+    -2
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "static",
+   "glows": []
+  },
+  "ground_a": {
+   "file": "ground_a.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": []
+  },
+  "ground_b": {
+   "file": "ground_b.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": []
+  },
+  "ground_c": {
+   "file": "ground_c.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": []
+  },
+  "path_00": {
+   "file": "path_00.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 0
+  },
+  "path_01": {
+   "file": "path_01.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 1
+  },
+  "path_02": {
+   "file": "path_02.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 2
+  },
+  "path_03": {
+   "file": "path_03.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 3
+  },
+  "path_04": {
+   "file": "path_04.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 4
+  },
+  "path_05": {
+   "file": "path_05.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 5
+  },
+  "path_06": {
+   "file": "path_06.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 6
+  },
+  "path_07": {
+   "file": "path_07.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 7
+  },
+  "path_08": {
+   "file": "path_08.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 8
+  },
+  "path_09": {
+   "file": "path_09.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 9
+  },
+  "path_10": {
+   "file": "path_10.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 10
+  },
+  "path_11": {
+   "file": "path_11.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 11
+  },
+  "path_12": {
+   "file": "path_12.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 12
+  },
+  "path_13": {
+   "file": "path_13.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 13
+  },
+  "path_14": {
+   "file": "path_14.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 14
+  },
+  "path_15": {
+   "file": "path_15.png",
+   "w": 64,
+   "h": 32,
+   "anchor": [
+    32,
+    0
+   ],
+   "fp": [
+    1,
+    1
+   ],
+   "blocks": false,
+   "layer": "ground",
+   "glows": [],
+   "mask": 15
+  }
+ }
+}

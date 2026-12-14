@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "note": "tools/pixel/decor-props.mjs 출력. anchor = 발밑 뒤 모서리(타일 원점)의 그림 속 픽셀 위치",
+ "sprites": {
+  "floorMirror": {
+   "file": "floorMirror.png",
+   "name": "스탠드 거울",
+   "room": "gym",
+   "w": 32,
+   "h": 52,
+   "anchor": [
+    22,
+    25
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "glows": []
+  },
+  "neonSign": {
+   "file": "neonSign.png",
+   "name": "네온 입간판",
+   "room": "arcade",
+   "w": 32,
+   "h": 52,
+   "anchor": [
+    22,
+    25
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.7,
+     "z": 26,
+     "r": 40,
+     "c": "63,220,208"
+    }
+   ]
+  },
+  "moonLamp": {
+   "file": "moonLamp.png",
+   "name": "달 스탠드",
+   "room": "nap",
+   "w": 32,
+   "h": 51,
+   "anchor": [
+    16,
+    27
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "glows": [
+    {
+     "dx": 0.5,
+     "dy": 0.5,
+     "z": 36,
+     "r": 32,
+     "c": "255,220,160"
+    }
+   ]
+  },
+  "menuBoard": {
+   "file": "menuBoard.png",
+   "name": "A자 메뉴판",
+   "room": "cafeteria",
+   "w": 34,
+   "h": 40,
+   "anchor": [
+    18,
+    15
+   ],
+   "footprint": [
+    1,
+    1
+   ],
+   "blocking": true,
+   "glows": []
+  }
+ }
+}
